@@ -21,6 +21,8 @@ export interface FoodSuggestionProduct {
 	id: string
 	name: string
 	quantity: number
+	package_size?: number | null
+	package_unit?: 'g' | 'ml' | null
 	chars: FoodNutrition & {
 		unit?: 'g' | 'ml' | 'piece'
 		nutritionKnown?: boolean
@@ -36,6 +38,8 @@ export interface FoodProductDraft {
 	referenceQuantity: number
 	nutrition: FoodNutrition | null
 	composition?: string[]
+	packageSize?: number | null
+	packageUnit?: 'g' | 'ml' | null
 }
 
 export interface FoodSuggestion {
@@ -44,7 +48,10 @@ export interface FoodSuggestion {
 }
 
 export function matchesFoodProductDraft(
-	product: Pick<FoodSuggestionProduct, 'name' | 'quantity' | 'chars' | 'composition'>,
+	product: Pick<
+		FoodSuggestionProduct,
+		'name' | 'quantity' | 'chars' | 'composition' | 'package_size' | 'package_unit'
+	>,
 	draft: FoodProductDraft,
 ) {
 	if (
@@ -53,6 +60,8 @@ export function matchesFoodProductDraft(
 		|| product.chars.unit !== draft.unit
 		|| (draft.composition ?? []).join('\u0000')
 			!== (product.composition ?? []).join('\u0000')
+		|| (draft.packageSize ?? null) !== (product.package_size ?? null)
+		|| (draft.packageUnit ?? null) !== (product.package_unit ?? null)
 	) {
 		return false
 	}

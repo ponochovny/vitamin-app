@@ -9,6 +9,8 @@ export interface FoodProductInfo {
 	id: string
 	name: string
 	quantity: number
+	package_size?: number | null
+	package_unit?: 'g' | 'ml' | null
 	chars: FoodNutrition & {
 		vitamins?: Record<string, number>
 		unit?: 'g' | 'ml' | 'piece'

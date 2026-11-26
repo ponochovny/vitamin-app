@@ -27,11 +27,17 @@ import {
 	requestPlateSuggestion,
 	type PlateDishSuggestion,
 } from '~/src/entities/product/api/suggestPlate'
+import {
+	requestLabelSuggestion,
+	type LabelSuggestion,
+} from '~/src/entities/product/api/suggestLabel'
 
 interface Product {
 	id: string
 	name: string
 	quantity: number
+	package_size?: number | null
+	package_unit?: 'g' | 'ml' | null
 	chars: {
 		calories: number
 		proteins: number
@@ -70,6 +76,8 @@ const emit = defineEmits<{
 				carbs: number
 			} | null
 			composition: string[]
+			packageSize: number | null
+			packageUnit: 'g' | 'ml' | null
 			idempotencyKey: string
 		},
 	]
@@ -110,6 +118,14 @@ const plateConsentRequired = shallowRef(false)
 const plateSuggestions = shallowRef<PlateDishSuggestion[]>([])
 const plateConsentGranted = shallowRef(false)
 const plateConsentLoaded = shallowRef(false)
+const labelPhotoInput = useTemplateRef<HTMLInputElement>('labelPhotoInput')
+const labelPhotoPending = shallowRef(false)
+const labelPhotoError = shallowRef('')
+const labelConsentRequired = shallowRef(false)
+const labelSuggestionNotice = shallowRef('')
+const labelSuggestionRequestId = shallowRef(0)
+const packageSizeDraft = shallowRef<number | ''>('')
+const packageUnitDraft = shallowRef<'g' | 'ml'>('g')
 const nutritionDetails = useTemplateRef<HTMLDetailsElement>('nutritionDetails')
 const newProductRequestId = shallowRef('')
 const formError = shallowRef('')
@@ -320,13 +336,20 @@ function selectProduct(id: string, recentQuantity?: number) {
 async function startNewProduct() {
 	nutritionSuggestionRequestId.value += 1
 	nutritionSuggestionPending.value = false
+	labelSuggestionRequestId.value += 1
+	labelPhotoPending.value = false
 	nutritionSuggestionUnit.value = null
 	newProductName.value = productSearch.value.trim()
 	newProductUnit.value = 'piece'
 	newProductQuantity.value = 1
 	clearNewProductNutrition()
 	newProductComposition.value = ''
+	packageSizeDraft.value = ''
+	packageUnitDraft.value = 'g'
 	nutritionSuggestionNotice.value = ''
+	labelPhotoError.value = ''
+	labelConsentRequired.value = false
+	labelSuggestionNotice.value = ''
 	formError.value = ''
 	newProductRequestId.value =
 		globalThis.crypto?.randomUUID?.() ??
@@ -339,6 +362,8 @@ async function startNewProduct() {
 async function cancelNewProduct() {
 	nutritionSuggestionRequestId.value += 1
 	nutritionSuggestionPending.value = false
+	labelSuggestionRequestId.value += 1
+	labelPhotoPending.value = false
 	creatingProduct.value = false
 	formError.value = ''
 	newProductRequestId.value = ''
@@ -369,7 +394,7 @@ async function analyzePlatePhoto(event: Event) {
 	plateConsentRequired.value = false
 	plateSuggestions.value = []
 	try {
-		const image = await resizePlateImage(file)
+		const image = await resizeImageForRecognition(file)
 		const result = await requestPlateSuggestion(image)
 		plateSuggestions.value = result.dishes
 		if (!result.dishes.length) {
@@ -401,7 +426,7 @@ async function analyzePlatePhoto(event: Event) {
 	}
 }
 
-function resizePlateImage(file: File): Promise<string> {
+function resizeImageForRecognition(file: File): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader()
 		reader.onerror = () => reject(new Error('Не вдалося прочитати фото.'))
@@ -425,6 +450,90 @@ function resizePlateImage(file: File): Promise<string> {
 		}
 		reader.readAsDataURL(file)
 	})
+}
+
+async function analyzeLabelPhoto(event: Event) {
+	const input = event.target as HTMLInputElement
+	const file = input.files?.[0]
+	input.value = ''
+	if (!file) return
+	if (!file.type.startsWith('image/')) {
+		labelPhotoError.value = 'Оберіть фото етикетки.'
+		return
+	}
+	if (file.size > 12 * 1024 * 1024) {
+		labelPhotoError.value = 'Фото занадто велике. Оберіть зображення до 12 МБ.'
+		return
+	}
+	const requestId = ++labelSuggestionRequestId.value
+	labelPhotoPending.value = true
+	labelPhotoError.value = ''
+	labelConsentRequired.value = false
+	labelSuggestionNotice.value = ''
+	try {
+		const image = await resizeImageForRecognition(file)
+		const suggestion: LabelSuggestion = await requestLabelSuggestion(image)
+		if (requestId !== labelSuggestionRequestId.value) return
+		applyLabelSuggestion(suggestion)
+	} catch (cause) {
+		if (requestId !== labelSuggestionRequestId.value) return
+		const fetchError = cause as {
+			statusCode?: number
+			status?: number
+			data?: { statusCode?: number; statusMessage?: string }
+			message?: string
+		}
+		const statusCode =
+			fetchError.statusCode
+			?? fetchError.status
+			?? fetchError.data?.statusCode
+		const message = fetchError.data?.statusMessage ?? fetchError.message ?? ''
+		labelConsentRequired.value = statusCode === 403 || message.includes('згоду')
+		labelPhotoError.value = labelConsentRequired.value
+			? 'Надайте згоду на розпізнавання фото в налаштуваннях акаунта.'
+			: 'Не вдалося розпізнати етикетку. Спробуйте ще раз або введіть дані вручну.'
+	} finally {
+		if (requestId === labelSuggestionRequestId.value) {
+			labelPhotoPending.value = false
+		}
+	}
+}
+
+function applyLabelSuggestion(suggestion: LabelSuggestion) {
+	newProductName.value = suggestion.name
+	newProductComposition.value = suggestion.composition.join(', ')
+	if (suggestion.packageSize) {
+		packageSizeDraft.value = suggestion.packageSize.quantity
+		packageUnitDraft.value = suggestion.packageSize.unit
+	}
+	const nutritionUnit = suggestion.nutritionUnit ?? suggestion.packageSize?.unit
+	if (nutritionUnit) {
+		newProductUnit.value = nutritionUnit
+		newProductQuantity.value = 100
+	}
+	if (suggestion.nutrition) {
+		newProductCalories.value = String(suggestion.nutrition.calories)
+		newProductProteins.value = String(suggestion.nutrition.proteins)
+		newProductFats.value = String(suggestion.nutrition.fats)
+		newProductCarbs.value = String(suggestion.nutrition.carbs)
+		nutritionSuggestionUnit.value = null
+		nutritionSuggestionNotice.value = ''
+	} else {
+		clearNewProductNutrition()
+	}
+	plateSuggestions.value = []
+	labelSuggestionNotice.value =
+		`Пропозицію заповнено · впевненість ${suggestion.confidence === 'high' ? 'висока' : suggestion.confidence === 'medium' ? 'середня' : 'низька'}. Перевірте назву, склад і кожне значення перед збереженням.`
+	if (!suggestion.nutrition) {
+		labelSuggestionNotice.value += ' Харчову цінність не вдалося надійно прочитати.'
+	}
+	if (!nutritionDetails.value) {
+		void nextTick(() => {
+			if (nutritionDetails.value) nutritionDetails.value.open = true
+		})
+	} else {
+		nutritionDetails.value.open = true
+	}
 }
 
 function applyPlateSuggestion(dish: PlateDishSuggestion) {
@@ -600,6 +709,15 @@ function submitNewProduct() {
 				: 'Перевірте довжину кожного компонента складу.'
 		return
 	}
+	const packageSize =
+		packageSizeDraft.value === '' ? null : Number(packageSizeDraft.value)
+	if (
+		packageSize !== null
+		&& (!Number.isFinite(packageSize) || packageSize <= 0)
+	) {
+		formError.value = 'Розмір упаковки має бути більшим за нуль.'
+		return
+	}
 
 	formError.value = ''
 	emit('createFood', {
@@ -609,6 +727,8 @@ function submitNewProduct() {
 		quantity: selectedQuantity,
 		nutrition: parsedNutrition.nutrition,
 		composition: parsedComposition.value,
+		packageSize,
+		packageUnit: packageSize === null ? null : packageUnitDraft.value,
 		idempotencyKey: newProductRequestId.value,
 	})
 }
@@ -777,7 +897,7 @@ function submitDrink() {
 				Назад до списку продуктів
 			</button>
 			<div>
-				<h3 class="font-semibold">Додати страву та записати порцію</h3>
+				<h3 class="font-semibold">Додати продукт та записати порцію</h3>
 				<p class="mt-1 text-sm text-muted-foreground">
 					Назва, одиниця виміру та кількість обов’язкові. Нову страву буде
 					збережено для наступних записів.
@@ -788,8 +908,53 @@ function submitDrink() {
 				class="space-y-3"
 				@submit.prevent="submitNewProduct"
 			>
+				<section class="space-y-3 rounded-2xl border border-border p-3">
+					<div class="flex items-start justify-between gap-3">
+						<div>
+							<p class="text-sm font-semibold">Розпізнати етикетку</p>
+							<p class="mt-1 text-xs leading-5 text-muted-foreground">
+								Назва, склад, харчова цінність і розмір упаковки — лише пропозиція для перевірки.
+							</p>
+						</div>
+						<label class="flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-primary px-3 text-sm font-semibold text-primary">
+							{{ labelPhotoPending ? 'Розпізнаю…' : 'Сфотографувати' }}
+							<input
+								ref="labelPhotoInput"
+								type="file"
+								accept="image/jpeg,image/png,image/webp"
+								capture="environment"
+								class="sr-only"
+								:disabled="labelPhotoPending || !plateConsentGranted"
+								@change="analyzeLabelPhoto"
+							/>
+						</label>
+					</div>
+					<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
+						Для розпізнавання потрібна згода.
+						<NuxtLink to="/account" class="font-semibold underline underline-offset-2">
+							Надати згоду в акаунті
+						</NuxtLink>
+					</p>
+					<p v-if="labelPhotoError" role="alert" class="text-sm text-destructive">
+						{{ labelPhotoError }}
+						<NuxtLink
+							v-if="labelConsentRequired"
+							to="/account"
+							class="ml-1 inline underline underline-offset-2"
+						>
+							Відкрити налаштування
+						</NuxtLink>
+					</p>
+					<p
+						v-if="labelSuggestionNotice"
+						role="status"
+						class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+					>
+						{{ labelSuggestionNotice }}
+					</p>
+				</section>
 				<label class="block space-y-1 text-sm font-medium">
-					<span>Назва страви</span>
+					<span>Назва продукту</span>
 					<Input
 						v-model="newProductName"
 						maxlength="120"
@@ -894,6 +1059,28 @@ function submitDrink() {
 							Склад допоможе уточнити пропозицію, але його можна не вказувати.
 						</span>
 					</label>
+					<div class="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+						<label class="block space-y-1 text-sm font-medium">
+							<span>Розмір упаковки, необов’язково</span>
+							<Input
+								v-model="packageSizeDraft"
+								type="number"
+								min="0.1"
+								step="any"
+								placeholder="Наприклад, 500"
+							/>
+						</label>
+						<label class="block space-y-1 text-sm font-medium">
+							<span>Од.</span>
+							<select
+								v-model="packageUnitDraft"
+								class="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+							>
+								<option value="g">г</option>
+								<option value="ml">мл</option>
+							</select>
+						</label>
+					</div>
 					<p class="mt-2 text-xs text-muted-foreground">
 						На {{ newProductReferenceQuantity }} {{ newProductUnitLabel }}. Якщо
 						значення невідомі, залиште всі поля порожніми — ми не вважатимемо

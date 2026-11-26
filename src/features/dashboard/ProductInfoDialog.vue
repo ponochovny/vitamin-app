@@ -266,7 +266,7 @@ async function saveNutrition() {
 		.eq('id', product.id)
 		.eq('user_id', userId)
 		.select(
-			'id, name, quantity, chars, composition, irritant_ingredient, irritant_reason',
+			'id, name, quantity, package_size, package_unit, chars, composition, irritant_ingredient, irritant_reason',
 		)
 		.maybeSingle()
 	pending.value = false
@@ -281,6 +281,8 @@ async function saveNutrition() {
 		id: data.id,
 		name: data.name,
 		quantity: Number(data.quantity),
+		package_size: data.package_size === null ? null : Number(data.package_size),
+		package_unit: data.package_unit,
 		chars: { ...chars, ...data.chars },
 		composition: data.composition ?? compositionResult.value,
 		irritant_ingredient: data.irritant_ingredient,
@@ -300,6 +302,10 @@ async function saveNutrition() {
 				<DialogDescription>
 					Довідкові значення на {{ formatNumber(product.quantity) }}
 					{{ unitLabel(product.chars.unit) }}. Вони можуть бути приблизними.
+					<span v-if="product.package_size && product.package_unit">
+						Розмір упаковки: {{ formatNumber(product.package_size) }}
+						{{ unitLabel(product.package_unit) }}.
+					</span>
 				</DialogDescription>
 			</DialogHeader>
 

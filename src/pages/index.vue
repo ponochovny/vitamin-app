@@ -897,6 +897,8 @@ interface Product {
 	id: string
 	name: string
 	quantity: number
+	package_size: number | null
+	package_unit: 'g' | 'ml' | null
 	idempotencyKey?: string
 	irritant_ingredient?: string | null
 	irritant_reason?: string | null
@@ -1413,7 +1415,7 @@ function cacheDashboardSnapshot(id: string) {
 async function loadProducts(id: string): Promise<string | null> {
 	let { data, error: requestError } = await supabase
 		.from('products')
-		.select('id, name, quantity, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
+		.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
 		.eq('user_id', id)
 		.order('name')
 	if (requestError) return 'Не вдалося завантажити список продуктів.'
@@ -1426,7 +1428,7 @@ async function loadProducts(id: string): Promise<string | null> {
 
 		const refreshed = await supabase
 			.from('products')
-			.select('id, name, quantity, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
+			.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
 			.eq('user_id', id)
 			.order('name')
 		data = refreshed.data
@@ -1438,6 +1440,8 @@ async function loadProducts(id: string): Promise<string | null> {
 		id: product.id,
 		name: product.name,
 		quantity: Number(product.quantity),
+		package_size: product.package_size === null ? null : Number(product.package_size),
+		package_unit: product.package_unit,
 		idempotencyKey: product.idempotency_key ?? undefined,
 		irritant_ingredient: product.irritant_ingredient,
 		irritant_reason: product.irritant_reason,
@@ -1501,7 +1505,7 @@ async function loadDayEntries(id: string): Promise<string | null> {
 		supabase
 			.from('logs')
 			.select(
-				'id, product_id, quantity, calories, proteins, fats, carbs, created_at, products(id, name, quantity, chars, composition, irritant_ingredient, irritant_reason)',
+				'id, product_id, quantity, calories, proteins, fats, carbs, created_at, products(id, name, quantity, package_size, package_unit, chars, composition, irritant_ingredient, irritant_reason)',
 			)
 			.eq('user_id', id)
 			.eq('date', today)
@@ -1674,6 +1678,8 @@ async function createAndLogFood(entry: NewFoodEntry) {
 		id: string
 		name: string
 		quantity: number
+		package_size: number | null
+		package_unit: 'g' | 'ml' | null
 		chars: unknown
 		composition: string[] | null
 		idempotency_key: string | null
@@ -1683,7 +1689,7 @@ async function createAndLogFood(entry: NewFoodEntry) {
 	if (pendingEntry) {
 		const recovered = await supabase
 			.from('products')
-			.select('id, name, quantity, chars, composition, idempotency_key')
+			.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key')
 			.eq('user_id', id)
 			.eq('idempotency_key', entry.idempotencyKey)
 			.maybeSingle()
@@ -1702,20 +1708,22 @@ async function createAndLogFood(entry: NewFoodEntry) {
 					user_id: id,
 					name: submission.name.trim(),
 					quantity: submission.referenceQuantity,
+					package_size: submission.packageSize ?? null,
+					package_unit: submission.packageUnit ?? null,
 					chars,
 					composition: submission.composition,
 					idempotency_key: submission.idempotencyKey,
 				},
 				{ onConflict: 'idempotency_key', ignoreDuplicates: true },
 			)
-			.select('id, name, quantity, chars, composition, idempotency_key')
+			.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key')
 			.single()
 		createdProduct = data
 
 		if (productError || !createdProduct) {
 			const recovered = await supabase
 				.from('products')
-				.select('id, name, quantity, chars, composition, idempotency_key')
+				.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key')
 				.eq('user_id', id)
 				.eq('idempotency_key', submission.idempotencyKey)
 				.maybeSingle()
@@ -1741,6 +1749,10 @@ async function createAndLogFood(entry: NewFoodEntry) {
 		id: createdProduct.id,
 		name: createdProduct.name,
 		quantity: Number(createdProduct.quantity),
+		package_size: createdProduct.package_size === null
+			? null
+			: Number(createdProduct.package_size),
+		package_unit: createdProduct.package_unit,
 		idempotencyKey: createdProduct.idempotency_key ?? submission.idempotencyKey,
 		chars: createdProduct.chars as Product['chars'],
 		composition: createdProduct.composition ?? [],

@@ -86,6 +86,24 @@ describe('diary helpers', () => {
 			...product,
 			composition: ['рис', 'сіль'],
 		}, draft)).toBe(false)
+		expect(matchesFoodProductDraft({
+			...product,
+			package_size: 500,
+			package_unit: 'g',
+		}, {
+			...draft,
+			packageSize: 500,
+			packageUnit: 'g',
+		})).toBe(true)
+		expect(matchesFoodProductDraft({
+			...product,
+			package_size: 750,
+			package_unit: 'g',
+		}, {
+			...draft,
+			packageSize: 500,
+			packageUnit: 'g',
+		})).toBe(false)
 		expect(matchesFoodProductDraft(product, {
 			...draft,
 			nutrition: null,
