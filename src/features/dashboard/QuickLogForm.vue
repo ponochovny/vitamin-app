@@ -104,7 +104,7 @@ const newProductForm = useTemplateRef<HTMLFormElement>('newProductForm')
 const addProductButtonContainer = useTemplateRef<HTMLDivElement>(
 	'addProductButtonContainer',
 )
-const drinkKind = shallowRef<'water' | 'coffee' | 'tea' | 'other'>('water')
+const drinkKind = shallowRef<'water' | 'coffee' | 'tea' | 'milk' | 'other'>('water')
 const drinkTypeId = shallowRef('')
 const drinkTypeName = shallowRef('')
 const irritantMarked = shallowRef(false)
@@ -169,6 +169,7 @@ const drinkLabel = computed(
 			water: 'воду',
 			coffee: 'каву',
 			tea: 'чай',
+			milk: 'молоко',
 			other: 'напій',
 		})[drinkKind.value],
 )
@@ -295,7 +296,9 @@ function resetDrinkType() {
 			? 'Кава'
 			: drinkKind.value === 'tea'
 				? 'Чай'
-				: ''
+				: drinkKind.value === 'milk'
+					? 'Молоко'
+					: ''
 	irritantMarked.value = false
 	irritantIngredient.value = ''
 	irritantReason.value = ''
@@ -921,6 +924,7 @@ function submitDrink() {
 					<option value="water">Вода</option>
 					<option value="coffee">Кава</option>
 					<option value="tea">Чай</option>
+					<option value="milk">Молоко</option>
 					<option value="other">Інший напій</option>
 				</select>
 			</label>
@@ -1000,6 +1004,7 @@ function submitDrink() {
 					<option value="500">Пляшка — 500 мл</option>
 					<option value="1000">Пляшка — 1 л</option>
 					<option value="1500">Пляшка — 1,5 л</option>
+					<option value="2000">Пляшка — 2 л</option>
 					<option value="custom">Власний об’єм</option>
 				</select>
 			</label>

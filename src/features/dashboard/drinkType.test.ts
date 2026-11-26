@@ -5,6 +5,7 @@ describe('isMarkableDrinkKind', () => {
 	it('allows non-water drink categories', () => {
 		expect(isMarkableDrinkKind('coffee')).toBe(true)
 		expect(isMarkableDrinkKind('tea')).toBe(true)
+		expect(isMarkableDrinkKind('milk')).toBe(true)
 		expect(isMarkableDrinkKind('other')).toBe(true)
 	})
 

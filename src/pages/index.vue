@@ -488,8 +488,13 @@
 								Ціль {{ formatVolume(targets.beveragesMl) }} мл
 							</p>
 							<p class="mt-1 text-xs font-bold text-[#2F6F7A]">
-								{{ Math.round(progress(pureWater, targets.beveragesMl)) }}%
-								виконано
+								<template v-if="pureWater >= targets.beveragesMl">
+									Ціль виконана · +{{ formatVolume(pureWater - targets.beveragesMl) }} мл
+								</template>
+								<template v-else>
+									{{ Math.round(progress(pureWater, targets.beveragesMl)) }}%
+									виконано
+								</template>
 							</p>
 						</div>
 					</article>
@@ -2169,7 +2174,7 @@ function formatVolume(value: number) {
 
 function drinkKindLabel(kind: string) {
 	return (
-		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', other: 'Напій' }[kind] ??
+		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', milk: 'Молоко', other: 'Напій' }[kind] ??
 		'Напій'
 	)
 }

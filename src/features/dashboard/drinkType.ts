@@ -1,6 +1,6 @@
 import type { ProductIrritant } from '~/src/entities/product/irritant'
 
-export type DrinkKind = 'water' | 'coffee' | 'tea' | 'other'
+export type DrinkKind = 'water' | 'coffee' | 'tea' | 'milk' | 'other'
 export type MarkableDrinkKind = Exclude<DrinkKind, 'water'>
 
 export interface DrinkTypeDetails {
@@ -15,7 +15,7 @@ export interface DrinkTypeProfile extends DrinkTypeDetails {
 }
 
 export function isMarkableDrinkKind(value: string): value is MarkableDrinkKind {
-	return value === 'coffee' || value === 'tea' || value === 'other'
+	return value === 'coffee' || value === 'tea' || value === 'milk' || value === 'other'
 }
 
 export interface DrinkLogSubmission {
