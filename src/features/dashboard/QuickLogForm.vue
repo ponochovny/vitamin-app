@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import {
 	filterProducts,
 	getApproximatePortionQuantities,
@@ -21,6 +21,10 @@ import {
 	getNutritionSuggestionNotice,
 	requestNutritionSuggestion,
 } from '~/src/entities/product/api/suggestNutrition'
+import {
+	requestPlateSuggestion,
+	type PlateDishSuggestion,
+} from '~/src/entities/product/api/suggestPlate'
 
 interface Product {
 	id: string
@@ -97,6 +101,13 @@ const nutritionSuggestionPending = shallowRef(false)
 const nutritionSuggestionNotice = shallowRef('')
 const nutritionSuggestionUnit = shallowRef<ProductUnit | null>(null)
 const nutritionSuggestionRequestId = shallowRef(0)
+const platePhotoInput = useTemplateRef<HTMLInputElement>('platePhotoInput')
+const platePhotoPending = shallowRef(false)
+const platePhotoError = shallowRef('')
+const plateConsentRequired = shallowRef(false)
+const plateSuggestions = shallowRef<PlateDishSuggestion[]>([])
+const plateConsentGranted = shallowRef(false)
+const plateConsentLoaded = shallowRef(false)
 const nutritionDetails = useTemplateRef<HTMLDetailsElement>('nutritionDetails')
 const newProductRequestId = shallowRef('')
 const formError = shallowRef('')
@@ -219,6 +230,28 @@ watch(matchingProducts, (matches) => {
 	}
 })
 
+onMounted(() => {
+	void loadPlateConsent()
+})
+
+async function loadPlateConsent() {
+	const user = useSupabaseUser()
+	const userId = user.value?.id
+	if (!userId) {
+		plateConsentLoaded.value = true
+		return
+	}
+	const supabase = useSupabaseClient()
+	const { data } = await supabase
+		.from('profiles')
+		.select('consent_photos')
+		.eq('id', userId)
+		.maybeSingle()
+	plateConsentGranted.value = data?.consent_photos === true
+	plateConsentRequired.value = !plateConsentGranted.value
+	plateConsentLoaded.value = true
+}
+
 watch(
 	() => {
 		const type = selectedDrinkType.value
@@ -287,6 +320,96 @@ async function cancelNewProduct() {
 function applyVolumePreset() {
 	if (volumePreset.value !== 'custom')
 		volumeMl.value = Number(volumePreset.value)
+}
+
+async function analyzePlatePhoto(event: Event) {
+	const input = event.target as HTMLInputElement
+	const file = input.files?.[0]
+	input.value = ''
+	if (!file) return
+	if (!file.type.startsWith('image/')) {
+		platePhotoError.value = 'Оберіть зображення тарілки.'
+		return
+	}
+	if (file.size > 12 * 1024 * 1024) {
+		platePhotoError.value = 'Фото занадто велике. Оберіть зображення до 12 МБ.'
+		return
+	}
+	platePhotoPending.value = true
+	platePhotoError.value = ''
+	plateConsentRequired.value = false
+	plateSuggestions.value = []
+	try {
+		const image = await resizePlateImage(file)
+		const result = await requestPlateSuggestion(image)
+		plateSuggestions.value = result.dishes
+		if (!result.dishes.length) {
+			platePhotoError.value = 'Не вдалося впізнати страву. Спробуйте інше фото або ручний ввод.'
+		}
+	} catch (cause) {
+		const fetchError = cause as {
+			statusCode?: number
+			status?: number
+			data?: { statusCode?: number; statusMessage?: string }
+			message?: string
+		}
+		const statusCode =
+			fetchError.statusCode
+			?? fetchError.status
+			?? fetchError.data?.statusCode
+		const message =
+			fetchError.data?.statusMessage
+			?? fetchError.message
+			?? ''
+		plateConsentRequired.value =
+			statusCode === 403
+			|| message.includes('згоду')
+		platePhotoError.value = plateConsentRequired.value
+			? 'Надайте згоду на розпізнавання фото в налаштуваннях акаунта.'
+			: 'Не вдалося розпізнати фото. Спробуйте ще раз або введіть страву вручну.'
+	} finally {
+		platePhotoPending.value = false
+	}
+}
+
+function resizePlateImage(file: File): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader()
+		reader.onerror = () => reject(new Error('Не вдалося прочитати фото.'))
+		reader.onload = () => {
+			const image = new Image()
+			image.onerror = () => reject(new Error('Не вдалося відкрити фото.'))
+			image.onload = () => {
+				const scale = Math.min(1, 1600 / Math.max(image.width, image.height))
+				const canvas = document.createElement('canvas')
+				canvas.width = Math.max(1, Math.round(image.width * scale))
+				canvas.height = Math.max(1, Math.round(image.height * scale))
+				const context = canvas.getContext('2d')
+				if (!context) {
+					reject(new Error('Не вдалося обробити фото.'))
+					return
+				}
+				context.drawImage(image, 0, 0, canvas.width, canvas.height)
+				resolve(canvas.toDataURL('image/jpeg', 0.82))
+			}
+			image.src = String(reader.result)
+		}
+		reader.readAsDataURL(file)
+	})
+}
+
+function applyPlateSuggestion(dish: PlateDishSuggestion) {
+	creatingProduct.value = true
+	newProductName.value = dish.name
+	newProductUnit.value = 'g'
+	newProductQuantity.value = dish.portionGrams
+	newProductComposition.value = dish.ingredients.join(', ')
+	clearNewProductNutrition()
+	plateSuggestions.value = []
+	platePhotoError.value = ''
+	void nextTick(() => {
+		newProductForm.value?.querySelector<HTMLInputElement>('input')?.focus()
+	})
 }
 
 function resetDrinkType() {
@@ -554,6 +677,63 @@ function submitDrink() {
 				>
 			</button>
 		</div>
+
+		<section v-if="mode === 'food' && !creatingProduct" class="space-y-3 rounded-2xl border border-border p-3">
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<p class="text-sm font-semibold">Розпізнати тарілку</p>
+					<p class="mt-1 text-xs leading-5 text-muted-foreground">
+						Фото надійде до ШІ лише для пропозиції. Вибір і порцію потрібно підтвердити.
+					</p>
+				</div>
+				<label class="flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-primary px-3 text-sm font-semibold text-primary">
+					{{ platePhotoPending ? 'Розпізнаю…' : 'Сфотографувати' }}
+					<input
+						ref="platePhotoInput"
+						type="file"
+						accept="image/jpeg,image/png,image/webp"
+						capture="environment"
+						class="sr-only"
+						:disabled="platePhotoPending || !plateConsentGranted"
+						@change="analyzePlatePhoto"
+					/>
+				</label>
+			</div>
+			<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
+				Для розпізнавання потрібно окреме підтвердження.
+				<NuxtLink to="/account" class="font-semibold underline underline-offset-2">
+					Надати згоду в акаунті
+				</NuxtLink>
+			</p>
+			<p v-if="platePhotoError" role="alert" class="text-sm text-destructive">
+				{{ platePhotoError }}
+				<NuxtLink
+					v-if="plateConsentRequired"
+					to="/account"
+					class="ml-1 inline underline underline-offset-2"
+				>
+					Відкрити налаштування
+				</NuxtLink>
+			</p>
+			<div v-if="plateSuggestions.length" class="space-y-2">
+				<button
+					v-for="dish in plateSuggestions"
+					:key="`${dish.name}-${dish.portionGrams}`"
+					type="button"
+					class="w-full rounded-xl border border-border p-3 text-left hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+					@click="applyPlateSuggestion(dish)"
+				>
+					<span class="block font-semibold">{{ dish.name }}</span>
+					<span class="mt-1 block text-xs text-muted-foreground">
+						{{ dish.portionLabel }} порція · ≈{{ formatNumber(dish.portionGrams) }} г
+						· впевненість: {{ dish.confidence === 'high' ? 'висока' : dish.confidence === 'medium' ? 'середня' : 'низька' }}
+					</span>
+					<span v-if="dish.ingredients.length" class="mt-1 block text-xs text-muted-foreground">
+						{{ dish.ingredients.join(', ') }}
+					</span>
+				</button>
+			</div>
+		</section>
 
 		<div v-if="mode === 'food' && creatingProduct" class="space-y-4">
 			<button

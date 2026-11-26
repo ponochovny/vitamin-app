@@ -247,6 +247,63 @@
 				{{ error }}
 			</div>
 
+			<section
+				v-if="
+					wellbeingInsights.moodDayCount
+					|| wellbeingInsights.sleepDayCount
+					|| wellbeingInsights.foodDayCount
+				"
+				class="rounded-[1.5rem] border border-border/80 bg-card p-5 sm:p-6"
+				aria-labelledby="wellbeing-insights-heading"
+			>
+				<div class="flex items-start justify-between gap-4">
+					<div>
+						<p class="text-xs font-medium text-muted-foreground">Останні 7 днів</p>
+						<h2 id="wellbeing-insights-heading" class="mt-1 text-lg font-bold">
+							Спостереження за динамікою
+						</h2>
+					</div>
+					<span class="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-950">
+						Без висновків
+					</span>
+				</div>
+				<div class="mt-4 grid gap-3 sm:grid-cols-3">
+					<div class="rounded-2xl bg-muted/50 p-4">
+						<p class="text-xs text-muted-foreground">Середній настрій</p>
+						<p class="mt-1 text-xl font-bold">
+							{{ wellbeingInsights.moodAverage ? wellbeingInsights.moodAverage.toFixed(1) : '—' }}
+							<span v-if="wellbeingInsights.moodAverage" class="text-sm font-medium text-muted-foreground">/ 5</span>
+						</p>
+					</div>
+					<div class="rounded-2xl bg-muted/50 p-4">
+						<p class="text-xs text-muted-foreground">Середній сон</p>
+						<p class="mt-1 text-xl font-bold">
+							{{ wellbeingInsights.sleepAverageMinutes ? formatSleepDuration(wellbeingInsights.sleepAverageMinutes) : '—' }}
+						</p>
+					</div>
+					<div class="rounded-2xl bg-muted/50 p-4">
+						<p class="text-xs text-muted-foreground">Середня калорійність днів</p>
+						<p class="mt-1 text-xl font-bold">
+							{{ wellbeingInsights.foodAverageCalories ? `${formatNumber(wellbeingInsights.foodAverageCalories)} ккал` : '—' }}
+						</p>
+					</div>
+				</div>
+				<p
+					v-if="wellbeingInsights.sleepMoodComparison"
+					class="mt-4 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-950"
+				>
+					У доступних позначках дні з середнім настроєм 4–5 зі сном
+					{{ formatSleepDuration(wellbeingInsights.sleepMoodComparison.betterMoodSleepMinutes) }},
+					а дні з нижчим настроєм — у середньому
+					{{ formatSleepDuration(wellbeingInsights.sleepMoodComparison.otherMoodSleepMinutes) }}.
+					Це співпадіння у ваших даних, а не доказ причинності.
+				</p>
+				<p v-else class="mt-4 text-xs leading-5 text-muted-foreground">
+					Для порівняння потрібно більше позначок настрою й сну в різних днях.
+					Записи не прогнозують стан і не підтверджують причину змін.
+				</p>
+			</section>
+
 			<div
 				v-if="!days.length"
 				class="rounded-[1.5rem] border border-border/80 bg-card px-6 py-12 text-center"
@@ -523,8 +580,10 @@ import {
 } from '~/src/features/dashboard/moodPeriods'
 import {
 	normalizeSleepEntryValue,
+	formatSleepDuration,
 	type SleepEntryValue,
 } from '~/src/features/dashboard/sleep'
+import { buildWellbeingInsights } from '~/src/features/dashboard/wellbeingInsights'
 import {
 	REACTION_NOTE_MAX_LENGTH,
 	parseReactionDraft,
@@ -622,7 +681,7 @@ interface HistoryDay {
 	relativeLabel: string
 	entries: HistoryEntry[]
 	moods: Partial<
-		Record<PeriodKey, { emoji: string; label: string; recordedAt: string }>
+		Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>
 	>
 	sleep: { value: SleepEntryValue } | null
 }
@@ -785,7 +844,7 @@ const days = computed<HistoryDay[]>(() => {
 	const moodGrouped = new Map<
 		string,
 		Partial<
-			Record<PeriodKey, { emoji: string; label: string; recordedAt: string }>
+			Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>
 		>
 	>()
 	for (const entry of moodEntries.value) {
@@ -796,6 +855,7 @@ const days = computed<HistoryDay[]>(() => {
 		moods[value.period] = {
 			emoji: moodEmojis[value.mood] ?? '😐',
 			label: value.label,
+			score: value.mood,
 			recordedAt: entry.recorded_at,
 		}
 		moodGrouped.set(date, moods)
@@ -824,6 +884,19 @@ const days = computed<HistoryDay[]>(() => {
 			sleep: sleepGrouped.get(date) ?? null,
 		}))
 })
+
+const wellbeingInsights = computed(() =>
+	buildWellbeingInsights(
+		days.value.map((day) => ({
+			date: day.date,
+			moods: day.moods,
+			sleep: day.sleep,
+			calories: day.entries
+				.filter((entry) => entry.kind === 'food')
+				.reduce((sum, entry) => sum + entry.calories, 0),
+		})),
+	),
+)
 
 watch(
 	userId,
