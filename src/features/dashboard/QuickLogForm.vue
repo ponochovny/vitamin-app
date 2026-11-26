@@ -6,8 +6,10 @@ import {
 	parseOptionalNutrition,
 } from './diary'
 import {
+	isDrinkDraftUnchanged,
 	normalizeDrinkTypeName,
 	type DrinkKind,
+	type DrinkDraftSnapshot,
 	type DrinkTypeProfile,
 } from './drinkType'
 import {
@@ -121,6 +123,7 @@ const drinkTypeName = shallowRef('')
 const irritantMarked = shallowRef(false)
 const irritantIngredient = shallowRef('')
 const irritantReason = shallowRef('')
+const drinkDraftRevision = shallowRef(0)
 const drinkError = shallowRef('')
 const volumePreset = shallowRef('300')
 const volumeMl = shallowRef<number | ''>(300)
@@ -191,6 +194,32 @@ const selectedDrinkType = computed(() =>
 	props.drinkTypes.find(
 		(type) => type.id === drinkTypeId.value && type.kind === drinkKind.value,
 	),
+)
+
+function getDrinkDraftSnapshot(): DrinkDraftSnapshot {
+	return {
+		revision: drinkDraftRevision.value,
+		kind: drinkKind.value,
+		drinkTypeId: drinkTypeId.value,
+		drinkTypeName: drinkTypeName.value,
+		irritantMarked: irritantMarked.value,
+		irritantIngredient: irritantIngredient.value,
+		irritantReason: irritantReason.value,
+	}
+}
+
+watch(
+	[
+		drinkKind,
+		drinkTypeId,
+		drinkTypeName,
+		irritantMarked,
+		irritantIngredient,
+		irritantReason,
+	],
+	() => {
+		drinkDraftRevision.value += 1
+	},
 )
 
 watch(
@@ -633,6 +662,7 @@ function submitDrink() {
 	}
 
 	drinkError.value = ''
+	const submittedDraft = getDrinkDraftSnapshot()
 	emit(
 		'drink',
 		{
@@ -643,7 +673,9 @@ function submitDrink() {
 			irritant: irritantResult.value,
 		},
 		(id) => {
-			drinkTypeId.value = id
+			if (isDrinkDraftUnchanged(submittedDraft, getDrinkDraftSnapshot())) {
+				drinkTypeId.value = id
+			}
 		},
 	)
 }

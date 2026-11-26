@@ -26,6 +26,29 @@ export interface DrinkLogSubmission {
 	irritant: ProductIrritant | null
 }
 
+export interface DrinkDraftSnapshot {
+	revision: number
+	kind: DrinkKind
+	drinkTypeId: string
+	drinkTypeName: string
+	irritantMarked: boolean
+	irritantIngredient: string
+	irritantReason: string
+}
+
+export function isDrinkDraftUnchanged(
+	submitted: DrinkDraftSnapshot,
+	current: DrinkDraftSnapshot,
+) {
+	return submitted.revision === current.revision
+		&& submitted.kind === current.kind
+		&& submitted.drinkTypeId === current.drinkTypeId
+		&& submitted.drinkTypeName === current.drinkTypeName
+		&& submitted.irritantMarked === current.irritantMarked
+		&& submitted.irritantIngredient === current.irritantIngredient
+		&& submitted.irritantReason === current.irritantReason
+}
+
 export function normalizeDrinkTypeName(value: string) {
 	const name = value.trim()
 	return {
