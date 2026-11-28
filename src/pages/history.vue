@@ -534,16 +534,21 @@ import {
 	normalizeSleepEntryValue,
 	type SleepEntryValue,
 } from '~/src/features/dashboard/sleep'
-import {
-	normalizePackageUnit,
-	parseFoodProductChars,
-} from '~/src/features/dashboard/foodProduct'
 import { buildWellbeingInsights } from '~/src/features/dashboard/wellbeingInsights'
 import {
 	REACTION_NOTE_MAX_LENGTH,
 	parseReactionDraft,
 	toLocalDatetimeInput,
 } from '~/src/features/dashboard/reaction'
+import {
+	fetchHistoryData,
+	type DrinkLog,
+	type FoodLog,
+	type HistorySnapshot,
+	type MoodEntry,
+	type ReactionObservation,
+	type SleepEntry,
+} from '~/src/features/history/api/fetchHistoryData'
 
 useSeoMeta({
 	title: 'Журнал',
@@ -552,19 +557,6 @@ useSeoMeta({
 })
 
 type PeriodKey = MoodPeriodKey
-
-interface FoodLog {
-	id: string
-	product_id: string | null
-	quantity: number
-	calories: number
-	proteins: number
-	fats: number
-	carbs: number
-	date: string
-	created_at: string
-	products: FoodProductInfo | null
-}
 
 interface HistoryEntry {
 	id: string
@@ -584,55 +576,6 @@ interface HistoryEntry {
 	drinkType?: DrinkTypeProfile | null
 	logged?: LoggedFoodInfo | null
 	reaction?: ReactionObservation | null
-}
-
-interface ReactionObservation {
-	id: string
-	food_log_id: string | null
-	drink_id: string | null
-	observed_at: string
-	note: string | null
-}
-
-interface MoodValue {
-	period: PeriodKey
-	mood: number
-	label: string
-}
-
-interface MoodEntry {
-	id: string
-	value: MoodValue
-	recorded_at: string
-	entry_date?: string | null
-}
-
-interface SleepEntry {
-	id: string
-	value: SleepEntryValue
-	recorded_at: string
-	entry_date?: string | null
-}
-
-interface DrinkLog {
-	id: string
-	kind: string
-	volume_ml: number
-	recorded_at: string
-	entry_date: string | null
-	drink_type_id: string | null
-	drink_name: string | null
-	drink_type: DrinkTypeProfile | null
-}
-
-interface HistorySnapshot {
-	cachedAt: number
-	foodLogs: FoodLog[]
-	drinkLogs: DrinkLog[]
-	moodEntries: MoodEntry[]
-	sleepEntries: SleepEntry[]
-	reactions: ReactionObservation[]
-	moodPeriodSettings: MoodPeriodSettings
 }
 
 interface HistoryDay {
@@ -810,7 +753,7 @@ const days = computed<HistoryDay[]>(() => {
 		>
 	>()
 	for (const entry of moodEntries.value) {
-		const value = entry.value as MoodValue
+		const value = entry.value
 		const date = entry.entry_date ?? localDateFromTimestamp(entry.recorded_at)
 		if (!date || !value?.period) continue
 		const moods = moodGrouped.get(date) ?? {}
@@ -911,87 +854,27 @@ async function loadHistory(id: string, force = false) {
 	else loading.value = true
 	error.value = ''
 
-	const [foods, drinks, moods, reactionRows, profile] = await Promise.all([
-		supabase
-			.from('logs')
-			.select(
-				'id, product_id, date, quantity, calories, proteins, fats, carbs, created_at, products(id, name, quantity, package_size, package_unit, chars, composition, irritant_ingredient, irritant_reason)',
-			)
-			.eq('user_id', id)
-			.order('date', { ascending: false }),
-		supabase
-			.from('drinks')
-			.select('id, kind, volume_ml, recorded_at, entry_date, drink_type_id, drink_name, drink_type:user_drink_types(id, kind, name, irritant_ingredient, irritant_reason)')
-			.eq('user_id', id)
-			.order('recorded_at', { ascending: false }),
-		supabase
-			.from('wellbeing_entries')
-			.select('id, kind, value, recorded_at, entry_date')
-			.eq('user_id', id)
-			.in('kind', ['mood', 'sleep'])
-			.order('recorded_at', { ascending: false }),
-		supabase
-			.from('reaction_observations')
-			.select('id, food_log_id, drink_id, observed_at, note')
-			.eq('user_id', id)
-			.order('observed_at', { ascending: false }),
-		supabase
-			.from('profiles')
-			.select('mood_periods')
-			.eq('id', id)
-			.maybeSingle(),
-	])
+	const result = await fetchHistoryData(supabase, id)
 
 	if (userId.value !== id || historyLoadGeneration !== loadGeneration) return
 
-	if (profile.error) {
-		moodSettingsError.value =
-			'Не вдалося завантажити налаштування моментів настрою. Показано стандартні назви.'
-	}
+	moodSettingsError.value = result.moodSettingsError
 
-	if (foods.error || drinks.error || moods.error || reactionRows.error) {
-		error.value = 'Не вдалося завантажити журнал. Спробуйте оновити сторінку.'
+	if (!result.ok) {
+		error.value = result.error
 		clearHistoryRecords()
 		loading.value = false
 		refreshing.value = false
 		return
 	}
 
-	foodLogs.value = (foods.data ?? []).map((food) => {
-		const chars = food.products
-			? parseFoodProductChars(food.products.chars)
-			: null
-		return {
-			...food,
-			products: food.products && chars
-				? {
-						...food.products,
-						package_unit: normalizePackageUnit(food.products.package_unit),
-						chars,
-					}
-				: null,
-		}
-	})
-	drinkLogs.value = (drinks.data ?? []).map((drink) => ({
-		...drink,
-		entry_date: drink.entry_date ?? null,
-		drink_type:
-			drink.drink_type && isMarkableDrinkKind(drink.drink_type.kind)
-				? { ...drink.drink_type, kind: drink.drink_type.kind }
-				: null,
-	}))
-	const wellbeingRows = moods.data ?? []
-	moodEntries.value = wellbeingRows
-		.filter((entry) => entry.kind === 'mood')
-		.map((entry) => entry as unknown as MoodEntry)
-	sleepEntries.value = wellbeingRows
-		.filter((entry) => entry.kind === 'sleep')
-		.map((entry) => entry as unknown as SleepEntry)
-	reactions.value = (reactionRows.data ?? []) as ReactionObservation[]
-	moodPeriodSettings.value = normalizeMoodPeriodSettings(
-		profile.error ? null : profile.data?.mood_periods,
-	)
-	if (!profile.error) {
+	foodLogs.value = result.records.foodLogs
+	drinkLogs.value = result.records.drinkLogs
+	moodEntries.value = result.records.moodEntries
+	sleepEntries.value = result.records.sleepEntries
+	reactions.value = result.records.reactions
+	moodPeriodSettings.value = result.records.moodPeriodSettings
+	if (result.cacheable) {
 		historyCache.value = {
 			...historyCache.value,
 			[id]: {
@@ -1001,7 +884,7 @@ async function loadHistory(id: string, force = false) {
 				moodEntries: [...moodEntries.value],
 				sleepEntries: [...sleepEntries.value],
 				reactions: [...reactions.value],
-				moodPeriodSettings: normalizeMoodPeriodSettings(moodPeriodSettings.value),
+				moodPeriodSettings: result.records.moodPeriodSettings,
 			},
 		}
 	}
