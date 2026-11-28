@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const port = 3100
+const port = 3101
 
 export default defineConfig({
 	testDir: './e2e',
@@ -21,9 +21,9 @@ export default defineConfig({
 	],
 	webServer: {
 		command: process.env.CI
-			? `npm run build && npm run preview -- --host 127.0.0.1 --port ${port}`
-			: `npm run dev -- --host 127.0.0.1 --port ${port}`,
-		url: `http://127.0.0.1:${port}/preview`,
+			? 'npm run build:visual && npm run preview:visual'
+			: 'npm run dev:visual',
+		url: `http://127.0.0.1:${port}/account`,
 		reuseExistingServer: !process.env.CI,
 		timeout: 120_000,
 		env: {

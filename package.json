@@ -7,9 +7,12 @@
 	},
 	"scripts": {
 		"build": "nuxt build",
+		"build:visual": "nuxt build --extends ./e2e/visual-mode",
 		"dev": "nuxt dev",
+		"dev:visual": "nuxt dev --extends ./e2e/visual-mode --host 127.0.0.1 --port 3101 --strictPort",
 		"generate": "nuxt generate",
 		"preview": "nuxt preview",
+		"preview:visual": "nuxt preview --host 127.0.0.1 --port 3101",
 		"postinstall": "nuxt prepare",
 		"typecheck": "nuxi typecheck",
 		"lint": "eslint .",
