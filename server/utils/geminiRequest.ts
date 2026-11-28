@@ -28,7 +28,11 @@ export async function requestGeminiWithRetry(
 			})
 		}
 
-		await wait(RETRY_DELAYS_MS[attempt])
+		const retryDelay = RETRY_DELAYS_MS[attempt]
+		if (retryDelay === undefined) {
+			throw new Error('Gemini retry delay is not configured')
+		}
+		await wait(retryDelay)
 	}
 
 	throw new Error('Gemini retry attempts exhausted')

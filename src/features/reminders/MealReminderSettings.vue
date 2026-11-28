@@ -467,10 +467,14 @@ async function persistSettings(
 	return true
 }
 
-function decodeApplicationServerKey(value: string): Uint8Array {
+function decodeApplicationServerKey(value: string): ArrayBuffer {
 	const padding = '='.repeat((4 - value.length % 4) % 4)
 	const decoded = atob(value.replace(/-/g, '+').replace(/_/g, '/') + padding)
-	return Uint8Array.from(decoded, (character) => character.charCodeAt(0))
+	const bytes = new Uint8Array(decoded.length)
+	for (let index = 0; index < decoded.length; index += 1) {
+		bytes[index] = decoded.charCodeAt(index)
+	}
+	return bytes.buffer
 }
 </script>
 

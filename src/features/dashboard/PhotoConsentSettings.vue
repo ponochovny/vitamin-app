@@ -70,7 +70,7 @@ async function save() {
 					type="checkbox"
 					class="mt-0.5 size-4 accent-primary"
 					:disabled="pending"
-				/>
+				>
 				<span>Дозволити розпізнавання етикеток і страв за фото</span>
 			</label>
 			<p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>

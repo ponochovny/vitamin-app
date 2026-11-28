@@ -2,7 +2,7 @@ import { calculateSleepDurationMinutes } from './sleep'
 
 export interface InsightDay {
 	date: string
-	moods: Partial<Record<string, { score: number }>>
+	moods: Partial<Record<string, { score?: number }>>
 	sleep: { value: { bedtime: string; wakeTime: string } } | null
 	calories: number
 }

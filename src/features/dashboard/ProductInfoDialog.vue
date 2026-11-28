@@ -7,7 +7,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '~/src/shared/ui/dialog'
-import { type FoodProductInfo, type LoggedFoodInfo } from './foodProduct'
+import type { FoodProductInfo, LoggedFoodInfo } from './foodProduct'
 import { parseDecimalInput } from '~/src/shared/numbers'
 import {
 	IRRITANT_INGREDIENT_MAX_LENGTH,
@@ -251,14 +251,24 @@ async function saveNutrition() {
 	pending.value = true
 	editError.value = ''
 	editSuccess.value = ''
-	const chars = hasNutritionDraft
+	const updatedChars = hasNutritionDraft
 		? { ...product.chars, ...values, nutritionKnown: true }
 		: product.chars
 	const { data, error } = await supabase
 		.from('products')
 		.update({
 			name,
-			chars,
+			chars: {
+				calories: updatedChars.calories,
+				proteins: updatedChars.proteins,
+				fats: updatedChars.fats,
+				carbs: updatedChars.carbs,
+				...(updatedChars.vitamins ? { vitamins: updatedChars.vitamins } : {}),
+				...(updatedChars.unit ? { unit: updatedChars.unit } : {}),
+				...(updatedChars.nutritionKnown !== undefined
+					? { nutritionKnown: updatedChars.nutritionKnown }
+					: {}),
+			},
 			composition: compositionResult.value,
 			irritant_ingredient: irritantResult.value?.ingredient ?? null,
 			irritant_reason: irritantResult.value?.reason ?? null,
@@ -266,7 +276,7 @@ async function saveNutrition() {
 		.eq('id', product.id)
 		.eq('user_id', userId)
 		.select(
-			'id, name, quantity, package_size, package_unit, chars, composition, irritant_ingredient, irritant_reason',
+			'id, name, quantity, package_size, package_unit, composition, irritant_ingredient, irritant_reason',
 		)
 		.maybeSingle()
 	pending.value = false
@@ -282,8 +292,10 @@ async function saveNutrition() {
 		name: data.name,
 		quantity: Number(data.quantity),
 		package_size: data.package_size === null ? null : Number(data.package_size),
-		package_unit: data.package_unit,
-		chars: { ...chars, ...data.chars },
+		package_unit: data.package_unit === 'g' || data.package_unit === 'ml'
+			? data.package_unit
+			: null,
+		chars: updatedChars,
 		composition: data.composition ?? compositionResult.value,
 		irritant_ingredient: data.irritant_ingredient,
 		irritant_reason: data.irritant_reason,
@@ -449,7 +461,7 @@ async function saveNutrition() {
 									v-model="irritantMarked"
 									type="checkbox"
 									class="size-4 accent-primary"
-								/>
+								>
 								Позначити можливим подразником
 							</label>
 							<p class="text-sm text-muted-foreground">

@@ -72,16 +72,16 @@ function save() {
 
 		<div class="grid gap-2 sm:grid-cols-2">
 			<button
-				v-for="preset in presets"
-				:key="preset.id"
+				v-for="presetOption in presets"
+				:key="presetOption.id"
 				type="button"
 				class="min-h-11 rounded-lg border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-				:class="selectedPreset === preset.id ? 'border-primary bg-muted' : ''"
-				:aria-pressed="selectedPreset === preset.id"
-				@click="choosePreset(preset.id)"
+				:class="selectedPreset === presetOption.id ? 'border-primary bg-muted' : ''"
+				:aria-pressed="selectedPreset === presetOption.id"
+				@click="choosePreset(presetOption.id)"
 			>
-				<span class="block font-semibold">{{ preset.title }}</span>
-				<span class="mt-1 block text-xs text-muted-foreground">{{ preset.summary }}</span>
+				<span class="block font-semibold">{{ presetOption.title }}</span>
+				<span class="mt-1 block text-xs text-muted-foreground">{{ presetOption.summary }}</span>
 			</button>
 			<button
 				type="button"

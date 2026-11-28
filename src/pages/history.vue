@@ -254,62 +254,7 @@
 				{{ moodSettingsError }}
 			</div>
 
-			<section
-				v-if="
-					wellbeingInsights.moodDayCount
-					|| wellbeingInsights.sleepDayCount
-					|| wellbeingInsights.foodDayCount
-				"
-				class="rounded-[1.5rem] border border-border/80 bg-card p-5 sm:p-6"
-				aria-labelledby="wellbeing-insights-heading"
-			>
-				<div class="flex items-start justify-between gap-4">
-					<div>
-						<p class="text-xs font-medium text-muted-foreground">Останні 7 днів</p>
-						<h2 id="wellbeing-insights-heading" class="mt-1 text-lg font-bold">
-							Спостереження за динамікою
-						</h2>
-					</div>
-					<span class="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-950">
-						Без висновків
-					</span>
-				</div>
-				<div class="mt-4 grid gap-3 sm:grid-cols-3">
-					<div class="rounded-2xl bg-muted/50 p-4">
-						<p class="text-xs text-muted-foreground">Середній настрій</p>
-						<p class="mt-1 text-xl font-bold">
-							{{ wellbeingInsights.moodAverage ? wellbeingInsights.moodAverage.toFixed(1) : '—' }}
-							<span v-if="wellbeingInsights.moodAverage" class="text-sm font-medium text-muted-foreground">/ 5</span>
-						</p>
-					</div>
-					<div class="rounded-2xl bg-muted/50 p-4">
-						<p class="text-xs text-muted-foreground">Середній сон</p>
-						<p class="mt-1 text-xl font-bold">
-							{{ wellbeingInsights.sleepAverageMinutes ? formatSleepDuration(wellbeingInsights.sleepAverageMinutes) : '—' }}
-						</p>
-					</div>
-					<div class="rounded-2xl bg-muted/50 p-4">
-						<p class="text-xs text-muted-foreground">Середня калорійність днів</p>
-						<p class="mt-1 text-xl font-bold">
-							{{ wellbeingInsights.foodAverageCalories ? `${formatNumber(wellbeingInsights.foodAverageCalories)} ккал` : '—' }}
-						</p>
-					</div>
-				</div>
-				<p
-					v-if="wellbeingInsights.sleepMoodComparison"
-					class="mt-4 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-950"
-				>
-					У доступних позначках дні з середнім настроєм 4–5 зі сном
-					{{ formatSleepDuration(wellbeingInsights.sleepMoodComparison.betterMoodSleepMinutes) }},
-					а дні з нижчим настроєм — у середньому
-					{{ formatSleepDuration(wellbeingInsights.sleepMoodComparison.otherMoodSleepMinutes) }}.
-					Це співпадіння у ваших даних, а не доказ причинності.
-				</p>
-				<p v-else class="mt-4 text-xs leading-5 text-muted-foreground">
-					Для порівняння потрібно більше позначок настрою й сну в різних днях.
-					Записи не прогнозують стан і не підтверджують причину змін.
-				</p>
-			</section>
+			<WellbeingInsightsPanel :insights="wellbeingInsights" />
 
 			<div
 				v-if="!days.length"
@@ -552,13 +497,9 @@
 </template>
 
 <script setup lang="ts">
-useSeoMeta({
-	title: 'Журнал',
-	description: 'Переглядайте записи їжі, води та самопочуття в журналі Vitamin.',
-	robots: 'noindex,follow',
-})
 import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { formatNumber } from '~/src/shared/numbers'
 import { formatLocalTime } from '~/src/shared/date'
 import { scaleNutrition } from '~/src/features/dashboard/targets'
 import {
@@ -570,6 +511,7 @@ import {
 } from '~/src/shared/ui/dialog'
 import ProductInfoDialog from '~/src/features/dashboard/ProductInfoDialog.vue'
 import DrinkIrritantDialog from '~/src/features/dashboard/DrinkIrritantDialog.vue'
+import WellbeingInsightsPanel from '~/src/features/history/WellbeingInsightsPanel.vue'
 import type {
 	FoodProductInfo,
 	LoggedFoodInfo,
@@ -579,7 +521,6 @@ import {
 	normalizeDrinkTypeName,
 } from '~/src/features/dashboard/drinkType'
 import type {
-	DrinkKind,
 	DrinkTypeDetails,
 	DrinkTypeProfile,
 } from '~/src/features/dashboard/drinkType'
@@ -591,15 +532,24 @@ import {
 } from '~/src/features/dashboard/moodPeriods'
 import {
 	normalizeSleepEntryValue,
-	formatSleepDuration,
 	type SleepEntryValue,
 } from '~/src/features/dashboard/sleep'
+import {
+	normalizePackageUnit,
+	parseFoodProductChars,
+} from '~/src/features/dashboard/foodProduct'
 import { buildWellbeingInsights } from '~/src/features/dashboard/wellbeingInsights'
 import {
 	REACTION_NOTE_MAX_LENGTH,
 	parseReactionDraft,
 	toLocalDatetimeInput,
 } from '~/src/features/dashboard/reaction'
+
+useSeoMeta({
+	title: 'Журнал',
+	description: 'Переглядайте записи їжі, води та самопочуття в журналі Vitamin.',
+	robots: 'noindex,follow',
+})
 
 type PeriodKey = MoodPeriodKey
 
@@ -611,7 +561,6 @@ interface FoodLog {
 	proteins: number
 	fats: number
 	carbs: number
-	vitamins: Record<string, number> | null
 	date: string
 	created_at: string
 	products: FoodProductInfo | null
@@ -667,7 +616,7 @@ interface SleepEntry {
 
 interface DrinkLog {
 	id: string
-	kind: DrinkKind
+	kind: string
 	volume_ml: number
 	recorded_at: string
 	entry_date: string | null
@@ -966,7 +915,7 @@ async function loadHistory(id: string, force = false) {
 		supabase
 			.from('logs')
 			.select(
-				'id, product_id, date, quantity, calories, proteins, fats, carbs, vitamins, created_at, products(id, name, quantity, package_size, package_unit, chars, composition, irritant_ingredient, irritant_reason)',
+				'id, product_id, date, quantity, calories, proteins, fats, carbs, created_at, products(id, name, quantity, package_size, package_unit, chars, composition, irritant_ingredient, irritant_reason)',
 			)
 			.eq('user_id', id)
 			.order('date', { ascending: false }),
@@ -1008,10 +957,28 @@ async function loadHistory(id: string, force = false) {
 		return
 	}
 
-	foodLogs.value = foods.data ?? []
+	foodLogs.value = (foods.data ?? []).map((food) => {
+		const chars = food.products
+			? parseFoodProductChars(food.products.chars)
+			: null
+		return {
+			...food,
+			products: food.products && chars
+				? {
+						...food.products,
+						package_unit: normalizePackageUnit(food.products.package_unit),
+						chars,
+					}
+				: null,
+		}
+	})
 	drinkLogs.value = (drinks.data ?? []).map((drink) => ({
 		...drink,
 		entry_date: drink.entry_date ?? null,
+		drink_type:
+			drink.drink_type && isMarkableDrinkKind(drink.drink_type.kind)
+				? { ...drink.drink_type, kind: drink.drink_type.kind }
+				: null,
 	}))
 	const wellbeingRows = moods.data ?? []
 	moodEntries.value = wellbeingRows
@@ -1104,37 +1071,55 @@ async function saveReaction() {
 
 	entryPending.value = true
 	reactionError.value = ''
-	const payload = entry.kind === 'food'
-		? {
+	const existingReaction = entry.reaction
+	type SavedReaction = Pick<
+		ReactionObservation,
+		'id' | 'food_log_id' | 'drink_id' | 'observed_at' | 'note'
+	>
+	let savedReaction: SavedReaction | null = null
+	let saveError: string | null = null
+	if (existingReaction) {
+		const request = await supabase
+			.from('reaction_observations')
+			.update({
+				observed_at: result.observedAt,
+				note: result.note,
+			})
+			.eq('id', existingReaction.id)
+			.eq('user_id', id)
+			.select('id, food_log_id, drink_id, observed_at, note')
+			.maybeSingle()
+		savedReaction = request.data
+		saveError = request.error?.message ?? null
+	} else if (entry.kind === 'food') {
+		const request = await supabase
+			.from('reaction_observations')
+			.insert({
 				user_id: id,
 				food_log_id: entry.id,
 				drink_id: null,
 				observed_at: result.observedAt,
 				note: result.note,
-			}
-		: {
+			})
+			.select('id, food_log_id, drink_id, observed_at, note')
+			.single()
+		savedReaction = request.data
+		saveError = request.error?.message ?? null
+	} else {
+		const request = await supabase
+			.from('reaction_observations')
+			.insert({
 				user_id: id,
 				food_log_id: null,
 				drink_id: entry.id,
 				observed_at: result.observedAt,
 				note: result.note,
-			}
-
-	const editingExisting = Boolean(entry.reaction)
-	const request = editingExisting
-		? supabase
-				.from('reaction_observations')
-				.update(payload)
-				.eq('id', entry.reaction.id)
-				.eq('user_id', id)
-				.select('id, food_log_id, drink_id, observed_at, note')
-				.maybeSingle()
-		: supabase
-				.from('reaction_observations')
-				.insert(payload)
-				.select('id, food_log_id, drink_id, observed_at, note')
-				.single()
-	const { data: savedReaction, error: saveError } = await request
+			})
+			.select('id, food_log_id, drink_id, observed_at, note')
+			.single()
+		savedReaction = request.data
+		saveError = request.error?.message ?? null
+	}
 	entryPending.value = false
 
 	if (saveError) {
@@ -1142,7 +1127,7 @@ async function saveReaction() {
 			'Не вдалося зберегти спостереження. Перевірте з’єднання та спробуйте ще раз.'
 		return
 	}
-	if (editingExisting && !savedReaction) {
+	if (existingReaction && !savedReaction) {
 		reactionError.value =
 			'Спостереження змінилося або було видалене. Оновіть журнал і створіть його знову, якщо потрібно.'
 		return
@@ -1198,7 +1183,7 @@ function openDrinkEditor(entry: HistoryEntry) {
 	if (entry.kind !== 'drink' || !kind || !isMarkableDrinkKind(kind)) return
 	error.value = ''
 	const pendingLink = pendingDrinkLinks.get(entry.id)
-	const pendingType = pendingLink?.userId === userId.value
+	const pendingType = pendingLink && pendingLink.userId === userId.value
 		? pendingLink.type
 		: null
 	selectedDrinkEntry.value = pendingType ? { ...entry, drinkType: pendingType } : entry
@@ -1496,10 +1481,13 @@ async function deleteEntry(entry: HistoryEntry) {
 }
 
 function invalidateDashboardCache(id: string) {
-	for (const key of Object.keys(dashboardCache.value)) {
-		if (key.startsWith(`${id}:`)) delete dashboardCache.value[key]
-	}
-	delete historyCache.value[id]
+	dashboardCache.value = Object.fromEntries(
+		Object.entries(dashboardCache.value).filter(
+			([key]) => !key.startsWith(`${id}:`),
+		),
+	)
+	const { [id]: _removed, ...remainingHistory } = historyCache.value
+	historyCache.value = remainingHistory
 }
 
 function localDateFromTimestamp(timestamp: string) {
@@ -1551,12 +1539,6 @@ function drinkKindLabel(kind: string) {
 	return (
 		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', milk: 'Молоко', other: 'Напій' }[kind] ??
 		'Напій'
-	)
-}
-
-function formatNumber(value: number) {
-	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(
-		value,
 	)
 }
 

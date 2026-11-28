@@ -16,7 +16,7 @@ describe('sleep helpers', () => {
 			label: 'ignored',
 			bedtime: '23:00',
 			wakeTime: '07:30',
-		}).quality).toBe(4)
+		})?.quality).toBe(4)
 		expect(normalizeSleepEntryValue({
 			quality: 9,
 			bedtime: '23:00',

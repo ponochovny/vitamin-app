@@ -834,16 +834,9 @@
 </template>
 
 <script setup lang="ts">
-useSeoMeta({
-	title: 'Щоденник їжі, води та самопочуття',
-	description:
-		'Записуйте їжу та напої, задавайте добові цілі й відстежуйте самопочуття у щоденнику Vitamin.',
-	ogTitle: 'Vitamin — ваш щоденник їжі та самопочуття',
-	ogDescription:
-		'Цілі на день, записи їжі й напоїв, настрій та самопочуття в одному застосунку.',
-})
 import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { formatNumber } from '~/src/shared/numbers'
 import { formatLocalHour, getLocalDate } from '~/src/shared/date'
 import DailyTargetSettings from '~/src/features/dashboard/DailyTargetSettings.vue'
 import QuickLogForm from '~/src/features/dashboard/QuickLogForm.vue'
@@ -861,10 +854,13 @@ import {
 	matchesFoodProductDraft,
 	type FoodProductDraft,
 } from '~/src/features/dashboard/diary'
-import type {
-	FoodProductInfo,
-	LoggedFoodInfo,
+import {
+	normalizePackageUnit,
+	parseFoodProductChars,
+	type FoodProductInfo,
+	type LoggedFoodInfo,
 } from '~/src/features/dashboard/foodProduct'
+import type { Json } from '~/src/shared/api/database'
 import type {
 	DrinkLogSubmission,
 	DrinkTypeProfile,
@@ -892,24 +888,46 @@ import {
 	type TargetPreset,
 } from '~/src/features/dashboard/targets'
 
-interface Product {
-	id: string
-	name: string
-	quantity: number
-	package_size: number | null
-	package_unit: 'g' | 'ml' | null
+useSeoMeta({
+	title: 'Щоденник їжі, води та самопочуття',
+	description:
+		'Записуйте їжу та напої, задавайте добові цілі й відстежуйте самопочуття у щоденнику Vitamin.',
+	ogTitle: 'Vitamin — ваш щоденник їжі та самопочуття',
+	ogDescription:
+		'Цілі на день, записи їжі й напоїв, настрій та самопочуття в одному застосунку.',
+})
+
+interface Product extends FoodProductInfo {
 	idempotencyKey?: string
-	irritant_ingredient?: string | null
-	irritant_reason?: string | null
-	composition?: string[]
-	chars: {
-		calories: number
-		proteins: number
-		fats: number
-		carbs: number
-		vitamins?: Record<string, number>
-		unit?: 'g' | 'ml' | 'piece'
-		nutritionKnown?: boolean
+}
+
+function serializeTargets(value: DailyTargets): Json {
+	return {
+		calories: value.calories,
+		proteins: value.proteins,
+		fats: value.fats,
+		carbs: value.carbs,
+		beveragesMl: value.beveragesMl,
+	}
+}
+
+function serializeMoodPeriods(value: MoodPeriodSettings): Json {
+	return {
+		morning: {
+			label: value.morning.label,
+			question: value.morning.question,
+			anchor: value.morning.anchor,
+		},
+		day: {
+			label: value.day.label,
+			question: value.day.question,
+			anchor: value.day.anchor,
+		},
+		evening: {
+			label: value.evening.label,
+			question: value.evening.question,
+			anchor: value.evening.anchor,
+		},
 	}
 }
 
@@ -1204,7 +1222,7 @@ const selectedMoodForDate = computed(() => {
 		return wellbeingByPeriod.value[period.key] ?? null
 	}
 	const lookup = moodDateLookup.value
-	if (lookup?.userId !== userId.value || lookup.date !== date) return null
+	if (!lookup || lookup.userId !== userId.value || lookup.date !== date) return null
 	return lookup.entries.find((entry) => entry.value.period === period.key) ?? null
 })
 
@@ -1488,18 +1506,24 @@ async function loadProducts(id: string): Promise<string | null> {
 		if (requestError) return 'Не вдалося завантажити початкові продукти.'
 	}
 
-	products.value = (data ?? []).map((product) => ({
-		id: product.id,
-		name: product.name,
-		quantity: Number(product.quantity),
-		package_size: product.package_size === null ? null : Number(product.package_size),
-		package_unit: product.package_unit,
-		idempotencyKey: product.idempotency_key ?? undefined,
-		irritant_ingredient: product.irritant_ingredient,
-		irritant_reason: product.irritant_reason,
-		composition: product.composition ?? [],
-		chars: product.chars as Product['chars'],
-	}))
+	const loadedProducts: Product[] = []
+	for (const product of data ?? []) {
+		const chars = parseFoodProductChars(product.chars)
+		if (!chars) return 'У списку є продукт із некоректною харчовою цінністю.'
+		loadedProducts.push({
+			id: product.id,
+			name: product.name,
+			quantity: Number(product.quantity),
+			package_size: product.package_size === null ? null : Number(product.package_size),
+			package_unit: normalizePackageUnit(product.package_unit),
+			idempotencyKey: product.idempotency_key ?? undefined,
+			irritant_ingredient: product.irritant_ingredient,
+			irritant_reason: product.irritant_reason,
+			composition: product.composition ?? [],
+			chars,
+		})
+	}
+	products.value = loadedProducts
 	return null
 }
 
@@ -1626,9 +1650,9 @@ async function loadTargets(id: string): Promise<string | null> {
 	if (!data) {
 		const { error: insertError } = await supabase.from('profiles').upsert({
 			id,
-			daily_targets: DEFAULT_TARGETS,
+			daily_targets: serializeTargets(DEFAULT_TARGETS),
 			plan_preset: 'balanced',
-			mood_periods: normalizeMoodPeriodSettings(null),
+			mood_periods: serializeMoodPeriods(normalizeMoodPeriodSettings(null)),
 		})
 		if (insertError) return 'Не вдалося створити налаштування денних цілей.'
 		targets.value = { ...DEFAULT_TARGETS }
@@ -1704,10 +1728,12 @@ async function createAndLogFood(entry: NewFoodEntry) {
 	savePending.value = true
 	error.value = ''
 	notice.value = ''
+	const pendingSubmission = pendingNewFoodSubmission
 	const pendingEntry =
-		pendingNewFoodSubmission?.userId === id
-		&& pendingNewFoodSubmission.entry.idempotencyKey === entry.idempotencyKey
-			? pendingNewFoodSubmission.entry
+		pendingSubmission
+		&& pendingSubmission.userId === id
+		&& pendingSubmission.entry.idempotencyKey === entry.idempotencyKey
+			? pendingSubmission.entry
 			: null
 	if (!pendingEntry) pendingNewFoodSubmission = null
 	const submission = pendingEntry ?? {
@@ -1731,7 +1757,7 @@ async function createAndLogFood(entry: NewFoodEntry) {
 		name: string
 		quantity: number
 		package_size: number | null
-		package_unit: 'g' | 'ml' | null
+		package_unit: string | null
 		chars: unknown
 		composition: string[] | null
 		idempotency_key: string | null
@@ -1762,7 +1788,14 @@ async function createAndLogFood(entry: NewFoodEntry) {
 					quantity: submission.referenceQuantity,
 					package_size: submission.packageSize ?? null,
 					package_unit: submission.packageUnit ?? null,
-					chars,
+					chars: {
+						calories: chars.calories,
+						proteins: chars.proteins,
+						fats: chars.fats,
+						carbs: chars.carbs,
+						unit: chars.unit,
+						nutritionKnown: chars.nutritionKnown,
+					},
 					composition: submission.composition,
 					idempotency_key: submission.idempotencyKey,
 				},
@@ -1797,6 +1830,13 @@ async function createAndLogFood(entry: NewFoodEntry) {
 		return
 	}
 
+	const createdChars = parseFoodProductChars(createdProduct.chars)
+	if (!createdChars) {
+		savePending.value = false
+		error.value = 'Не вдалося прочитати харчову цінність збереженої страви.'
+		return
+	}
+
 	const product: Product = {
 		id: createdProduct.id,
 		name: createdProduct.name,
@@ -1804,9 +1844,9 @@ async function createAndLogFood(entry: NewFoodEntry) {
 		package_size: createdProduct.package_size === null
 			? null
 			: Number(createdProduct.package_size),
-		package_unit: createdProduct.package_unit,
+		package_unit: normalizePackageUnit(createdProduct.package_unit),
 		idempotencyKey: createdProduct.idempotency_key ?? submission.idempotencyKey,
-		chars: createdProduct.chars as Product['chars'],
+		chars: createdChars,
 		composition: createdProduct.composition ?? [],
 	}
 	products.value = [
@@ -1863,9 +1903,11 @@ async function createAndLogFood(entry: NewFoodEntry) {
 		return
 	}
 
+	const completedSubmission = pendingNewFoodSubmission
 	if (
-		pendingNewFoodSubmission?.userId === id
-		&& pendingNewFoodSubmission.entry.idempotencyKey === submission.idempotencyKey
+		completedSubmission
+		&& completedSubmission.userId === id
+		&& completedSubmission.entry.idempotencyKey === submission.idempotencyKey
 	) {
 		pendingNewFoodSubmission = null
 	}
@@ -2124,7 +2166,7 @@ async function saveTargets(payload: {
 	notice.value = ''
 	const { error: saveError } = await supabase.from('profiles').upsert({
 		id,
-		daily_targets: payload.targets,
+		daily_targets: serializeTargets(payload.targets),
 		plan_preset: payload.preset,
 	})
 	targetPending.value = false
@@ -2155,11 +2197,14 @@ async function refreshDay(id: string) {
 }
 
 function invalidateHistoryCache(id: string) {
-	delete historyCache.value[id]
+	const { [id]: _removed, ...remainingHistory } = historyCache.value
+	historyCache.value = remainingHistory
 }
 
 function invalidateDashboardCache(id: string) {
-	delete dashboardCache.value[dashboardCacheKey(id)]
+	const keyToRemove = dashboardCacheKey(id)
+	const { [keyToRemove]: _removed, ...remainingDashboard } = dashboardCache.value
+	dashboardCache.value = remainingDashboard
 }
 
 function scaleVitamins(
@@ -2222,12 +2267,6 @@ function ringPreviewStyle(
 function waterSurfacePath(percent: number) {
 	const level = 88 - Math.min(100, Math.max(0, percent)) * 0.78
 	return `M0 ${level} C12 ${level - 4} 22 ${level + 4} 36 ${level} S58 ${level - 4} 80 ${level} V96 H0Z`
-}
-
-function formatNumber(value: number) {
-	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(
-		value,
-	)
 }
 
 function formatVolume(value: number) {

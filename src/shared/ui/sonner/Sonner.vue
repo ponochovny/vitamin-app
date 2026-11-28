@@ -5,9 +5,9 @@ import { Toaster } from 'vue-sonner'
 <template>
 	<Toaster
 		position="bottom-center"
-		richColors
-		closeButton
-		:visibleToasts="3"
+		rich-colors
+		close-button
+		:visible-toasts="3"
 		offset="16px"
 	/>
 </template>

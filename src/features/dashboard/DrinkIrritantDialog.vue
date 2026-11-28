@@ -92,7 +92,7 @@ function saveAnnotation() {
 							type="checkbox"
 							:disabled="pending"
 							class="size-4 accent-primary"
-						/>
+						>
 						Позначити можливим подразником
 					</label>
 					<template v-if="irritantMarked">
@@ -104,7 +104,7 @@ function saveAnnotation() {
 								:maxlength="IRRITANT_INGREDIENT_MAX_LENGTH"
 								:disabled="pending"
 								class="h-11 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-							/>
+							>
 						</label>
 						<label class="block space-y-1 text-sm font-medium">
 							<span>Чому позначено</span>

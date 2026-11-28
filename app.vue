@@ -16,7 +16,7 @@
 						src="/favicon-32x32.png"
 						alt=""
 						class="size-10 rounded-xl shadow-[0_8px_20px_rgba(18,52,39,0.22)]"
-					/>
+					>
 				</div>
 				<p class="mt-5 text-sm font-semibold tracking-wide">
 					Перевіряємо сесію
@@ -29,7 +29,7 @@
 			class="auth-app mx-auto min-h-dvh max-w-6xl px-3 pt-3 sm:px-6 sm:pt-5"
 			:class="{ 'auth-app--ready': authContentVisible }"
 		>
-			<Nav />
+			<AppNav />
 
 			<NuxtPage
 				:transition="{ name: 'route', mode: 'out-in' }"
@@ -41,7 +41,7 @@
 
 <script lang="ts" setup>
 import { Sonner } from './src/shared/ui/sonner'
-import Nav from './src/widgets/Nav.vue'
+import AppNav from './src/widgets/AppNav.vue'
 
 const supabase = useSupabaseClient()
 const route = useRoute()
@@ -165,7 +165,7 @@ useHead({
 	script: [
 		{
 			type: 'application/ld+json',
-			children: computed(() => JSON.stringify({
+			textContent: computed(() => ({
 				'@context': 'https://schema.org',
 				'@type': 'WebApplication',
 				name: 'Vitamin',

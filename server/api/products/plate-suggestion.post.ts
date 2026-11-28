@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
 	}
 
 	const separatorIndex = parsed.data.image.indexOf(',')
-	const mimeType = parsed.data.image.slice(5, separatorIndex).split(';')[0]
+	const mimeType = parsed.data.image.slice(5, separatorIndex).split(';')[0] ?? ''
 	const base64 = parsed.data.image.slice(separatorIndex + 1)
 	if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType) || !base64) {
 		throw createError({ statusCode: 400, statusMessage: 'Підтримуються JPEG, PNG або WebP.' })

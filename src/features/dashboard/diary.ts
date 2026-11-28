@@ -155,12 +155,12 @@ export function parseOptionalNutrition(
 		return { valid: false, reason: 'partial' }
 	}
 
-	const nutrition = Object.fromEntries(
-		Object.entries(values).map(([key, value]) => [
-			key,
-			parseDecimalInput(String(value)),
-		]),
-	) as FoodNutrition
+	const nutrition: FoodNutrition = {
+		calories: parseDecimalInput(String(values.calories)),
+		proteins: parseDecimalInput(String(values.proteins)),
+		fats: parseDecimalInput(String(values.fats)),
+		carbs: parseDecimalInput(String(values.carbs)),
+	}
 	if (Object.values(nutrition).some((value) => !Number.isFinite(value) || value < 0)) {
 		return { valid: false, reason: 'invalid' }
 	}

@@ -180,9 +180,12 @@ export default defineEventHandler(async (event) => {
 	try {
 		const suggestion = parseJsonObject(text) as Record<string, unknown>
 		const keys = ['calories', 'proteins', 'fats', 'carbs'] as const
-		const values = Object.fromEntries(
-			keys.map((key) => [key, Number(suggestion[key])]),
-		)
+		const values = {
+			calories: Number(suggestion.calories),
+			proteins: Number(suggestion.proteins),
+			fats: Number(suggestion.fats),
+			carbs: Number(suggestion.carbs),
+		}
 		if (keys.some((key) => !Number.isFinite(values[key]) || values[key] < 0)) {
 			throw new Error('invalid suggestion')
 		}

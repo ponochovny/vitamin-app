@@ -241,10 +241,11 @@ watch(
 watch(
 	() => props.products,
 	(products) => {
-		if (!products.length) return
+		const firstProduct = products[0]
+		if (!firstProduct) return
 		if (!products.some((product) => product.id === productId.value)) {
-			productId.value = products[0].id
-			quantity.value = products[0].quantity
+			productId.value = firstProduct.id
+			quantity.value = firstProduct.quantity
 		}
 	},
 	{ immediate: true },
@@ -506,7 +507,7 @@ function applyLabelSuggestion(suggestion: LabelSuggestion) {
 	packageSizeDraft.value = suggestion.packageSize?.quantity ?? ''
 	packageUnitDraft.value = suggestion.packageSize?.unit ?? 'g'
 	const nutritionUnit = suggestion.nutritionUnit ?? suggestion.packageSize?.unit
-	nutritionValueUnit.value = suggestion.nutrition ? nutritionUnit : null
+	nutritionValueUnit.value = suggestion.nutrition ? nutritionUnit ?? null : null
 	nutritionSuggestionNotice.value = ''
 	if (nutritionUnit) {
 		newProductUnit.value = nutritionUnit
@@ -848,7 +849,7 @@ function submitDrink() {
 						class="sr-only"
 						:disabled="platePhotoPending || !plateConsentGranted"
 						@change="analyzePlatePhoto"
-					/>
+					>
 				</label>
 			</div>
 			<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
@@ -926,7 +927,7 @@ function submitDrink() {
 								class="sr-only"
 								:disabled="labelPhotoPending || !plateConsentGranted"
 								@change="analyzeLabelPhoto"
-							/>
+							>
 						</label>
 					</div>
 					<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
@@ -1363,7 +1364,7 @@ function submitDrink() {
 							v-model="irritantMarked"
 							type="checkbox"
 							class="size-4 accent-primary"
-						/>
+						>
 						Позначити можливим подразником
 					</label>
 					<p class="text-sm text-muted-foreground">

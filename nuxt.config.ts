@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineNuxtConfig({
@@ -9,6 +10,10 @@ export default defineNuxtConfig({
 		googleGeminiModel:
 			process.env.NUXT_GOOGLE_GEMINI_MODEL || 'gemini-3.5-flash-lite',
 		public: {
+			supabase: {
+				url: process.env.NUXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '',
+				key: process.env.NUXT_PUBLIC_SUPABASE_KEY || process.env.SUPABASE_KEY || '',
+			},
 			vapidPublicKey: '',
 			siteUrl: '',
 		},
@@ -34,9 +39,10 @@ export default defineNuxtConfig({
 		'~/components',
 	],
 
-	modules: ['@nuxtjs/supabase', '@nuxt/fonts', '@nuxtjs/color-mode'],
+	modules: ['@nuxtjs/supabase', '@nuxt/fonts', '@nuxtjs/color-mode', '@nuxt/eslint'],
 
 	supabase: {
+		types: '~/src/shared/api/database.ts',
 		redirectOptions: {
 			login: '/signin',
 			callback: '/auth/callback',
@@ -50,6 +56,12 @@ export default defineNuxtConfig({
 				'/preview',
 			],
 			cookieRedirect: false,
+		},
+	},
+	typescript: {
+		appTsConfig: {
+			exclude: ['../scripts/**', '../supabase/functions/**'],
+			vueCompilerOptions: { plugins: [] },
 		},
 	},
 	routeRules: {

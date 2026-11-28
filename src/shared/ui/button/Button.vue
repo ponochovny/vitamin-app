@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component, HTMLAttributes } from 'vue'
 import { cn } from '~/src/shared/utils'
-import { Primitive } from 'radix-vue'
+import { Primitive } from 'reka-ui'
 import { type ButtonVariants, buttonVariants } from '.'
 
 interface Props {
@@ -13,7 +13,10 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  as: 'button',
+	as: 'button',
+	variant: 'default',
+	size: 'default',
+	class: '',
 })
 </script>
 

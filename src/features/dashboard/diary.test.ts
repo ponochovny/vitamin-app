@@ -147,7 +147,7 @@ describe('diary helpers', () => {
 		})
 
 		expect(suggestions.map(({ product }) => product.id)).toEqual(['rice', 'eggs'])
-		expect(suggestions[0].matches.map(({ key }) => key)).toEqual([
+		expect(suggestions[0]?.matches.map(({ key }) => key)).toEqual([
 			'proteins',
 			'carbs',
 		])
