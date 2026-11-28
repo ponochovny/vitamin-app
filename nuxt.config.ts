@@ -53,7 +53,7 @@ export default defineNuxtConfig({
 		},
 	},
 	routeRules: {
-		'/': { prerender: false, swr: 300 },
+		'/': { prerender: false },
 		'/about': { prerender: false, swr: 3600 },
 		'/signin': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
 		'/account': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },

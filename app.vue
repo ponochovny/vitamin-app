@@ -44,20 +44,25 @@ import { Sonner } from './src/shared/ui/sonner'
 import Nav from './src/widgets/Nav.vue'
 
 const supabase = useSupabaseClient()
+const route = useRoute()
+const sessionState = useSupabaseSession()
 const authReady = shallowRef(false)
 const authContentVisible = shallowRef(false)
 const preloaderVisible = shallowRef(true)
-let authSubscription: { unsubscribe: () => void } | null = null
-let authFallbackTimer: ReturnType<typeof setTimeout> | null = null
 let authFinishTimer: ReturnType<typeof setTimeout> | null = null
 let authContentFrame: number | null = null
+
+watch(
+	[() => route.path, sessionState, authReady],
+	([path, session, ready]) => {
+		if (ready && path === '/' && !session) void navigateTo('/preview')
+	},
+)
 
 function finishAuthCheck() {
 	if (authReady.value) return
 
 	authReady.value = true
-	if (authFallbackTimer) clearTimeout(authFallbackTimer)
-	authFallbackTimer = null
 
 	authFinishTimer = setTimeout(() => {
 		preloaderVisible.value = false
@@ -68,28 +73,20 @@ function finishAuthCheck() {
 	})
 }
 
-onMounted(() => {
-	const authListener = supabase.auth.onAuthStateChange(() => {
-		finishAuthCheck()
-	})
-	authSubscription = authListener.data.subscription
-	authFallbackTimer = setTimeout(() => {
-		finishAuthCheck()
-	}, 5000)
-
-	void supabase.auth.getSession().finally(() => {
-		finishAuthCheck()
-	})
+onMounted(async () => {
+	const { data: { session } } = await supabase.auth.getSession()
+	sessionState.value = session
+	if (!session && route.path === '/') {
+		await navigateTo('/preview')
+	}
+	finishAuthCheck()
 })
 
 onUnmounted(() => {
-	authSubscription?.unsubscribe()
-	if (authFallbackTimer) clearTimeout(authFallbackTimer)
 	if (authFinishTimer) clearTimeout(authFinishTimer)
 	if (authContentFrame !== null) cancelAnimationFrame(authContentFrame)
 })
 
-const route = useRoute()
 const config = useRuntimeConfig()
 const requestUrl = useRequestURL()
 const siteUrl = computed(() =>
