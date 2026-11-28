@@ -40,7 +40,8 @@ export function useHistoryData(
 		() => ({}),
 	)
 
-	async function onUserChanged(id: string | null) {
+	async function onUserChanged() {
+		const id = userId.value
 		loadGeneration++
 		loading.value = true
 		refreshing.value = false

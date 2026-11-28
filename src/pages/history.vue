@@ -799,7 +799,7 @@ const wellbeingInsights = computed(() =>
 
 watch(
 	userId,
-	async (id) => {
+	async () => {
 		error.value = ''
 		expandedDates.value = new Set()
 		editDialogOpen.value = false
@@ -813,7 +813,7 @@ watch(
 		selectedDrinkEntry.value = null
 		selectedDrinkTypeInfo.value = null
 		pendingDrinkLinks.clear()
-		await onUserChanged(id)
+		await onUserChanged()
 	},
 	{ immediate: true },
 )

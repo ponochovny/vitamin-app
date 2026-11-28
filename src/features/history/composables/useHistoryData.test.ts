@@ -43,7 +43,7 @@ describe('useHistoryData', () => {
 		}
 		const history = useHistoryData(supabase, userId)
 
-		await history.onUserChanged('user-1')
+		await history.onUserChanged()
 
 		expect(fetchHistoryData).not.toHaveBeenCalled()
 		expect(history.foodLogs.value).toEqual(records.foodLogs)
@@ -62,9 +62,9 @@ describe('useHistoryData', () => {
 			}),
 		)
 
-		const firstRequest = history.onUserChanged('user-1')
+		const firstRequest = history.onUserChanged()
 		userId.value = 'user-2'
-		const secondRequest = history.onUserChanged('user-2')
+		const secondRequest = history.onUserChanged()
 
 		resolveSecond(createSuccessResult(createRecords('current')))
 		await secondRequest
