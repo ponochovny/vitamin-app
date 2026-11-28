@@ -240,11 +240,11 @@
 
 		<section v-else class="space-y-5">
 			<div
-				v-if="error"
+				v-if="error || historyError"
 				role="alert"
 				class="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
 			>
-				{{ error }}
+				{{ error || historyError }}
 			</div>
 			<div
 				v-if="moodSettingsError"
@@ -525,11 +525,7 @@ import type {
 	DrinkTypeProfile,
 } from '~/src/features/dashboard/drinkType'
 import type { ProductIrritant } from '~/src/entities/product/irritant'
-import {
-	normalizeMoodPeriodSettings,
-	type MoodPeriodKey,
-	type MoodPeriodSettings,
-} from '~/src/features/dashboard/moodPeriods'
+import type { MoodPeriodKey } from '~/src/features/dashboard/moodPeriods'
 import {
 	normalizeSleepEntryValue,
 	type SleepEntryValue,
@@ -540,15 +536,8 @@ import {
 	parseReactionDraft,
 	toLocalDatetimeInput,
 } from '~/src/features/dashboard/reaction'
-import {
-	fetchHistoryData,
-	type DrinkLog,
-	type FoodLog,
-	type HistorySnapshot,
-	type MoodEntry,
-	type ReactionObservation,
-	type SleepEntry,
-} from '~/src/features/history/api/fetchHistoryData'
+import type { ReactionObservation } from '~/src/features/history/api/fetchHistoryData'
+import { useHistoryData } from '~/src/features/history/composables/useHistoryData'
 
 useSeoMeta({
 	title: 'Журнал',
@@ -589,14 +578,27 @@ interface HistoryDay {
 	sleep: { value: SleepEntryValue } | null
 }
 
-const HISTORY_CACHE_TTL_MS = 5 * 60 * 1000
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
 const userId = computed(() => user.value?.id ?? null)
-const loading = shallowRef(true)
-const refreshing = shallowRef(false)
+const historyData = useHistoryData(supabase, userId)
+const {
+	loading,
+	refreshing,
+	error: historyError,
+	moodSettingsError,
+	foodLogs,
+	drinkLogs,
+	moodEntries,
+	sleepEntries,
+	reactions,
+	moodPeriodSettings,
+	onUserChanged,
+	loadHistory: loadHistoryData,
+	updateFoodLogs,
+	invalidateCache: invalidateHistoryCache,
+} = historyData
 const error = shallowRef('')
-const moodSettingsError = shallowRef('')
 const entryPending = shallowRef(false)
 const editDialogOpen = shallowRef(false)
 const reactionDialogOpen = shallowRef(false)
@@ -614,18 +616,7 @@ const reactionError = shallowRef('')
 const editQuantity = shallowRef<number | ''>('')
 const editVolume = shallowRef<number | ''>('')
 const editError = shallowRef('')
-const foodLogs = shallowRef<FoodLog[]>([])
-const drinkLogs = shallowRef<DrinkLog[]>([])
-const moodEntries = shallowRef<MoodEntry[]>([])
-const sleepEntries = shallowRef<SleepEntry[]>([])
-const reactions = shallowRef<ReactionObservation[]>([])
-const moodPeriodSettings = shallowRef<MoodPeriodSettings>(normalizeMoodPeriodSettings(null))
 const expandedDates = shallowRef<Set<string>>(new Set())
-let historyLoadGeneration = 0
-const historyCache = useState<Record<string, HistorySnapshot>>(
-	'history-cache',
-	() => ({}),
-)
 const dashboardCache = useState<Record<string, unknown>>(
 	'dashboard-cache',
 	() => ({}),
@@ -809,13 +800,8 @@ const wellbeingInsights = computed(() =>
 watch(
 	userId,
 	async (id) => {
-		historyLoadGeneration++
-		loading.value = true
-		refreshing.value = false
 		error.value = ''
-		moodSettingsError.value = ''
 		expandedDates.value = new Set()
-		clearHistoryRecords()
 		editDialogOpen.value = false
 		reactionDialogOpen.value = false
 		editingEntry.value = null
@@ -827,87 +813,14 @@ watch(
 		selectedDrinkEntry.value = null
 		selectedDrinkTypeInfo.value = null
 		pendingDrinkLinks.clear()
-		if (!id) {
-			loading.value = false
-			return
-		}
-		await loadHistory(id)
+		await onUserChanged(id)
 	},
 	{ immediate: true },
 )
 
 async function loadHistory(id: string, force = false) {
-	if (userId.value !== id) return
-	historyLoadGeneration++
-	const loadGeneration = historyLoadGeneration
-
-	const cached = historyCache.value[id]
-	moodSettingsError.value = ''
-	if (!force && cached && Date.now() - cached.cachedAt < HISTORY_CACHE_TTL_MS) {
-		if (userId.value !== id || historyLoadGeneration !== loadGeneration) return
-		restoreHistorySnapshot(cached)
-		loading.value = false
-		return
-	}
-
-	if (force) refreshing.value = true
-	else loading.value = true
 	error.value = ''
-
-	const result = await fetchHistoryData(supabase, id)
-
-	if (userId.value !== id || historyLoadGeneration !== loadGeneration) return
-
-	moodSettingsError.value = result.moodSettingsError
-
-	if (!result.ok) {
-		error.value = result.error
-		clearHistoryRecords()
-		loading.value = false
-		refreshing.value = false
-		return
-	}
-
-	foodLogs.value = result.records.foodLogs
-	drinkLogs.value = result.records.drinkLogs
-	moodEntries.value = result.records.moodEntries
-	sleepEntries.value = result.records.sleepEntries
-	reactions.value = result.records.reactions
-	moodPeriodSettings.value = result.records.moodPeriodSettings
-	if (result.cacheable) {
-		historyCache.value = {
-			...historyCache.value,
-			[id]: {
-				cachedAt: Date.now(),
-				foodLogs: [...foodLogs.value],
-				drinkLogs: [...drinkLogs.value],
-				moodEntries: [...moodEntries.value],
-				sleepEntries: [...sleepEntries.value],
-				reactions: [...reactions.value],
-				moodPeriodSettings: result.records.moodPeriodSettings,
-			},
-		}
-	}
-	loading.value = false
-	refreshing.value = false
-}
-
-function clearHistoryRecords() {
-	foodLogs.value = []
-	drinkLogs.value = []
-	moodEntries.value = []
-	sleepEntries.value = []
-	reactions.value = []
-	moodPeriodSettings.value = normalizeMoodPeriodSettings(null)
-}
-
-function restoreHistorySnapshot(snapshot: HistorySnapshot) {
-	foodLogs.value = snapshot.foodLogs
-	drinkLogs.value = snapshot.drinkLogs
-	moodEntries.value = snapshot.moodEntries
-	sleepEntries.value = snapshot.sleepEntries ?? []
-	reactions.value = snapshot.reactions
-	moodPeriodSettings.value = normalizeMoodPeriodSettings(snapshot.moodPeriodSettings)
+	await loadHistoryData(id, force)
 }
 
 function refreshHistory() {
@@ -1227,7 +1140,7 @@ async function saveDrinkIrritant(annotation: ProductIrritant | null) {
 }
 
 function updateProductInfo(updatedProduct: FoodProductInfo) {
-	foodLogs.value = foodLogs.value.map((log) =>
+	updateFoodLogs((logs) => logs.map((log) =>
 		log.products?.id === updatedProduct.id
 			? {
 					...log,
@@ -1239,7 +1152,7 @@ function updateProductInfo(updatedProduct: FoodProductInfo) {
 					products: updatedProduct,
 				}
 			: log,
-	)
+	))
 	if (selectedFoodEntry.value?.product?.id === updatedProduct.id) {
 		const selected = selectedFoodEntry.value
 		selectedFoodEntry.value = {
@@ -1369,8 +1282,7 @@ function invalidateDashboardCache(id: string) {
 			([key]) => !key.startsWith(`${id}:`),
 		),
 	)
-	const { [id]: _removed, ...remainingHistory } = historyCache.value
-	historyCache.value = remainingHistory
+	invalidateHistoryCache(id)
 }
 
 function localDateFromTimestamp(timestamp: string) {
