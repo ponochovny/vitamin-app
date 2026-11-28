@@ -32,12 +32,13 @@ async function load() {
 
 async function save() {
 	if (pending.value) return
+	const submittedConsent = consent.value
 	pending.value = true
 	error.value = ''
 	notice.value = ''
 	const { data: saved, error: saveError } = await supabase
 		.from('profiles')
-		.upsert({ id: props.userId, consent_photos: consent.value })
+		.upsert({ id: props.userId, consent_photos: submittedConsent })
 		.select('consent_photos')
 		.single()
 	pending.value = false
@@ -45,11 +46,11 @@ async function save() {
 		error.value = 'Не вдалося зберегти згоду на фото.'
 		return
 	}
-	if (saved?.consent_photos !== consent.value) {
+	if (saved?.consent_photos !== submittedConsent) {
 		error.value = 'Згоду не вдалося підтвердити після збереження.'
 		return
 	}
-	notice.value = consent.value
+	notice.value = submittedConsent
 		? 'Згоду на розпізнавання фото збережено.'
 		: 'Розпізнавання фото вимкнено.'
 }
@@ -64,7 +65,12 @@ async function save() {
 		</p>
 		<form v-if="!loading" class="mt-4 space-y-3" @submit.prevent="save">
 			<label class="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-				<input v-model="consent" type="checkbox" class="mt-0.5 size-4 accent-primary" />
+				<input
+					v-model="consent"
+					type="checkbox"
+					class="mt-0.5 size-4 accent-primary"
+					:disabled="pending"
+				/>
 				<span>Дозволити розпізнавання етикеток і страв за фото</span>
 			</label>
 			<p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>

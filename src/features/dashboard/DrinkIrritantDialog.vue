@@ -49,6 +49,14 @@ watch(
 )
 
 function saveAnnotation() {
+	if (
+		irritantMarked.value
+		&& (!irritantIngredient.value.trim() || !irritantReason.value.trim())
+	) {
+		formError.value = 'Укажіть компонент і пояснення.'
+		return
+	}
+
 	const result = parseProductIrritant(
 		irritantMarked.value ? irritantIngredient.value : '',
 		irritantMarked.value ? irritantReason.value : '',

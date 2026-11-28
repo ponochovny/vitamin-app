@@ -99,6 +99,9 @@
 						:max="getLocalDate()"
 					/>
 				</label>
+				<p v-if="moodDateLookupPending" role="status" class="text-sm text-muted-foreground">
+					Завантажуємо позначки за обрану дату…
+				</p>
 				<div
 					v-if="selectedWellbeingPeriod"
 					class="grid grid-cols-5 gap-2"
@@ -110,15 +113,11 @@
 						:key="option.mood"
 						type="button"
 						:aria-label="option.label"
-						:aria-pressed="
-							wellbeingByPeriod[selectedWellbeingPeriod.key]?.value.mood ===
-							option.mood
-						"
-						:disabled="wellbeingPending"
+						:aria-pressed="selectedMoodForDate?.value.mood === option.mood"
+						:disabled="wellbeingPending || moodDateLookupPending"
 						class="flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
 						:class="
-							wellbeingByPeriod[selectedWellbeingPeriod.key]?.value.mood ===
-							option.mood
+							selectedMoodForDate?.value.mood === option.mood
 								? 'border-primary bg-primary text-primary-foreground'
 								: 'border-border bg-white hover:border-primary/40 hover:bg-primary/3'
 						"
@@ -1024,6 +1023,12 @@ const wellbeingEntries = shallowRef<WellbeingEntry[]>([])
 const sleepEntry = shallowRef<{ id: string; value: SleepEntryValue } | null>(null)
 const moodPeriodSettings = shallowRef<MoodPeriodSettings>(normalizeMoodPeriodSettings(null))
 const wellbeingPending = shallowRef(false)
+const moodDateLookup = shallowRef<{
+	userId: string
+	date: string
+	entries: WellbeingEntry[]
+} | null>(null)
+const moodDateLookupPending = shallowRef(false)
 const targets = shallowRef<DailyTargets>({ ...DEFAULT_TARGETS })
 const targetPreset = shallowRef<TargetPreset>('balanced')
 const dashboardCache = useState<Record<string, DashboardSnapshot>>(
@@ -1196,6 +1201,59 @@ const wellbeingCheckIns = computed(() =>
 )
 const selectedWellbeingPeriod = computed(() =>
 	wellbeingPeriods.value.find((period) => period.key === selectedMoodPeriod.value),
+)
+const selectedMoodForDate = computed(() => {
+	const period = selectedWellbeingPeriod.value
+	if (!period) return null
+	const date = moodEntryDateDraft.value
+	if (date === getLocalDate()) {
+		return wellbeingByPeriod.value[period.key] ?? null
+	}
+	const lookup = moodDateLookup.value
+	if (lookup?.userId !== userId.value || lookup.date !== date) return null
+	return lookup.entries.find((entry) => entry.value.period === period.key) ?? null
+})
+
+let moodDateLookupGeneration = 0
+watch(
+	() => [moodDialogOpen.value, moodEntryDateDraft.value, userId.value] as const,
+	async ([open, date, id]) => {
+		const generation = ++moodDateLookupGeneration
+		moodDateLookup.value = null
+		moodDateLookupPending.value = false
+		if (!open || !id || !date || date >= getLocalDate()) return
+
+		moodDateLookupPending.value = true
+		const { data, error: requestError } = await supabase
+			.from('wellbeing_entries')
+			.select('id, value')
+			.eq('user_id', id)
+			.eq('kind', 'mood')
+			.eq('entry_date', date)
+
+		if (
+			userId.value !== id
+			|| generation !== moodDateLookupGeneration
+			|| !moodDialogOpen.value
+			|| moodEntryDateDraft.value !== date
+		) {
+			return
+		}
+		moodDateLookupPending.value = false
+		if (requestError) {
+			error.value = 'Не вдалося завантажити позначку настрою за обраною датою.'
+			return
+		}
+		moodDateLookup.value = {
+			userId: id,
+			date,
+			entries: (data ?? []).map((entry) => ({
+				id: entry.id,
+				value: entry.value as WellbeingEntry['value'],
+			})),
+		}
+	},
+	{ flush: 'sync' },
 )
 const todayLabel = new Intl.DateTimeFormat('uk-UA', {
 	timeZone: 'Europe/Kyiv',

@@ -43,6 +43,18 @@ describe('normalizeLabelSuggestion', () => {
 		expect(result?.packageSize).toBeNull()
 	})
 
+	it('suppresses numeric nutrition when its reference unit is unknown', () => {
+		const result = normalizeLabelSuggestion({
+			...validPayload,
+			packageQuantity: 0,
+			packageUnit: 'unknown',
+			nutritionUnit: 'unknown',
+		})
+		expect(result?.nutrition).toBeNull()
+		expect(result?.nutritionUnit).toBeNull()
+		expect(result?.packageSize).toBeNull()
+	})
+
 	it('rejects invalid quantities and incomplete nutrition payloads', () => {
 		expect(normalizeLabelSuggestion({
 			...validPayload,

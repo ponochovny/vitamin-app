@@ -6,7 +6,13 @@ import {
 
 describe('normalizeMoodPeriodSettings', () => {
 	it('returns defaults for missing profile settings', () => {
-		expect(normalizeMoodPeriodSettings(null)).toEqual(DEFAULT_MOOD_PERIODS)
+		const result = normalizeMoodPeriodSettings(null)
+		expect(result).toEqual(DEFAULT_MOOD_PERIODS)
+		expect(result.morning).not.toBe(DEFAULT_MOOD_PERIODS.morning)
+		expect(result.day).not.toBe(DEFAULT_MOOD_PERIODS.day)
+		expect(result.evening).not.toBe(DEFAULT_MOOD_PERIODS.evening)
+		result.morning.label = 'Змінено'
+		expect(DEFAULT_MOOD_PERIODS.morning.label).toBe('Ранок')
 	})
 
 	it('normalizes custom labels and anchors', () => {

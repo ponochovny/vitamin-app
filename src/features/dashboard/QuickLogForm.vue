@@ -109,7 +109,7 @@ const newProductCarbs = shallowRef('')
 const newProductComposition = shallowRef('')
 const nutritionSuggestionPending = shallowRef(false)
 const nutritionSuggestionNotice = shallowRef('')
-const nutritionSuggestionUnit = shallowRef<ProductUnit | null>(null)
+const nutritionValueUnit = shallowRef<ProductUnit | null>(null)
 const nutritionSuggestionRequestId = shallowRef(0)
 const platePhotoInput = useTemplateRef<HTMLInputElement>('platePhotoInput')
 const platePhotoPending = shallowRef(false)
@@ -257,11 +257,12 @@ watch(
 	},
 )
 
-watch(newProductUnit, (_unit, previousUnit) => {
-	if (nutritionSuggestionUnit.value === previousUnit) {
+watch(newProductUnit, (unit, previousUnit) => {
+	if (nutritionValueUnit.value === unit) return
+	if (nutritionValueUnit.value === previousUnit) {
 		clearNewProductNutrition()
 	}
-	nutritionSuggestionUnit.value = null
+	nutritionValueUnit.value = null
 	nutritionSuggestionNotice.value = ''
 })
 
@@ -338,7 +339,7 @@ async function startNewProduct() {
 	nutritionSuggestionPending.value = false
 	labelSuggestionRequestId.value += 1
 	labelPhotoPending.value = false
-	nutritionSuggestionUnit.value = null
+	nutritionValueUnit.value = null
 	newProductName.value = productSearch.value.trim()
 	newProductUnit.value = 'piece'
 	newProductQuantity.value = 1
@@ -502,11 +503,11 @@ async function analyzeLabelPhoto(event: Event) {
 function applyLabelSuggestion(suggestion: LabelSuggestion) {
 	newProductName.value = suggestion.name
 	newProductComposition.value = suggestion.composition.join(', ')
-	if (suggestion.packageSize) {
-		packageSizeDraft.value = suggestion.packageSize.quantity
-		packageUnitDraft.value = suggestion.packageSize.unit
-	}
+	packageSizeDraft.value = suggestion.packageSize?.quantity ?? ''
+	packageUnitDraft.value = suggestion.packageSize?.unit ?? 'g'
 	const nutritionUnit = suggestion.nutritionUnit ?? suggestion.packageSize?.unit
+	nutritionValueUnit.value = suggestion.nutrition ? nutritionUnit : null
+	nutritionSuggestionNotice.value = ''
 	if (nutritionUnit) {
 		newProductUnit.value = nutritionUnit
 		newProductQuantity.value = 100
@@ -516,8 +517,6 @@ function applyLabelSuggestion(suggestion: LabelSuggestion) {
 		newProductProteins.value = String(suggestion.nutrition.proteins)
 		newProductFats.value = String(suggestion.nutrition.fats)
 		newProductCarbs.value = String(suggestion.nutrition.carbs)
-		nutritionSuggestionUnit.value = null
-		nutritionSuggestionNotice.value = ''
 	} else {
 		clearNewProductNutrition()
 	}
@@ -577,6 +576,7 @@ function clearNewProductNutrition() {
 	newProductProteins.value = ''
 	newProductFats.value = ''
 	newProductCarbs.value = ''
+	nutritionValueUnit.value = null
 }
 
 async function suggestNewProductNutrition() {
@@ -640,7 +640,7 @@ async function suggestNewProductNutrition() {
 		newProductProteins.value = String(suggestion.proteins)
 		newProductFats.value = String(suggestion.fats)
 		newProductCarbs.value = String(suggestion.carbs)
-		nutritionSuggestionUnit.value = requestedUnit
+		nutritionValueUnit.value = requestedUnit
 		nutritionSuggestionNotice.value = getNutritionSuggestionNotice(
 			suggestion.confidence,
 		)
@@ -1425,7 +1425,7 @@ function submitDrink() {
 				{{
 					pending
 						? 'Зберігаю...'
-						: `Записати ${drinkKind === 'water' ? drinkLabel : drinkTypeName || selectedDrinkType?.name || drinkLabel}`
+						: `Записати ${drinkKind === 'water' ? drinkLabel : selectedDrinkType?.name || drinkTypeName || drinkLabel}`
 				}}
 			</Button>
 		</form>

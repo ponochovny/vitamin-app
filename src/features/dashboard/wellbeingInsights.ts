@@ -22,11 +22,16 @@ export interface WellbeingInsights {
 
 export function buildWellbeingInsights(days: readonly InsightDay[]): WellbeingInsights {
 	const recentDays = [...days].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7)
-	const moodScores = recentDays.flatMap((day) =>
-		Object.values(day.moods).flatMap((mood) =>
-			typeof mood?.score === 'number' ? [mood.score] : [],
-		),
-	)
+	const dailyMoodScores = recentDays.map((day) => ({
+		date: day.date,
+		scores: getMoodScores(day),
+	}))
+	const moodScores = dailyMoodScores.flatMap(({ scores }) => scores)
+	const moodDayCount = new Set(
+		dailyMoodScores
+			.filter(({ scores }) => scores.length > 0)
+			.map(({ date }) => date),
+	).size
 	const sleepMinutes = recentDays.flatMap((day) => {
 		if (!day.sleep) return []
 		const duration = calculateSleepDurationMinutes(
@@ -42,9 +47,7 @@ export function buildWellbeingInsights(days: readonly InsightDay[]): WellbeingIn
 	const betterMoodSleep: number[] = []
 	const otherMoodSleep: number[] = []
 	for (const day of recentDays) {
-		const scores = Object.values(day.moods).flatMap((mood) =>
-			typeof mood?.score === 'number' ? [mood.score] : [],
-		)
+		const scores = getMoodScores(day)
 		if (!scores.length || !day.sleep) continue
 		const duration = calculateSleepDurationMinutes(
 			day.sleep.value.bedtime,
@@ -57,7 +60,7 @@ export function buildWellbeingInsights(days: readonly InsightDay[]): WellbeingIn
 
 	return {
 		moodAverage: average(moodScores),
-		moodDayCount: moodScores.length,
+		moodDayCount,
 		sleepAverageMinutes: average(sleepMinutes),
 		sleepDayCount: sleepMinutes.length,
 		foodAverageCalories: average(foodCalories),
@@ -70,6 +73,12 @@ export function buildWellbeingInsights(days: readonly InsightDay[]): WellbeingIn
 					}
 				: null,
 	}
+}
+
+function getMoodScores(day: InsightDay): number[] {
+	return Object.values(day.moods).flatMap((mood) =>
+		typeof mood?.score === 'number' ? [mood.score] : [],
+	)
 }
 
 function average(values: readonly number[]): number | null {

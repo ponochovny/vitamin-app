@@ -16,7 +16,13 @@ export const DEFAULT_MOOD_PERIODS: MoodPeriodSettings = {
 }
 
 export function normalizeMoodPeriodSettings(value: unknown): MoodPeriodSettings {
-	if (!value || typeof value !== 'object') return DEFAULT_MOOD_PERIODS
+	if (!value || typeof value !== 'object') {
+		return {
+			morning: { ...DEFAULT_MOOD_PERIODS.morning },
+			day: { ...DEFAULT_MOOD_PERIODS.day },
+			evening: { ...DEFAULT_MOOD_PERIODS.evening },
+		}
+	}
 	const source = value as Partial<Record<MoodPeriodKey, Partial<MoodPeriodSetting>>>
 	return {
 		morning: normalizePeriod(source.morning, DEFAULT_MOOD_PERIODS.morning),

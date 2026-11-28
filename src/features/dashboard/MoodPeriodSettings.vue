@@ -76,7 +76,7 @@ async function save() {
 }
 
 function resetDefaults() {
-	Object.assign(periods, DEFAULT_MOOD_PERIODS)
+	Object.assign(periods, normalizeMoodPeriodSettings(null))
 	error.value = ''
 	notice.value = ''
 }

@@ -31,9 +31,36 @@ describe('buildWellbeingInsights', () => {
 		])
 
 		expect(result.moodAverage).toBe(3.5)
+		expect(result.moodDayCount).toBe(4)
 		expect(result.sleepAverageMinutes).toBe(420)
 		expect(result.foodAverageCalories).toBe(2025)
 		expect(result.sleepMoodComparison).not.toBeNull()
+	})
+
+	it('counts distinct days with accepted mood scores while averaging every score', () => {
+		const result = buildWellbeingInsights([
+			{
+				date: '2026-11-26',
+				moods: { morning: { score: 2 }, evening: { score: 4 } },
+				sleep: null,
+				calories: 0,
+			},
+			{
+				date: '2026-11-26',
+				moods: { afternoon: { score: 5 } },
+				sleep: null,
+				calories: 0,
+			},
+			{
+				date: '2026-11-25',
+				moods: { morning: {} },
+				sleep: null,
+				calories: 0,
+			},
+		])
+
+		expect(result.moodDayCount).toBe(1)
+		expect(result.moodAverage).toBe(11 / 3)
 	})
 
 	it('returns insufficient coincidence data for short histories', () => {
