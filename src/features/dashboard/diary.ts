@@ -21,6 +21,8 @@ export interface FoodSuggestionProduct {
 	id: string
 	name: string
 	quantity: number
+	package_size?: number | null
+	package_unit?: 'g' | 'ml' | null
 	chars: FoodNutrition & {
 		unit?: 'g' | 'ml' | 'piece'
 		nutritionKnown?: boolean
@@ -36,6 +38,8 @@ export interface FoodProductDraft {
 	referenceQuantity: number
 	nutrition: FoodNutrition | null
 	composition?: string[]
+	packageSize?: number | null
+	packageUnit?: 'g' | 'ml' | null
 }
 
 export interface FoodSuggestion {
@@ -43,8 +47,15 @@ export interface FoodSuggestion {
 	matches: Array<{ key: FoodMacroKey; label: string; amount: number }>
 }
 
+export function foodUnitLabel(unit: 'g' | 'ml' | 'piece' | undefined) {
+	return { g: 'г', ml: 'мл', piece: 'шт.' }[unit ?? 'g']
+}
+
 export function matchesFoodProductDraft(
-	product: Pick<FoodSuggestionProduct, 'name' | 'quantity' | 'chars' | 'composition'>,
+	product: Pick<
+		FoodSuggestionProduct,
+		'name' | 'quantity' | 'chars' | 'composition' | 'package_size' | 'package_unit'
+	>,
 	draft: FoodProductDraft,
 ) {
 	if (
@@ -53,6 +64,8 @@ export function matchesFoodProductDraft(
 		|| product.chars.unit !== draft.unit
 		|| (draft.composition ?? []).join('\u0000')
 			!== (product.composition ?? []).join('\u0000')
+		|| (draft.packageSize ?? null) !== (product.package_size ?? null)
+		|| (draft.packageUnit ?? null) !== (product.package_unit ?? null)
 	) {
 		return false
 	}
@@ -146,12 +159,12 @@ export function parseOptionalNutrition(
 		return { valid: false, reason: 'partial' }
 	}
 
-	const nutrition = Object.fromEntries(
-		Object.entries(values).map(([key, value]) => [
-			key,
-			parseDecimalInput(String(value)),
-		]),
-	) as FoodNutrition
+	const nutrition: FoodNutrition = {
+		calories: parseDecimalInput(String(values.calories)),
+		proteins: parseDecimalInput(String(values.proteins)),
+		fats: parseDecimalInput(String(values.fats)),
+		carbs: parseDecimalInput(String(values.carbs)),
+	}
 	if (Object.values(nutrition).some((value) => !Number.isFinite(value) || value < 0)) {
 		return { valid: false, reason: 'invalid' }
 	}

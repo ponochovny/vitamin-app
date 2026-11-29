@@ -15,7 +15,7 @@
 							src="/favicon-32x32.png"
 							alt=""
 							class="size-9 rounded-xl bg-white p-1"
-						/>
+						>
 						<span class="text-lg font-bold tracking-[-0.03em]">Vitamin</span>
 					</NuxtLink>
 
@@ -58,7 +58,7 @@
 
 			<div class="auth-form-panel p-5 sm:p-8 lg:p-10">
 				<div class="mb-8 flex items-center gap-2 md:hidden">
-					<img src="/favicon-32x32.png" alt="" class="size-8 rounded-lg" />
+					<img src="/favicon-32x32.png" alt="" class="size-8 rounded-lg" >
 					<span class="font-bold tracking-[-0.03em]">Vitamin</span>
 				</div>
 
@@ -267,7 +267,7 @@ import {
 	MailCheck,
 	Smile,
 	Utensils,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import type { AuthError } from '@supabase/supabase-js'
 
 type AuthMode = 'signin' | 'signup'

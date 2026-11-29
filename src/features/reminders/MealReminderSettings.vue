@@ -185,7 +185,7 @@ async function enableOnDevice() {
 	const initiatingUserId = props.userId
 	const accountIsCurrent = () =>
 		props.userId === initiatingUserId
-		&& authenticatedUser.value?.id === initiatingUserId
+		&& authenticatedUser.value?.sub === initiatingUserId
 	if (!accountIsCurrent()) return
 	if (!scheduleIsValid.value) {
 		error.value = 'Спочатку задайте коректний розклад.'
@@ -355,7 +355,7 @@ function captureSubmittedSchedule(): ReminderSchedule {
 
 async function persistSchedule(schedule: ReminderSchedule): Promise<boolean> {
 	const userId = props.userId
-	if (authenticatedUser.value?.id !== userId) return false
+	if (authenticatedUser.value?.sub !== userId) return false
 	settingsLoadGeneration += 1
 
 	const { data, error: updateError } = await supabase
@@ -371,7 +371,7 @@ async function persistSchedule(schedule: ReminderSchedule): Promise<boolean> {
 		.select('user_id')
 		.maybeSingle()
 
-	if (props.userId !== userId || authenticatedUser.value?.id !== userId) return false
+	if (props.userId !== userId || authenticatedUser.value?.sub !== userId) return false
 	if (updateError) {
 		error.value = 'Не вдалося зберегти розклад нагадувань.'
 		return false
@@ -386,7 +386,7 @@ async function persistSchedule(schedule: ReminderSchedule): Promise<boolean> {
 				...schedule,
 			})
 
-		if (props.userId !== userId || authenticatedUser.value?.id !== userId) return false
+		if (props.userId !== userId || authenticatedUser.value?.sub !== userId) return false
 
 		if (insertError) {
 			const { data: retried, error: retryError } = await supabase
@@ -402,7 +402,7 @@ async function persistSchedule(schedule: ReminderSchedule): Promise<boolean> {
 				.select('user_id')
 				.maybeSingle()
 
-			if (props.userId !== userId || authenticatedUser.value?.id !== userId) return false
+			if (props.userId !== userId || authenticatedUser.value?.sub !== userId) return false
 
 			if (retryError || !retried) {
 				error.value = 'Не вдалося зберегти розклад нагадувань.'
@@ -429,7 +429,7 @@ async function persistSettings(
 	const userId = props.userId
 	if (
 		userId !== expectedUserId
-		|| authenticatedUser.value?.id !== expectedUserId
+		|| authenticatedUser.value?.sub !== expectedUserId
 	) return false
 	settingsLoadGeneration += 1
 
@@ -448,7 +448,7 @@ async function persistSettings(
 	if (
 		props.userId !== userId
 		|| props.userId !== expectedUserId
-		|| authenticatedUser.value?.id !== expectedUserId
+		|| authenticatedUser.value?.sub !== expectedUserId
 	) return false
 
 	if (saveError) {
@@ -467,10 +467,14 @@ async function persistSettings(
 	return true
 }
 
-function decodeApplicationServerKey(value: string): Uint8Array {
+function decodeApplicationServerKey(value: string): ArrayBuffer {
 	const padding = '='.repeat((4 - value.length % 4) % 4)
 	const decoded = atob(value.replace(/-/g, '+').replace(/_/g, '/') + padding)
-	return Uint8Array.from(decoded, (character) => character.charCodeAt(0))
+	const bytes = new Uint8Array(decoded.length)
+	for (let index = 0; index < decoded.length; index += 1) {
+		bytes[index] = decoded.charCodeAt(index)
+	}
+	return bytes.buffer
 }
 </script>
 

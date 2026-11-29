@@ -1,0 +1,120 @@
+const VISUAL_USER_ID = '00000000-0000-4000-8000-000000000001'
+const PRODUCT_ID = '00000000-0000-4000-8000-000000000002'
+const LOG_ID = '00000000-0000-4000-8000-000000000003'
+
+interface FixtureRow {
+	[key: string]: unknown
+}
+
+export function createVisualSupabaseFetch(): typeof fetch {
+	return async (input, init) => {
+		const request = input instanceof Request ? input : new Request(input, init)
+		const url = new URL(request.url)
+		const table = url.pathname.split('/').pop()
+
+		if (!url.pathname.includes('/rest/v1/') || !table) {
+			return new Response(JSON.stringify({ message: 'Unknown visual fixture endpoint.' }), {
+				status: 404,
+				headers: { 'content-type': 'application/json' },
+			})
+		}
+
+		let rows = rowsForTable(table)
+		for (const key of ['user_id', 'id', 'kind', 'date', 'entry_date']) {
+			const filter = url.searchParams.get(key)
+			if (filter?.startsWith('eq.')) {
+				const value = filter.slice(3)
+				rows = rows.filter((row) => String(row[key]) === value)
+			}
+		}
+
+		const headers = new Headers({
+			'content-type': 'application/json',
+			'content-range': `0-${Math.max(rows.length - 1, 0)}/${rows.length}`,
+		})
+		if (request.method === 'HEAD') return new Response(null, { headers })
+
+		const isSingleRow = request.headers
+			.get('accept')
+			?.includes('application/vnd.pgrst.object+json')
+		const body = JSON.stringify(isSingleRow ? rows[0] ?? null : rows)
+		return new Response(body, { headers })
+	}
+}
+
+function rowsForTable(table: string): FixtureRow[] {
+	const now = new Date()
+	const timestamp = now.toISOString()
+	const date = new Intl.DateTimeFormat('en-CA', {
+		timeZone: 'Europe/Kyiv',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+	}).format(now)
+
+	const product = {
+		id: PRODUCT_ID,
+		name: 'Вівсянка з яблуком',
+		quantity: 100,
+		package_size: null,
+		package_unit: 'g',
+		chars: {
+			calories: 370,
+			proteins: 13,
+			fats: 7,
+			carbs: 62,
+			unit: 'g',
+			nutritionKnown: true,
+		},
+		composition: ['Вівсяні пластівці', 'Яблуко'],
+		idempotency_key: 'visual-oats',
+		irritant_ingredient: null,
+		irritant_reason: null,
+	}
+
+	const fixtures: Record<string, FixtureRow[]> = {
+		profiles: [{
+			id: VISUAL_USER_ID,
+			mood_periods: null,
+			consent_photos: false,
+			daily_targets: null,
+			plan_preset: 'balanced',
+		}],
+		meal_reminder_settings: [{
+			user_id: VISUAL_USER_ID,
+			enabled: false,
+			schedule_mode: 'preset',
+			morning_at: '08:00:00',
+			day_at: '12:00:00',
+			evening_at: '18:00:00',
+		}],
+		products: [product],
+		logs: [{
+			id: LOG_ID,
+			user_id: VISUAL_USER_ID,
+			product_id: PRODUCT_ID,
+			date,
+			quantity: 50,
+			calories: 185,
+			proteins: 6.5,
+			fats: 3.5,
+			carbs: 31,
+			created_at: timestamp,
+			products: product,
+		}],
+		wellbeing_entries: [{
+			id: '00000000-0000-4000-8000-000000000004',
+			user_id: VISUAL_USER_ID,
+			kind: 'mood',
+			value: { period: 'morning', mood: 4, label: 'Добре' },
+			recorded_at: timestamp,
+			entry_date: date,
+		}],
+		drinks: [],
+		user_drink_types: [],
+		reaction_observations: [],
+		push_subscriptions: [],
+	}
+
+	return fixtures[table] ?? []
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Droplets, Leaf, Smile, Utensils } from 'lucide-vue-next'
+import { Droplets, Leaf, Smile, Utensils } from '@lucide/vue'
 
 const features = [
 	{

@@ -8,7 +8,7 @@ import {
 	type SleepEntryValue,
 	type SleepQuality,
 } from './sleep'
-import { ArrowRight, CalendarDays, MoonStar, Sun, Timer } from 'lucide-vue-next'
+import { ArrowRight, CalendarDays, MoonStar, Sun, Timer } from '@lucide/vue'
 import { getLocalDate } from '~/src/shared/date'
 import {
 	Dialog,

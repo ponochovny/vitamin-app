@@ -240,12 +240,21 @@
 
 		<section v-else class="space-y-5">
 			<div
-				v-if="error"
+				v-if="error || historyError"
 				role="alert"
 				class="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
 			>
-				{{ error }}
+				{{ error || historyError }}
 			</div>
+			<div
+				v-if="moodSettingsError"
+				role="alert"
+				class="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			>
+				{{ moodSettingsError }}
+			</div>
+
+			<WellbeingInsightsPanel :insights="wellbeingInsights" />
 
 			<div
 				v-if="!days.length"
@@ -308,47 +317,51 @@
 							:key="entry.id"
 							class="flex items-center gap-3 px-5 py-4 sm:px-6"
 						>
-							<button
+							<div
 								v-if="entry.kind === 'food' && entry.product"
-								type="button"
-								class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
-								:aria-label="
-									entry.product.irritant_ingredient
-										? `У продукті ${entry.title} позначено можливий подразник ${entry.product.irritant_ingredient}. Відкрити пояснення.`
-										: `Довідка про продукт ${entry.title}`
-								"
-								@click="openProductInfo(entry)"
+								class="min-w-0 flex-1"
 							>
-								<span
-									class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDF1DC] text-sm font-bold text-[#5D6B35]"
-									aria-hidden="true"
-									>Ї</span
+								<button
+									type="button"
+									class="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+									:aria-label="
+										entry.product.irritant_ingredient
+											? `У продукті ${entry.title} позначено можливий подразник ${entry.product.irritant_ingredient}. Відкрити пояснення.`
+											: `Довідка про продукт ${entry.title}`
+									"
+									@click="openProductInfo(entry)"
 								>
-								<span class="min-w-0 flex-1">
-									<span class="block truncate font-semibold">{{
-										entry.title
-									}}</span>
 									<span
-										v-if="entry.product.irritant_ingredient"
-										class="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-950"
+										class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EDF1DC] text-sm font-bold text-[#5D6B35]"
+										aria-hidden="true"
+										>Ї</span
 									>
-										<span aria-hidden="true">!</span>
-										Можливий подразник:
-										{{ entry.product.irritant_ingredient }}
+									<span class="min-w-0 flex-1">
+										<span class="block truncate font-semibold">{{
+											entry.title
+										}}</span>
+										<span
+											v-if="entry.product.irritant_ingredient"
+											class="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-950"
+										>
+											<span aria-hidden="true">!</span>
+											Можливий подразник:
+											{{ entry.product.irritant_ingredient }}
+										</span>
+										<span
+											class="mt-0.5 block truncate text-sm text-muted-foreground"
+											>{{ entry.detail }} · {{ entry.amount }}</span
+										>
 									</span>
-									<span
-										class="mt-0.5 block truncate text-sm text-muted-foreground"
-										>{{ entry.detail }} · {{ entry.amount }}</span
-									>
-									<span
-										v-if="entry.reaction"
-										class="mt-1 inline-flex rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-950"
-									>
-										Спостереження: {{ formatLocalTime(entry.reaction.observed_at) }}
-										<span v-if="entry.reaction.note"> · {{ entry.reaction.note }}</span>
-									</span>
-								</span>
-							</button>
+								</button>
+								<p
+									v-if="entry.reaction"
+									class="ml-12 mt-1 inline-flex rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-950"
+								>
+									Спостереження: {{ formatReactionTime(entry.reaction.observed_at, day.date) }}
+									<span v-if="entry.reaction.note"> · {{ entry.reaction.note }}</span>
+								</p>
+							</div>
 							<div v-else class="flex min-w-0 flex-1 items-center gap-3">
 								<span
 									class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E5F2F4] text-sm font-bold text-[#2F6F7A]"
@@ -372,7 +385,7 @@
 										v-if="entry.reaction"
 										class="mt-1 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-950"
 									>
-										Спостереження: {{ formatLocalTime(entry.reaction.observed_at) }}
+										Спостереження: {{ formatReactionTime(entry.reaction.observed_at, day.date) }}
 										<span v-if="entry.reaction.note"> · {{ entry.reaction.note }}</span>
 									</p>
 								</div>
@@ -484,13 +497,9 @@
 </template>
 
 <script setup lang="ts">
-useSeoMeta({
-	title: 'Журнал',
-	description: 'Переглядайте записи їжі, води та самопочуття в журналі Vitamin.',
-	robots: 'noindex,follow',
-})
 import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { formatNumber } from '~/src/shared/numbers'
 import { formatLocalTime } from '~/src/shared/date'
 import { scaleNutrition } from '~/src/features/dashboard/targets'
 import {
@@ -502,6 +511,7 @@ import {
 } from '~/src/shared/ui/dialog'
 import ProductInfoDialog from '~/src/features/dashboard/ProductInfoDialog.vue'
 import DrinkIrritantDialog from '~/src/features/dashboard/DrinkIrritantDialog.vue'
+import WellbeingInsightsPanel from '~/src/features/history/WellbeingInsightsPanel.vue'
 import type {
 	FoodProductInfo,
 	LoggedFoodInfo,
@@ -511,41 +521,31 @@ import {
 	normalizeDrinkTypeName,
 } from '~/src/features/dashboard/drinkType'
 import type {
-	DrinkKind,
 	DrinkTypeDetails,
 	DrinkTypeProfile,
 } from '~/src/features/dashboard/drinkType'
 import type { ProductIrritant } from '~/src/entities/product/irritant'
-import {
-	normalizeMoodPeriodSettings,
-	type MoodPeriodKey,
-	type MoodPeriodSettings,
-} from '~/src/features/dashboard/moodPeriods'
+import type { MoodPeriodKey } from '~/src/features/dashboard/moodPeriods'
 import {
 	normalizeSleepEntryValue,
 	type SleepEntryValue,
 } from '~/src/features/dashboard/sleep'
+import { buildWellbeingInsights } from '~/src/features/dashboard/wellbeingInsights'
 import {
 	REACTION_NOTE_MAX_LENGTH,
 	parseReactionDraft,
 	toLocalDatetimeInput,
 } from '~/src/features/dashboard/reaction'
+import type { ReactionObservation } from '~/src/features/history/api/fetchHistoryData'
+import { useHistoryData } from '~/src/features/history/composables/useHistoryData'
+
+useSeoMeta({
+	title: 'Журнал',
+	description: 'Переглядайте записи їжі, води та самопочуття в журналі Vitamin.',
+	robots: 'noindex,follow',
+})
 
 type PeriodKey = MoodPeriodKey
-
-interface FoodLog {
-	id: string
-	product_id: string | null
-	quantity: number
-	calories: number
-	proteins: number
-	fats: number
-	carbs: number
-	vitamins: Record<string, number> | null
-	date: string
-	created_at: string
-	products: FoodProductInfo | null
-}
 
 interface HistoryEntry {
 	id: string
@@ -567,72 +567,37 @@ interface HistoryEntry {
 	reaction?: ReactionObservation | null
 }
 
-interface ReactionObservation {
-	id: string
-	food_log_id: string | null
-	drink_id: string | null
-	observed_at: string
-	note: string | null
-}
-
-interface MoodValue {
-	period: PeriodKey
-	mood: number
-	label: string
-}
-
-interface MoodEntry {
-	id: string
-	value: MoodValue
-	recorded_at: string
-	entry_date?: string | null
-}
-
-interface SleepEntry {
-	id: string
-	value: SleepEntryValue
-	recorded_at: string
-	entry_date?: string | null
-}
-
-interface DrinkLog {
-	id: string
-	kind: DrinkKind
-	volume_ml: number
-	recorded_at: string
-	entry_date: string | null
-	drink_type_id: string | null
-	drink_name: string | null
-	drink_type: DrinkTypeProfile | null
-}
-
-interface HistorySnapshot {
-	cachedAt: number
-	foodLogs: FoodLog[]
-	drinkLogs: DrinkLog[]
-	moodEntries: MoodEntry[]
-	sleepEntries: SleepEntry[]
-	reactions: ReactionObservation[]
-	moodPeriodSettings: MoodPeriodSettings
-}
-
 interface HistoryDay {
 	date: string
 	label: string
 	relativeLabel: string
 	entries: HistoryEntry[]
 	moods: Partial<
-		Record<PeriodKey, { emoji: string; label: string; recordedAt: string }>
+		Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>
 	>
 	sleep: { value: SleepEntryValue } | null
 }
 
-const HISTORY_CACHE_TTL_MS = 5 * 60 * 1000
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
-const userId = computed(() => user.value?.id ?? null)
-const loading = shallowRef(true)
-const refreshing = shallowRef(false)
+const userId = computed(() => user.value?.sub ?? null)
+const historyData = useHistoryData(supabase, userId)
+const {
+	loading,
+	refreshing,
+	error: historyError,
+	moodSettingsError,
+	foodLogs,
+	drinkLogs,
+	moodEntries,
+	sleepEntries,
+	reactions,
+	moodPeriodSettings,
+	onUserChanged,
+	loadHistory: loadHistoryData,
+	updateFoodLogs,
+	invalidateCache: invalidateHistoryCache,
+} = historyData
 const error = shallowRef('')
 const entryPending = shallowRef(false)
 const editDialogOpen = shallowRef(false)
@@ -643,6 +608,7 @@ const editingEntry = shallowRef<HistoryEntry | null>(null)
 const selectedFoodEntry = shallowRef<HistoryEntry | null>(null)
 const selectedDrinkEntry = shallowRef<HistoryEntry | null>(null)
 const selectedDrinkTypeInfo = shallowRef<(DrinkTypeDetails & { id?: string }) | null>(null)
+const pendingDrinkLinks = new Map<string, { userId: string; type: DrinkTypeProfile }>()
 const selectedReactionEntry = shallowRef<HistoryEntry | null>(null)
 const reactionObservedAtDraft = shallowRef(toLocalDatetimeInput())
 const reactionNoteDraft = shallowRef('')
@@ -650,18 +616,7 @@ const reactionError = shallowRef('')
 const editQuantity = shallowRef<number | ''>('')
 const editVolume = shallowRef<number | ''>('')
 const editError = shallowRef('')
-const foodLogs = shallowRef<FoodLog[]>([])
-const drinkLogs = shallowRef<DrinkLog[]>([])
-const moodEntries = shallowRef<MoodEntry[]>([])
-const sleepEntries = shallowRef<SleepEntry[]>([])
-const reactions = shallowRef<ReactionObservation[]>([])
-const moodPeriodSettings = shallowRef<MoodPeriodSettings>(normalizeMoodPeriodSettings(null))
 const expandedDates = shallowRef<Set<string>>(new Set())
-let historyLoadGeneration = 0
-const historyCache = useState<Record<string, HistorySnapshot>>(
-	'history-cache',
-	() => ({}),
-)
 const dashboardCache = useState<Record<string, unknown>>(
 	'dashboard-cache',
 	() => ({}),
@@ -785,17 +740,18 @@ const days = computed<HistoryDay[]>(() => {
 	const moodGrouped = new Map<
 		string,
 		Partial<
-			Record<PeriodKey, { emoji: string; label: string; recordedAt: string }>
+			Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>
 		>
 	>()
 	for (const entry of moodEntries.value) {
-		const value = entry.value as MoodValue
+		const value = entry.value
 		const date = entry.entry_date ?? localDateFromTimestamp(entry.recorded_at)
 		if (!date || !value?.period) continue
 		const moods = moodGrouped.get(date) ?? {}
 		moods[value.period] = {
 			emoji: moodEmojis[value.mood] ?? '😐',
 			label: value.label,
+			score: value.mood,
 			recordedAt: entry.recorded_at,
 		}
 		moodGrouped.set(date, moods)
@@ -825,15 +781,27 @@ const days = computed<HistoryDay[]>(() => {
 		}))
 })
 
+const wellbeingInsights = computed(() =>
+	buildWellbeingInsights(
+		days.value.map((day) => ({
+			date: day.date,
+			moods: day.moods,
+			sleep: day.sleep,
+			calories: day.entries
+				.filter((entry) => entry.kind === 'food')
+				.reduce(
+					(sum, entry) => sum + (entry.logged?.nutrition.calories ?? 0),
+					0,
+				),
+		})),
+	),
+)
+
 watch(
 	userId,
-	async (id) => {
-		historyLoadGeneration++
-		loading.value = true
-		refreshing.value = false
+	async () => {
 		error.value = ''
 		expandedDates.value = new Set()
-		clearHistoryRecords()
 		editDialogOpen.value = false
 		reactionDialogOpen.value = false
 		editingEntry.value = null
@@ -844,119 +812,15 @@ watch(
 		drinkInfoOpen.value = false
 		selectedDrinkEntry.value = null
 		selectedDrinkTypeInfo.value = null
-		if (!id) {
-			loading.value = false
-			return
-		}
-		await loadHistory(id)
+		pendingDrinkLinks.clear()
+		await onUserChanged()
 	},
 	{ immediate: true },
 )
 
 async function loadHistory(id: string, force = false) {
-	if (userId.value !== id) return
-	historyLoadGeneration++
-	const loadGeneration = historyLoadGeneration
-
-	const cached = historyCache.value[id]
-	if (!force && cached && Date.now() - cached.cachedAt < HISTORY_CACHE_TTL_MS) {
-		if (userId.value !== id || historyLoadGeneration !== loadGeneration) return
-		restoreHistorySnapshot(cached)
-		loading.value = false
-		return
-	}
-
-	if (force) refreshing.value = true
-	else loading.value = true
 	error.value = ''
-
-	const [foods, drinks, moods, reactionRows, profile] = await Promise.all([
-		supabase
-			.from('logs')
-			.select(
-				'id, product_id, date, quantity, calories, proteins, fats, carbs, vitamins, created_at, products(id, name, quantity, chars, composition, irritant_ingredient, irritant_reason)',
-			)
-			.eq('user_id', id)
-			.order('date', { ascending: false }),
-		supabase
-			.from('drinks')
-			.select('id, kind, volume_ml, recorded_at, entry_date, drink_type_id, drink_name, drink_type:user_drink_types(id, kind, name, irritant_ingredient, irritant_reason)')
-			.eq('user_id', id)
-			.order('recorded_at', { ascending: false }),
-		supabase
-			.from('wellbeing_entries')
-			.select('id, kind, value, recorded_at, entry_date')
-			.eq('user_id', id)
-			.in('kind', ['mood', 'sleep'])
-			.order('recorded_at', { ascending: false }),
-		supabase
-			.from('reaction_observations')
-			.select('id, food_log_id, drink_id, observed_at, note')
-			.eq('user_id', id)
-			.order('observed_at', { ascending: false }),
-		supabase
-			.from('profiles')
-			.select('mood_periods')
-			.eq('id', id)
-			.maybeSingle(),
-	])
-
-	if (userId.value !== id || historyLoadGeneration !== loadGeneration) return
-
-	if (foods.error || drinks.error || moods.error || reactionRows.error || profile.error) {
-		error.value = 'Не вдалося завантажити журнал. Спробуйте оновити сторінку.'
-		clearHistoryRecords()
-		loading.value = false
-		refreshing.value = false
-		return
-	}
-
-	foodLogs.value = foods.data ?? []
-	drinkLogs.value = (drinks.data ?? []).map((drink) => ({
-		...drink,
-		entry_date: drink.entry_date ?? null,
-	}))
-	const wellbeingRows = moods.data ?? []
-	moodEntries.value = wellbeingRows
-		.filter((entry) => entry.kind === 'mood')
-		.map((entry) => entry as unknown as MoodEntry)
-	sleepEntries.value = wellbeingRows
-		.filter((entry) => entry.kind === 'sleep')
-		.map((entry) => entry as unknown as SleepEntry)
-	reactions.value = (reactionRows.data ?? []) as ReactionObservation[]
-	moodPeriodSettings.value = normalizeMoodPeriodSettings(profile.data?.mood_periods)
-	historyCache.value = {
-		...historyCache.value,
-		[id]: {
-			cachedAt: Date.now(),
-			foodLogs: [...foodLogs.value],
-			drinkLogs: [...drinkLogs.value],
-			moodEntries: [...moodEntries.value],
-			sleepEntries: [...sleepEntries.value],
-			reactions: [...reactions.value],
-			moodPeriodSettings: normalizeMoodPeriodSettings(moodPeriodSettings.value),
-		},
-	}
-	loading.value = false
-	refreshing.value = false
-}
-
-function clearHistoryRecords() {
-	foodLogs.value = []
-	drinkLogs.value = []
-	moodEntries.value = []
-	sleepEntries.value = []
-	reactions.value = []
-	moodPeriodSettings.value = normalizeMoodPeriodSettings(null)
-}
-
-function restoreHistorySnapshot(snapshot: HistorySnapshot) {
-	foodLogs.value = snapshot.foodLogs
-	drinkLogs.value = snapshot.drinkLogs
-	moodEntries.value = snapshot.moodEntries
-	sleepEntries.value = snapshot.sleepEntries ?? []
-	reactions.value = snapshot.reactions
-	moodPeriodSettings.value = normalizeMoodPeriodSettings(snapshot.moodPeriodSettings)
+	await loadHistoryData(id, force)
 }
 
 function refreshHistory() {
@@ -1003,41 +867,65 @@ async function saveReaction() {
 
 	entryPending.value = true
 	reactionError.value = ''
-	const payload = entry.kind === 'food'
-		? {
+	const existingReaction = entry.reaction
+	type SavedReaction = Pick<
+		ReactionObservation,
+		'id' | 'food_log_id' | 'drink_id' | 'observed_at' | 'note'
+	>
+	let savedReaction: SavedReaction | null = null
+	let saveError: string | null = null
+	if (existingReaction) {
+		const request = await supabase
+			.from('reaction_observations')
+			.update({
+				observed_at: result.observedAt,
+				note: result.note,
+			})
+			.eq('id', existingReaction.id)
+			.eq('user_id', id)
+			.select('id, food_log_id, drink_id, observed_at, note')
+			.maybeSingle()
+		savedReaction = request.data
+		saveError = request.error?.message ?? null
+	} else if (entry.kind === 'food') {
+		const request = await supabase
+			.from('reaction_observations')
+			.insert({
 				user_id: id,
 				food_log_id: entry.id,
 				drink_id: null,
 				observed_at: result.observedAt,
 				note: result.note,
-			}
-		: {
+			})
+			.select('id, food_log_id, drink_id, observed_at, note')
+			.single()
+		savedReaction = request.data
+		saveError = request.error?.message ?? null
+	} else {
+		const request = await supabase
+			.from('reaction_observations')
+			.insert({
 				user_id: id,
 				food_log_id: null,
 				drink_id: entry.id,
 				observed_at: result.observedAt,
 				note: result.note,
-			}
-
-	const request = entry.reaction
-		? supabase
-				.from('reaction_observations')
-				.update(payload)
-				.eq('id', entry.reaction.id)
-				.eq('user_id', id)
-				.select('id, food_log_id, drink_id, observed_at, note')
-				.maybeSingle()
-		: supabase
-				.from('reaction_observations')
-				.insert(payload)
-				.select('id, food_log_id, drink_id, observed_at, note')
-				.single()
-	const { error: saveError } = await request
+			})
+			.select('id, food_log_id, drink_id, observed_at, note')
+			.single()
+		savedReaction = request.data
+		saveError = request.error?.message ?? null
+	}
 	entryPending.value = false
 
 	if (saveError) {
 		reactionError.value =
 			'Не вдалося зберегти спостереження. Перевірте з’єднання та спробуйте ще раз.'
+		return
+	}
+	if (existingReaction && !savedReaction) {
+		reactionError.value =
+			'Спостереження змінилося або було видалене. Оновіть журнал і створіть його знову, якщо потрібно.'
 		return
 	}
 
@@ -1090,8 +978,12 @@ function openDrinkEditor(entry: HistoryEntry) {
 	const kind = entry.drinkKind
 	if (entry.kind !== 'drink' || !kind || !isMarkableDrinkKind(kind)) return
 	error.value = ''
-	selectedDrinkEntry.value = entry
-	selectedDrinkTypeInfo.value = entry.drinkType ?? {
+	const pendingLink = pendingDrinkLinks.get(entry.id)
+	const pendingType = pendingLink && pendingLink.userId === userId.value
+		? pendingLink.type
+		: null
+	selectedDrinkEntry.value = pendingType ? { ...entry, drinkType: pendingType } : entry
+	selectedDrinkTypeInfo.value = pendingType ?? entry.drinkType ?? {
 		kind,
 		name: entry.drinkName ?? drinkKindLabel(kind),
 		irritant_ingredient: null,
@@ -1224,12 +1116,14 @@ async function saveDrinkIrritant(annotation: ProductIrritant | null) {
 		}
 		const { error: linkError } = await unlinkedDrinks
 		if (linkError) {
+			pendingDrinkLinks.set(entry.id, { userId: id, type: savedType })
 			invalidateDashboardCache(id)
 			entryPending.value = false
 			error.value =
 				'Помітку збережено, але записи напою не вдалося пов’язати з нею. Спробуйте ще раз.'
 			return
 		}
+		pendingDrinkLinks.delete(entry.id)
 	}
 
 	entryPending.value = false
@@ -1246,7 +1140,7 @@ async function saveDrinkIrritant(annotation: ProductIrritant | null) {
 }
 
 function updateProductInfo(updatedProduct: FoodProductInfo) {
-	foodLogs.value = foodLogs.value.map((log) =>
+	updateFoodLogs((logs) => logs.map((log) =>
 		log.products?.id === updatedProduct.id
 			? {
 					...log,
@@ -1258,7 +1152,7 @@ function updateProductInfo(updatedProduct: FoodProductInfo) {
 					products: updatedProduct,
 				}
 			: log,
-	)
+	))
 	if (selectedFoodEntry.value?.product?.id === updatedProduct.id) {
 		const selected = selectedFoodEntry.value
 		selectedFoodEntry.value = {
@@ -1383,10 +1277,12 @@ async function deleteEntry(entry: HistoryEntry) {
 }
 
 function invalidateDashboardCache(id: string) {
-	for (const key of Object.keys(dashboardCache.value)) {
-		if (key.startsWith(`${id}:`)) delete dashboardCache.value[key]
-	}
-	delete historyCache.value[id]
+	dashboardCache.value = Object.fromEntries(
+		Object.entries(dashboardCache.value).filter(
+			([key]) => !key.startsWith(`${id}:`),
+		),
+	)
+	invalidateHistoryCache(id)
 }
 
 function localDateFromTimestamp(timestamp: string) {
@@ -1403,6 +1299,14 @@ function localDateFromTimestamp(timestamp: string) {
 		parts.map((part) => [part.type, part.value]),
 	)
 	return `${values.year}-${values.month}-${values.day}`
+}
+
+function formatReactionTime(timestamp: string, entryDate: string) {
+	const observationDate = localDateFromTimestamp(timestamp)
+	const time = formatLocalTime(timestamp)
+	return observationDate && observationDate !== entryDate
+		? `${formatDayLabel(observationDate)} · ${time}`
+		: time
 }
 
 function formatDayLabel(date: string) {
@@ -1428,14 +1332,8 @@ function relativeDayLabel(date: string) {
 
 function drinkKindLabel(kind: string) {
 	return (
-		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', other: 'Напій' }[kind] ??
+		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', milk: 'Молоко', other: 'Напій' }[kind] ??
 		'Напій'
-	)
-}
-
-function formatNumber(value: number) {
-	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(
-		value,
 	)
 }
 

@@ -54,6 +54,5 @@ function isTime(value: unknown): value is string {
 }
 
 function toMinutes(value: string) {
-	const [hours, minutes] = value.split(':').map(Number)
-	return hours * 60 + minutes
+	return Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
 }

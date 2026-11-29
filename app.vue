@@ -16,7 +16,7 @@
 						src="/favicon-32x32.png"
 						alt=""
 						class="size-10 rounded-xl shadow-[0_8px_20px_rgba(18,52,39,0.22)]"
-					/>
+					>
 				</div>
 				<p class="mt-5 text-sm font-semibold tracking-wide">
 					Перевіряємо сесію
@@ -29,7 +29,7 @@
 			class="auth-app mx-auto min-h-dvh max-w-6xl px-3 pt-3 sm:px-6 sm:pt-5"
 			:class="{ 'auth-app--ready': authContentVisible }"
 		>
-			<Nav />
+			<AppNav />
 
 			<NuxtPage
 				:transition="{ name: 'route', mode: 'out-in' }"
@@ -41,23 +41,28 @@
 
 <script lang="ts" setup>
 import { Sonner } from './src/shared/ui/sonner'
-import Nav from './src/widgets/Nav.vue'
+import AppNav from './src/widgets/AppNav.vue'
 
 const supabase = useSupabaseClient()
+const route = useRoute()
+const sessionState = useSupabaseSession()
 const authReady = shallowRef(false)
 const authContentVisible = shallowRef(false)
 const preloaderVisible = shallowRef(true)
-let authSubscription: { unsubscribe: () => void } | null = null
-let authFallbackTimer: ReturnType<typeof setTimeout> | null = null
 let authFinishTimer: ReturnType<typeof setTimeout> | null = null
 let authContentFrame: number | null = null
+
+watch(
+	[() => route.path, sessionState, authReady],
+	([path, session, ready]) => {
+		if (ready && path === '/' && !session) void navigateTo('/preview')
+	},
+)
 
 function finishAuthCheck() {
 	if (authReady.value) return
 
 	authReady.value = true
-	if (authFallbackTimer) clearTimeout(authFallbackTimer)
-	authFallbackTimer = null
 
 	authFinishTimer = setTimeout(() => {
 		preloaderVisible.value = false
@@ -68,28 +73,20 @@ function finishAuthCheck() {
 	})
 }
 
-onMounted(() => {
-	const authListener = supabase.auth.onAuthStateChange(() => {
-		finishAuthCheck()
-	})
-	authSubscription = authListener.data.subscription
-	authFallbackTimer = setTimeout(() => {
-		finishAuthCheck()
-	}, 5000)
-
-	void supabase.auth.getSession().finally(() => {
-		finishAuthCheck()
-	})
+onMounted(async () => {
+	const { data: { session } } = await supabase.auth.getSession()
+	sessionState.value = session
+	if (!session && route.path === '/') {
+		await navigateTo('/preview')
+	}
+	finishAuthCheck()
 })
 
 onUnmounted(() => {
-	authSubscription?.unsubscribe()
-	if (authFallbackTimer) clearTimeout(authFallbackTimer)
 	if (authFinishTimer) clearTimeout(authFinishTimer)
 	if (authContentFrame !== null) cancelAnimationFrame(authContentFrame)
 })
 
-const route = useRoute()
 const config = useRuntimeConfig()
 const requestUrl = useRequestURL()
 const siteUrl = computed(() =>
@@ -168,7 +165,7 @@ useHead({
 	script: [
 		{
 			type: 'application/ld+json',
-			children: computed(() => JSON.stringify({
+			textContent: computed(() => ({
 				'@context': 'https://schema.org',
 				'@type': 'WebApplication',
 				name: 'Vitamin',

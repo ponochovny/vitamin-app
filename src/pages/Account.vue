@@ -2,6 +2,7 @@
 import { shallowRef } from 'vue'
 import MealReminderSettings from '~/src/features/reminders/MealReminderSettings.vue'
 import MoodPeriodSettings from '~/src/features/dashboard/MoodPeriodSettings.vue'
+import PhotoConsentSettings from '~/src/features/dashboard/PhotoConsentSettings.vue'
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
@@ -47,16 +48,22 @@ useSeoMeta({
 			</p>
 
 			<MealReminderSettings
-				v-if="user.id"
-				:key="user.id"
+				v-if="user.sub"
+				:key="user.sub"
 				class="mt-5"
-				:user-id="user.id"
+				:user-id="user.sub"
 			/>
 
 			<MoodPeriodSettings
-				v-if="user.id"
-				:key="`mood-periods-${user.id}`"
-				:user-id="user.id"
+				v-if="user.sub"
+				:key="`mood-periods-${user.sub}`"
+				:user-id="user.sub"
+			/>
+
+			<PhotoConsentSettings
+				v-if="user.sub"
+				:key="`photo-consent-${user.sub}`"
+				:user-id="user.sub"
 			/>
 
 			<p

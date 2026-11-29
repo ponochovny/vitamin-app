@@ -1,3 +1,5 @@
+project_id = "vitamin-app"
+
 [functions.register-push-subscription]
 verify_jwt = true
 
