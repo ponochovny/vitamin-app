@@ -43,6 +43,7 @@ export default defineNuxtConfig({
 
 	supabase: {
 		types: '~/src/shared/api/database.ts',
+		useSsrCookies: false,
 		redirectOptions: {
 			login: '/signin',
 			callback: '/auth/callback',
