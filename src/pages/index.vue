@@ -839,19 +839,31 @@ import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { formatNumber } from '~/src/shared/numbers'
 import { formatLocalHour, getLocalDate } from '~/src/shared/date'
+import {
+	fetchDashboardDayEntries,
+	fetchDashboardDrinkTypes,
+	fetchDashboardProducts,
+	fetchDashboardTargets,
+	fetchDashboardWellbeing,
+	fetchRecentFoods,
+	serializeTargets,
+	type DashboardDrinkLog as DrinkLog,
+	type DashboardFoodLog as FoodLog,
+	type DashboardProduct as Product,
+	type DashboardSnapshot,
+	type DashboardWellbeingEntry as WellbeingEntry,
+	type RecentFood,
+} from '~/src/features/dashboard/api/dashboardData'
+import { useDashboardCache } from '~/src/features/dashboard/composables/useDashboardCache'
 import DailyTargetSettings from '~/src/features/dashboard/DailyTargetSettings.vue'
 import QuickLogForm from '~/src/features/dashboard/QuickLogForm.vue'
 import ProductInfoDialog from '~/src/features/dashboard/ProductInfoDialog.vue'
 import DrinkIrritantDialog from '~/src/features/dashboard/DrinkIrritantDialog.vue'
 import SleepCheckIn from '~/src/features/dashboard/SleepCheckIn.vue'
-import {
-	normalizeSleepEntryValue,
-	type SleepEntryValue,
-} from '~/src/features/dashboard/sleep'
+import type { SleepEntryValue } from '~/src/features/dashboard/sleep'
 import {
 	FOOD_MACRO_KEYS,
 	getFoodSuggestions,
-	getRecentFoods,
 	matchesFoodProductDraft,
 	type FoodProductDraft,
 } from '~/src/features/dashboard/diary'
@@ -861,7 +873,6 @@ import {
 	type FoodProductInfo,
 	type LoggedFoodInfo,
 } from '~/src/features/dashboard/foodProduct'
-import type { Json } from '~/src/shared/api/database'
 import type {
 	DrinkLogSubmission,
 	DrinkTypeProfile,
@@ -898,67 +909,6 @@ useSeoMeta({
 		'Цілі на день, записи їжі й напоїв, настрій та самопочуття в одному застосунку.',
 })
 
-interface Product extends FoodProductInfo {
-	idempotencyKey?: string
-}
-
-function serializeTargets(value: DailyTargets): Json {
-	return {
-		calories: value.calories,
-		proteins: value.proteins,
-		fats: value.fats,
-		carbs: value.carbs,
-		beveragesMl: value.beveragesMl,
-	}
-}
-
-function serializeMoodPeriods(value: MoodPeriodSettings): Json {
-	return {
-		morning: {
-			label: value.morning.label,
-			question: value.morning.question,
-			anchor: value.morning.anchor,
-		},
-		day: {
-			label: value.day.label,
-			question: value.day.question,
-			anchor: value.day.anchor,
-		},
-		evening: {
-			label: value.evening.label,
-			question: value.evening.question,
-			anchor: value.evening.anchor,
-		},
-	}
-}
-
-interface FoodLog {
-	id: string
-	product_id: string | null
-	quantity: number
-	calories: number
-	proteins: number
-	fats: number
-	carbs: number
-	created_at: string
-	products: FoodProductInfo | null
-}
-
-interface DrinkLog {
-	id: string
-	kind: string
-	volume_ml: number
-	created_at: string
-	drink_type_id: string | null
-	drink_name: string | null
-	drink_type: DrinkTypeProfile | null
-}
-
-interface RecentFood {
-	productId: string
-	quantity: number
-}
-
 interface DiaryRecord {
 	id: string
 	kind: 'food' | 'drink'
@@ -978,32 +928,8 @@ interface NewFoodEntry extends FoodProductDraft {
 	idempotencyKey: string
 }
 
-interface WellbeingEntry {
-	id: string
-	value: {
-		period: 'morning' | 'day' | 'evening'
-		mood: number
-		label: string
-	}
-}
-
-interface DashboardSnapshot {
-	cachedAt: number
-	products: Product[]
-	recentFoods: RecentFood[]
-	foodLogs: FoodLog[]
-	drinkLogs: DrinkLog[]
-	drinkTypes: DrinkTypeProfile[]
-	wellbeingEntries: WellbeingEntry[]
-	sleepEntry: { id: string; value: SleepEntryValue } | null
-	moodPeriodSettings: MoodPeriodSettings
-	targets: DailyTargets
-	targetPreset: TargetPreset
-}
-
 type WellbeingPeriodKey = MoodPeriodKey
 
-const DASHBOARD_CACHE_TTL_MS = 5 * 60 * 1000
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
 
@@ -1045,10 +971,7 @@ const moodDateLookup = shallowRef<{
 const moodDateLookupPending = shallowRef(false)
 const targets = shallowRef<DailyTargets>({ ...DEFAULT_TARGETS })
 const targetPreset = shallowRef<TargetPreset>('balanced')
-const dashboardCache = useState<Record<string, DashboardSnapshot>>(
-	'dashboard-cache',
-	() => ({}),
-)
+const dashboardCache = useDashboardCache()
 let dashboardLoadGeneration = 0
 let drinkTypesLoadGeneration = 0
 let wellbeingLoadGeneration = 0
@@ -1409,12 +1332,9 @@ async function loadDashboard(id: string, force = false) {
 	if (userId.value !== id) return
 	const generation = ++dashboardLoadGeneration
 
-	const cacheKey = dashboardCacheKey(id)
-	const cached = dashboardCache.value[cacheKey]
-	const cacheIsFresh =
-		cached && Date.now() - cached.cachedAt < DASHBOARD_CACHE_TTL_MS
+	const cached = dashboardCache.get(id, getLocalDate())
 
-	if (!force && cacheIsFresh) {
+	if (!force && cached) {
 		if (userId.value !== id || generation !== dashboardLoadGeneration) return
 		restoreDashboardSnapshot(cached)
 		loading.value = false
@@ -1449,10 +1369,6 @@ function refreshDashboard() {
 	void loadDashboard(id, true)
 }
 
-function dashboardCacheKey(id: string) {
-	return `${id}:${getLocalDate()}`
-}
-
 function restoreDashboardSnapshot(cached: DashboardSnapshot) {
 	products.value = cached.products
 	recentFoods.value = cached.recentFoods ?? []
@@ -1467,79 +1383,33 @@ function restoreDashboardSnapshot(cached: DashboardSnapshot) {
 }
 
 function cacheDashboardSnapshot(id: string) {
-	dashboardCache.value = {
-		...dashboardCache.value,
-		[dashboardCacheKey(id)]: {
-			cachedAt: Date.now(),
-			products: [...products.value],
-			recentFoods: [...recentFoods.value],
-			foodLogs: [...foodLogs.value],
-			drinkLogs: [...drinkLogs.value],
-			drinkTypes: [...drinkTypes.value],
-			wellbeingEntries: [...wellbeingEntries.value],
-			sleepEntry: sleepEntry.value,
-			moodPeriodSettings: normalizeMoodPeriodSettings(moodPeriodSettings.value),
-			targets: { ...targets.value },
-			targetPreset: targetPreset.value,
-		},
-	}
+	dashboardCache.set(id, getLocalDate(), {
+		products: [...products.value],
+		recentFoods: [...recentFoods.value],
+		foodLogs: [...foodLogs.value],
+		drinkLogs: [...drinkLogs.value],
+		drinkTypes: [...drinkTypes.value],
+		wellbeingEntries: [...wellbeingEntries.value],
+		sleepEntry: sleepEntry.value,
+		moodPeriodSettings: normalizeMoodPeriodSettings(moodPeriodSettings.value),
+		targets: { ...targets.value },
+		targetPreset: targetPreset.value,
+	})
 }
 
 async function loadProducts(id: string): Promise<string | null> {
-	let { data, error: requestError } = await supabase
-		.from('products')
-		.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
-		.eq('user_id', id)
-		.order('name')
-	if (requestError) return 'Не вдалося завантажити список продуктів.'
-
-	if (!data?.length) {
-		const { error: seedError } = await supabase
-			.from('products')
-			.insert(seedProducts.map((product) => ({ ...product, user_id: id })))
-		if (seedError) return 'Не вдалося додати початкові продукти.'
-
-		const refreshed = await supabase
-			.from('products')
-			.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
-			.eq('user_id', id)
-			.order('name')
-		data = refreshed.data
-		requestError = refreshed.error
-		if (requestError) return 'Не вдалося завантажити початкові продукти.'
-	}
-
-	const loadedProducts: Product[] = []
-	for (const product of data ?? []) {
-		const chars = parseFoodProductChars(product.chars)
-		if (!chars) return 'У списку є продукт із некоректною харчовою цінністю.'
-		loadedProducts.push({
-			id: product.id,
-			name: product.name,
-			quantity: Number(product.quantity),
-			package_size: product.package_size === null ? null : Number(product.package_size),
-			package_unit: normalizePackageUnit(product.package_unit),
-			idempotencyKey: product.idempotency_key ?? undefined,
-			irritant_ingredient: product.irritant_ingredient,
-			irritant_reason: product.irritant_reason,
-			composition: product.composition ?? [],
-			chars,
-		})
-	}
-	products.value = loadedProducts
+	const result = await fetchDashboardProducts(supabase, id)
+	if (!result.ok) return result.error
+	products.value = result.data
 	return null
 }
 
 async function loadDrinkTypes(id: string): Promise<string | null> {
 	const generation = ++drinkTypesLoadGeneration
-	const { data, error: requestError } = await supabase
-		.from('user_drink_types')
-		.select('id, kind, name, irritant_ingredient, irritant_reason')
-		.eq('user_id', id)
-		.order('name')
-	if (requestError) return 'Не вдалося завантажити види напоїв.'
+	const result = await fetchDashboardDrinkTypes(supabase, id)
+	if (!result.ok) return result.error
 	if (userId.value !== id || generation !== drinkTypesLoadGeneration) return null
-	drinkTypes.value = (data ?? []) as DrinkTypeProfile[]
+	drinkTypes.value = result.data
 	return null
 }
 
@@ -1550,13 +1420,8 @@ async function loadRecentFoods(
 	const activeAccountId = userId.value
 	if (activeAccountId !== id) return null
 
-	const { data, error: requestError } = await supabase
-		.from('logs')
-		.select('product_id, quantity')
-		.eq('user_id', id)
-		.not('product_id', 'is', null)
-		.order('created_at', { ascending: false })
-	if (requestError) return 'Не вдалося завантажити нещодавні продукти.'
+	const result = await fetchRecentFoods(supabase, id)
+	if (!result.ok) return result.error
 	if (
 		activeAccountId !== userId.value ||
 		activeAccountId !== id ||
@@ -1565,42 +1430,15 @@ async function loadRecentFoods(
 		return null
 	}
 
-	recentFoods.value = getRecentFoods(
-		(data ?? []).map((entry) => ({
-			productId: entry.product_id,
-			quantity: Number(entry.quantity),
-		})),
-	).flatMap((entry) =>
-		entry.productId
-			? [{ productId: entry.productId, quantity: entry.quantity }]
-			: [],
-	)
+	recentFoods.value = result.data
 	return null
 }
 
 async function loadDayEntries(id: string): Promise<string | null> {
-	const today = getLocalDate()
-	const [foods, drinks] = await Promise.all([
-		supabase
-			.from('logs')
-			.select(
-				'id, product_id, quantity, calories, proteins, fats, carbs, created_at, products(id, name, quantity, package_size, package_unit, chars, composition, irritant_ingredient, irritant_reason)',
-			)
-			.eq('user_id', id)
-			.eq('date', today)
-			.order('created_at', { ascending: false }),
-		supabase
-			.from('drinks')
-			.select('id, kind, volume_ml, created_at, drink_type_id, drink_name, drink_type:user_drink_types(id, kind, name, irritant_ingredient, irritant_reason)')
-			.eq('user_id', id)
-			.eq('entry_date', today)
-			.order('created_at', { ascending: false }),
-	])
-
-	if (foods.error || drinks.error)
-		return 'Не вдалося завантажити записи за сьогодні.'
-	foodLogs.value = (foods.data ?? []) as unknown as FoodLog[]
-	drinkLogs.value = (drinks.data ?? []) as DrinkLog[]
+	const result = await fetchDashboardDayEntries(supabase, id, getLocalDate())
+	if (!result.ok) return result.error
+	foodLogs.value = result.data.foodLogs
+	drinkLogs.value = result.data.drinkLogs
 	return null
 }
 
@@ -1608,67 +1446,26 @@ async function loadWellbeing(
 	id: string,
 	generation = ++wellbeingLoadGeneration,
 ): Promise<string | null> {
-	const localDate = getLocalDate()
-	const [moods, sleep] = await Promise.all([
-		supabase
-			.from('wellbeing_entries')
-			.select('id, kind, value, recorded_at, entry_date')
-			.eq('user_id', id)
-			.eq('kind', 'mood')
-			.eq('entry_date', localDate),
-		supabase
-			.from('wellbeing_entries')
-			.select('id, kind, value, recorded_at, entry_date')
-			.eq('user_id', id)
-			.eq('kind', 'sleep')
-			.eq('entry_date', localDate)
-			.maybeSingle(),
-	])
-
 	if (userId.value !== id || generation !== wellbeingLoadGeneration) return null
-	if (moods.error || sleep.error) return 'Не вдалося завантажити самопочуття.'
-	wellbeingEntries.value = (moods.data ?? [])
-		.map((entry) => {
-			const value = entry.value as WellbeingEntry['value']
-			return { id: entry.id, value }
-		})
-		.filter((entry) =>
-			wellbeingPeriods.value.some((period) => period.key === entry.value.period),
-		)
-	const sleepValue = normalizeSleepEntryValue(sleep.data?.value)
-	sleepEntry.value = sleep.data && sleepValue
-		? { id: sleep.data.id, value: sleepValue }
-		: null
+	const result = await fetchDashboardWellbeing(
+		supabase,
+		id,
+		getLocalDate(),
+		wellbeingPeriods.value.map((period) => period.key),
+	)
+	if (userId.value !== id || generation !== wellbeingLoadGeneration) return null
+	if (!result.ok) return result.error
+	wellbeingEntries.value = result.data.entries
+	sleepEntry.value = result.data.sleepEntry
 	return null
 }
 
 async function loadTargets(id: string): Promise<string | null> {
-	const { data, error: readError } = await supabase
-		.from('profiles')
-		.select('daily_targets, plan_preset, mood_periods')
-		.eq('id', id)
-		.maybeSingle()
-	if (readError) return 'Не вдалося завантажити денні цілі.'
-
-	if (!data) {
-		const { error: insertError } = await supabase.from('profiles').upsert({
-			id,
-			daily_targets: serializeTargets(DEFAULT_TARGETS),
-			plan_preset: 'balanced',
-			mood_periods: serializeMoodPeriods(normalizeMoodPeriodSettings(null)),
-		})
-		if (insertError) return 'Не вдалося створити налаштування денних цілей.'
-		targets.value = { ...DEFAULT_TARGETS }
-		targetPreset.value = 'balanced'
-		moodPeriodSettings.value = normalizeMoodPeriodSettings(null)
-		return null
-	}
-
-	targets.value = normalizeTargets(data.daily_targets)
-	moodPeriodSettings.value = normalizeMoodPeriodSettings(data.mood_periods)
-	targetPreset.value = isTargetPreset(data.plan_preset)
-		? data.plan_preset
-		: 'custom'
+	const result = await fetchDashboardTargets(supabase, id)
+	if (!result.ok) return result.error
+	targets.value = result.data.targets
+	moodPeriodSettings.value = result.data.moodPeriodSettings
+	targetPreset.value = result.data.preset
 	return null
 }
 
@@ -2227,9 +2024,7 @@ function invalidateHistoryCache(id: string) {
 }
 
 function invalidateDashboardCache(id: string) {
-	const keyToRemove = dashboardCacheKey(id)
-	const { [keyToRemove]: _removed, ...remainingDashboard } = dashboardCache.value
-	dashboardCache.value = remainingDashboard
+	dashboardCache.invalidate(id, getLocalDate())
 }
 
 function scaleVitamins(
@@ -2243,24 +2038,6 @@ function scaleVitamins(
 			(Number(value) * quantity) / referenceQuantity,
 		]),
 	)
-}
-
-function normalizeTargets(value: unknown): DailyTargets {
-	if (!value || typeof value !== 'object') return { ...DEFAULT_TARGETS }
-	const candidate = value as Partial<DailyTargets>
-	return Object.fromEntries(
-		Object.entries(DEFAULT_TARGETS).map(([key, defaultValue]) => {
-			const amount = Number(candidate[key as keyof DailyTargets])
-			return [
-				key,
-				Number.isFinite(amount) && amount > 0 ? amount : defaultValue,
-			]
-		}),
-	) as DailyTargets
-}
-
-function isTargetPreset(value: string): value is TargetPreset {
-	return ['light', 'balanced', 'active', 'custom'].includes(value)
 }
 
 function progress(value: number, target: number) {
@@ -2315,86 +2092,6 @@ function formatFoodQuantity(quantity: number, unit: 'g' | 'ml' | 'piece') {
 	return `${formatNumber(quantity)} ${{ g: 'г', ml: 'мл', piece: 'шт.' }[unit]}`
 }
 
-const seedProducts = [
-	{
-		name: 'Банан',
-		quantity: 100,
-		chars: {
-			calories: 89,
-			proteins: 1.1,
-			fats: 0.3,
-			carbs: 22.8,
-			vitamins: {},
-			unit: 'g',
-			estimate: true,
-		},
-	},
-	{
-		name: 'Гречка варена',
-		quantity: 100,
-		chars: {
-			calories: 110,
-			proteins: 3.6,
-			fats: 1.1,
-			carbs: 21.3,
-			vitamins: {},
-			unit: 'g',
-			estimate: true,
-		},
-	},
-	{
-		name: 'Йогурт натуральний',
-		quantity: 100,
-		chars: {
-			calories: 63,
-			proteins: 5.3,
-			fats: 1.6,
-			carbs: 7,
-			vitamins: {},
-			unit: 'g',
-			estimate: true,
-		},
-	},
-	{
-		name: 'Куряча грудка',
-		quantity: 100,
-		chars: {
-			calories: 165,
-			proteins: 31,
-			fats: 3.6,
-			carbs: 0,
-			vitamins: {},
-			unit: 'g',
-			estimate: true,
-		},
-	},
-	{
-		name: 'Вівсяна каша на воді',
-		quantity: 100,
-		chars: {
-			calories: 71,
-			proteins: 2.5,
-			fats: 1.5,
-			carbs: 12,
-			vitamins: {},
-			unit: 'g',
-			estimate: true,
-		},
-	},
-	{
-		name: 'Яблуко',
-		quantity: 100,
-		chars: {
-			calories: 52,
-			proteins: 0.3,
-			fats: 0.2,
-			carbs: 13.8,
-			vitamins: {},
-			unit: 'g',
-			estimate: true,
-		},
-	},
-]
 </script>
 
 <style scoped>
