@@ -846,7 +846,6 @@ import {
 	fetchDashboardTargets,
 	fetchDashboardWellbeing,
 	fetchRecentFoods,
-	serializeTargets,
 	type DashboardDrinkLog as DrinkLog,
 	type DashboardFoodLog as FoodLog,
 	type DashboardProduct as Product,
@@ -854,6 +853,16 @@ import {
 	type DashboardWellbeingEntry as WellbeingEntry,
 	type RecentFood,
 } from '~/src/features/dashboard/api/dashboardData'
+import {
+	insertDrinkLog,
+	insertFoodLog,
+	persistDrinkType,
+	persistFoodProduct,
+	saveDailyTargets,
+	saveMoodEntry,
+	upsertFoodLog,
+	type NewFoodEntry,
+} from '~/src/features/dashboard/api/dashboardMutations'
 import { useDashboardCache } from '~/src/features/dashboard/composables/useDashboardCache'
 import DailyTargetSettings from '~/src/features/dashboard/DailyTargetSettings.vue'
 import QuickLogForm from '~/src/features/dashboard/QuickLogForm.vue'
@@ -865,7 +874,6 @@ import {
 	FOOD_MACRO_KEYS,
 	getFoodSuggestions,
 	matchesFoodProductDraft,
-	type FoodProductDraft,
 } from '~/src/features/dashboard/diary'
 import {
 	normalizePackageUnit,
@@ -921,11 +929,6 @@ interface DiaryRecord {
 	product: FoodProductInfo | null
 	drinkType: DrinkTypeProfile | null
 	logged: LoggedFoodInfo | null
-}
-
-interface NewFoodEntry extends FoodProductDraft {
-	quantity: number
-	idempotencyKey: string
 }
 
 type WellbeingPeriodKey = MoodPeriodKey
@@ -1477,25 +1480,15 @@ async function logFood(entry: { productId: string; quantity: number }) {
 	savePending.value = true
 	error.value = ''
 	notice.value = ''
-	const values = scaleNutrition(product.chars, entry.quantity, product.quantity)
-	const { error: saveError } = await supabase.from('logs').insert({
-		user_id: id,
-		product_id: product.id,
-		date: getLocalDate(),
-		quantity: entry.quantity,
-		calories: values.calories,
-		proteins: values.proteins,
-		fats: values.fats,
-		carbs: values.carbs,
-		vitamins: scaleVitamins(
-			product.chars.vitamins,
-			entry.quantity,
-			product.quantity,
-		),
-		idempotency_key: globalThis.crypto?.randomUUID?.() ?? `${id}-${Date.now()}`,
-	})
+	const result = await insertFoodLog(
+		supabase,
+		id,
+		product,
+		entry.quantity,
+		getLocalDate(),
+	)
 	savePending.value = false
-	if (saveError) {
+	if (!result.ok) {
 		error.value =
 			'Не вдалося записати їжу. Перевір з’єднання та спробуй ще раз.'
 		return
@@ -1563,94 +1556,21 @@ async function saveNewFood(entry: NewFoodEntry) {
 		nutrition: entry.nutrition ? { ...entry.nutrition } : null,
 	}
 
-	const productNutrition = submission.nutrition ?? {
-		calories: 0,
-		proteins: 0,
-		fats: 0,
-		carbs: 0,
-	}
-	const chars: Product['chars'] = {
-		...productNutrition,
-		unit: submission.unit,
-		nutritionKnown: submission.nutrition !== null,
-	}
-	type SavedProductRow = {
-		id: string
-		name: string
-		quantity: number
-		package_size: number | null
-		package_unit: string | null
-		chars: unknown
-		composition: string[] | null
-		idempotency_key: string | null
-	}
-	let createdProduct: SavedProductRow | null = null
-	let recoveredProduct = Boolean(pendingEntry)
-	if (pendingEntry) {
-		const recovered = await supabase
-			.from('products')
-			.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key')
-			.eq('user_id', id)
-			.eq('idempotency_key', entry.idempotencyKey)
-			.maybeSingle()
-		if (recovered.error || !recovered.data) {
-			savePending.value = false
-			error.value =
-				'Не вдалося відновити збережену страву для повторної спроби. Перевірте з’єднання та спробуйте ще раз.'
-			return
-		}
-		createdProduct = recovered.data
-	} else {
-		const { data, error: productError } = await supabase
-			.from('products')
-			.upsert(
-				{
-					user_id: id,
-					name: submission.name.trim(),
-					quantity: submission.referenceQuantity,
-					package_size: submission.packageSize ?? null,
-					package_unit: submission.packageUnit ?? null,
-					chars: {
-						calories: chars.calories,
-						proteins: chars.proteins,
-						fats: chars.fats,
-						carbs: chars.carbs,
-						unit: chars.unit,
-						nutritionKnown: chars.nutritionKnown,
-					},
-					composition: submission.composition,
-					idempotency_key: submission.idempotencyKey,
-				},
-				{ onConflict: 'idempotency_key', ignoreDuplicates: true },
-			)
-			.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key')
-			.single()
-		createdProduct = data
-
-		if (productError || !createdProduct) {
-			const recovered = await supabase
-				.from('products')
-				.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key')
-				.eq('user_id', id)
-				.eq('idempotency_key', submission.idempotencyKey)
-				.maybeSingle()
-			if (recovered.error || !recovered.data) {
-				savePending.value = false
-				error.value =
-					'Не вдалося зберегти страву у списку. Перевірте з’єднання та спробуйте ще раз.'
-				return
-			}
-			createdProduct = recovered.data
-			recoveredProduct = true
-		}
-	}
-
-	if (!createdProduct) {
+	const productResult = await persistFoodProduct(
+		supabase,
+		id,
+		submission,
+		Boolean(pendingEntry),
+	)
+	if (!productResult.ok) {
 		savePending.value = false
-		error.value =
-			'Не вдалося зберегти страву у списку. Перевірте з’єднання та спробуйте ще раз.'
+		error.value = productResult.reason === 'pending-recovery'
+			? 'Не вдалося відновити збережену страву для повторної спроби. Перевірте з’єднання та спробуйте ще раз.'
+			: 'Не вдалося зберегти страву у списку. Перевірте з’єднання та спробуйте ще раз.'
 		return
 	}
+	const { product: createdProduct, recovered: recoveredProduct } =
+		productResult.data
 
 	const createdChars = parseFoodProductChars(createdProduct.chars)
 	if (!createdChars) {
@@ -1696,30 +1616,15 @@ async function saveNewFood(entry: NewFoodEntry) {
 	if (!pendingEntry) {
 		pendingNewFoodSubmission = { userId: id, entry: submission }
 	}
-	const values = submission.nutrition
-		? scaleNutrition(
-				submission.nutrition,
-				submission.quantity,
-				submission.referenceQuantity,
-			)
-		: { calories: 0, proteins: 0, fats: 0, carbs: 0 }
-	const { error: logError } = await supabase.from('logs').upsert(
-		{
-			user_id: id,
-			product_id: product.id,
-			date: getLocalDate(),
-			quantity: submission.quantity,
-			calories: values.calories,
-			proteins: values.proteins,
-			fats: values.fats,
-			carbs: values.carbs,
-			vitamins: {},
-			idempotency_key: submission.idempotencyKey,
-		},
-		{ onConflict: 'idempotency_key' },
+	const logResult = await upsertFoodLog(
+		supabase,
+		id,
+		product.id,
+		submission,
+		getLocalDate(),
 	)
 	savePending.value = false
-	if (logError) {
+	if (!logResult.ok) {
 		error.value =
 			'Страву збережено у списку, але порцію не записано. Знайдіть страву у списку та повторіть спробу.'
 		return
@@ -1791,22 +1696,18 @@ async function logDrink(
 				error.value = 'Цей вид напою вже недоступний. Оновіть сторінку та спробуйте ще раз.'
 				return
 			}
-			const { data, error: typeError } = await supabase
-				.from('user_drink_types')
-				.update({
-					irritant_ingredient: annotation.value?.ingredient ?? null,
-					irritant_reason: annotation.value?.reason ?? null,
-				})
-				.eq('id', selectedType.id)
-				.eq('user_id', id)
-				.select('id, kind, name, irritant_ingredient, irritant_reason')
-				.maybeSingle()
-			if (typeError || !data) {
+			const result = await persistDrinkType(supabase, id, {
+				id: selectedType.id,
+				kind: entry.kind,
+				name: normalizedName.name,
+				irritant: annotation.value,
+			})
+			if (!result.ok) {
 				savePending.value = false
 				error.value = 'Не вдалося зберегти помітку для напою.'
 				return
 			}
-			savedType = data as DrinkTypeProfile
+			savedType = result.data
 		} else {
 			if (
 				drinkTypes.value.some(
@@ -1818,23 +1719,18 @@ async function logDrink(
 				error.value = 'Цей вид уже є у списку. Оберіть його та змініть помітку.'
 				return
 			}
-			const { data, error: typeError } = await supabase
-				.from('user_drink_types')
-				.insert({
-					user_id: id,
-					kind: entry.kind,
-					name: normalizedName.name,
-					irritant_ingredient: annotation.value?.ingredient ?? null,
-					irritant_reason: annotation.value?.reason ?? null,
-				})
-				.select('id, kind, name, irritant_ingredient, irritant_reason')
-				.single()
-			if (typeError || !data) {
+			const result = await persistDrinkType(supabase, id, {
+				id: null,
+				kind: entry.kind,
+				name: normalizedName.name,
+				irritant: annotation.value,
+			})
+			if (!result.ok) {
 				savePending.value = false
 				error.value = 'Не вдалося зберегти вид напою. Перевірте з’єднання та спробуйте ще раз.'
 				return
 			}
-			savedType = data as DrinkTypeProfile
+			savedType = result.data
 		}
 
 		drinkTypesLoadGeneration += 1
@@ -1854,17 +1750,16 @@ async function logDrink(
 		invalidateHistoryCache(id)
 	}
 
-	const { error: saveError } = await supabase.from('drinks').insert({
-		user_id: id,
+	const result = await insertDrinkLog(supabase, id, {
 		kind: entry.kind,
-		drink_type_id: drinkTypeId,
-		drink_name: drinkName,
-		volume_ml: entry.volumeMl,
-		recorded_at: new Date().toISOString(),
-		entry_date: getLocalDate(),
+		typeId: drinkTypeId,
+		name: drinkName,
+		volumeMl: entry.volumeMl,
+		recordedAt: new Date().toISOString(),
+		entryDate: getLocalDate(),
 	})
 	savePending.value = false
-	if (saveError) {
+	if (!result.ok) {
 		error.value = drinkTypeId
 			? 'Вид напою та його помітку збережено, але запис не додано до щоденника.'
 			: 'Не вдалося записати напій. Перевір з’єднання та спробуй ще раз.'
@@ -1891,67 +1786,23 @@ async function saveMood(
 	wellbeingPending.value = true
 	error.value = ''
 	notice.value = ''
-	const { data: existingRows, error: existingError } = entryDate === getLocalDate()
-		? await supabase
-				.from('wellbeing_entries')
-				.select('id, value')
-				.eq('user_id', id)
-				.eq('kind', 'mood')
-				.eq('entry_date', entryDate)
-				.contains('value', { period })
-				.maybeSingle()
-		: await supabase
-				.from('wellbeing_entries')
-				.select('id, value')
-				.eq('user_id', id)
-				.eq('kind', 'mood')
-				.eq('entry_date', entryDate)
-				.contains('value', { period })
-				.maybeSingle()
-	if (existingError) {
-		wellbeingPending.value = false
-		error.value = 'Не вдалося перевірити позначку за цією датою.'
-		return
-	}
-	const existing = existingRows
-	const payload = {
-		user_id: id,
-		kind: 'mood',
-		entry_date: entryDate,
-		value: {
-			period,
-			mood: option.mood,
-			label: option.label,
-		},
-		recorded_at: new Date(`${entryDate}T12:00:00+02:00`).toISOString(),
-	}
-
-	const request = existing
-		? supabase
-				.from('wellbeing_entries')
-				.update(payload)
-				.eq('id', existing.id)
-				.eq('user_id', id)
-				.select('id, value')
-				.single()
-		: supabase
-				.from('wellbeing_entries')
-				.insert(payload)
-				.select('id, value')
-				.single()
-	const { data: savedEntry, error: saveError } = await request
+	const result = await saveMoodEntry(supabase, id, {
+		period,
+		mood: option.mood,
+		label: option.label,
+		entryDate,
+		recordedAt: new Date(`${entryDate}T12:00:00+02:00`).toISOString(),
+	})
 	wellbeingPending.value = false
 
 	if (userId.value !== id) return
-	if (saveError || !savedEntry) {
-		error.value = 'Не вдалося зберегти самопочуття. Спробуйте ще раз.'
+	if (!result.ok) {
+		error.value = result.reason === 'lookup'
+			? 'Не вдалося перевірити позначку за цією датою.'
+			: 'Не вдалося зберегти самопочуття. Спробуйте ще раз.'
 		return
 	}
-
-	const savedMood = {
-		id: savedEntry.id,
-		value: savedEntry.value as WellbeingEntry['value'],
-	}
+	const savedMood = result.data
 	if (entryDate === getLocalDate()) {
 		wellbeingEntries.value = [
 			...wellbeingEntries.value.filter(
@@ -1986,13 +1837,14 @@ async function saveTargets(payload: {
 	targetPending.value = true
 	error.value = ''
 	notice.value = ''
-	const { error: saveError } = await supabase.from('profiles').upsert({
+	const result = await saveDailyTargets(
+		supabase,
 		id,
-		daily_targets: serializeTargets(payload.targets),
-		plan_preset: payload.preset,
-	})
+		payload.targets,
+		payload.preset,
+	)
 	targetPending.value = false
-	if (saveError) {
+	if (!result.ok) {
 		error.value = 'Не вдалося зберегти ціль. Спробуй ще раз.'
 		return
 	}
@@ -2025,19 +1877,6 @@ function invalidateHistoryCache(id: string) {
 
 function invalidateDashboardCache(id: string) {
 	dashboardCache.invalidate(id, getLocalDate())
-}
-
-function scaleVitamins(
-	vitamins: Record<string, number> | undefined,
-	quantity: number,
-	referenceQuantity: number,
-) {
-	return Object.fromEntries(
-		Object.entries(vitamins ?? {}).map(([name, value]) => [
-			name,
-			(Number(value) * quantity) / referenceQuantity,
-		]),
-	)
 }
 
 function progress(value: number, target: number) {
