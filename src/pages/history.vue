@@ -580,7 +580,7 @@ interface HistoryDay {
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
-const userId = computed(() => user.value?.id ?? null)
+const userId = computed(() => user.value?.sub ?? null)
 const historyData = useHistoryData(supabase, userId)
 const {
 	loading,

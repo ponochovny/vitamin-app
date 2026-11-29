@@ -43,6 +43,7 @@
 					:recent-foods="recentFoods"
 					:drink-types="drinkTypes"
 					:pending="savePending"
+					:request-error="quickLogRequestError"
 					@food="logFood"
 					@create-food="createAndLogFood"
 					@drink="logDrink"
@@ -1006,13 +1007,14 @@ const DASHBOARD_CACHE_TTL_MS = 5 * 60 * 1000
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
 
-const userId = computed(() => user.value?.id ?? null)
+const userId = computed(() => user.value?.sub ?? null)
 const loading = shallowRef(true)
 const refreshing = shallowRef(false)
 const savePending = shallowRef(false)
 const quickLogFormVersion = shallowRef(0)
 const targetPending = shallowRef(false)
 const quickLogOpen = shallowRef(false)
+const quickLogRequestError = shallowRef('')
 let quickLogFormSessionId = 0
 let pendingNewFoodSubmission: { userId: string; entry: NewFoodEntry } | null = null
 const targetsOpen = shallowRef(false)
@@ -1057,8 +1059,9 @@ const historyCache = useState<Record<string, unknown>>(
 
 watch(
 	quickLogOpen,
-	() => {
+	(isOpen) => {
 		quickLogFormSessionId += 1
+		if (isOpen) quickLogRequestError.value = ''
 	},
 	{ flush: 'sync' },
 )
@@ -1707,8 +1710,30 @@ async function logFood(entry: { productId: string; quantity: number }) {
 }
 
 async function createAndLogFood(entry: NewFoodEntry) {
+	const alreadyPending = savePending.value
+	quickLogRequestError.value = ''
+	try {
+		await saveNewFood(entry)
+	} catch (cause) {
+		console.error('Не вдалося створити продукт і записати порцію.', cause)
+		error.value =
+			'Не вдалося завершити збереження страви та порції. Перевірте з’єднання та спробуйте ще раз.'
+	} finally {
+		if (!alreadyPending) savePending.value = false
+		quickLogRequestError.value = error.value
+	}
+}
+
+async function saveNewFood(entry: NewFoodEntry) {
 	const id = userId.value
-	if (!id || savePending.value) return
+	if (!id) {
+		error.value = 'Не вдалося визначити акаунт. Оновіть сторінку та спробуйте ще раз.'
+		return
+	}
+	if (savePending.value) {
+		error.value = 'Дочекайтеся завершення попереднього збереження.'
+		return
+	}
 	const submittedFormSessionId = quickLogFormSessionId
 
 	const normalizedName = entry.name.trim().toLocaleLowerCase('uk-UA')

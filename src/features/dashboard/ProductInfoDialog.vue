@@ -130,7 +130,7 @@ function updateOpen(open: boolean) {
 
 async function suggestNutrition() {
 	const product = props.product
-	const userId = user.value?.id
+	const userId = user.value?.sub
 	const name = nameDraft.value.trim()
 	if (!product || !userId || nutritionSuggestionPending.value) return
 	if (!name) {
@@ -197,7 +197,7 @@ async function suggestNutrition() {
 
 async function saveNutrition() {
 	const product = props.product
-	const userId = user.value?.id
+	const userId = user.value?.sub
 	if (!product || !userId || pending.value || nutritionSuggestionPending.value)
 		return
 	const name = nameDraft.value.trim()

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+	computed,
+	nextTick,
+	onMounted,
+	shallowRef,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import {
 	filterProducts,
 	getApproximatePortionQuantities,
@@ -59,6 +66,7 @@ const props = defineProps<{
 	recentFoods: Array<{ productId: string; quantity: number }>
 	drinkTypes: DrinkTypeProfile[]
 	pending: boolean
+	requestError: string
 }>()
 
 const emit = defineEmits<{
@@ -133,7 +141,9 @@ const newProductForm = useTemplateRef<HTMLFormElement>('newProductForm')
 const addProductButtonContainer = useTemplateRef<HTMLDivElement>(
 	'addProductButtonContainer',
 )
-const drinkKind = shallowRef<'water' | 'coffee' | 'tea' | 'milk' | 'other'>('water')
+const drinkKind = shallowRef<'water' | 'coffee' | 'tea' | 'milk' | 'other'>(
+	'water',
+)
 const drinkTypeId = shallowRef('')
 const drinkTypeName = shallowRef('')
 const irritantMarked = shallowRef(false)
@@ -283,7 +293,7 @@ onMounted(() => {
 
 async function loadPlateConsent() {
 	const user = useSupabaseUser()
-	const userId = user.value?.id
+	const userId = user.value?.sub
 	if (!userId) {
 		plateConsentLoaded.value = true
 		return
@@ -400,7 +410,8 @@ async function analyzePlatePhoto(event: Event) {
 		const result = await requestPlateSuggestion(image)
 		plateSuggestions.value = result.dishes
 		if (!result.dishes.length) {
-			platePhotoError.value = 'Не вдалося впізнати страву. Спробуйте інше фото або ручний ввод.'
+			platePhotoError.value =
+				'Не вдалося впізнати страву. Спробуйте інше фото або ручний ввод.'
 		}
 	} catch (cause) {
 		const fetchError = cause as {
@@ -410,16 +421,9 @@ async function analyzePlatePhoto(event: Event) {
 			message?: string
 		}
 		const statusCode =
-			fetchError.statusCode
-			?? fetchError.status
-			?? fetchError.data?.statusCode
-		const message =
-			fetchError.data?.statusMessage
-			?? fetchError.message
-			?? ''
-		plateConsentRequired.value =
-			statusCode === 403
-			|| message.includes('згоду')
+			fetchError.statusCode ?? fetchError.status ?? fetchError.data?.statusCode
+		const message = fetchError.data?.statusMessage ?? fetchError.message ?? ''
+		plateConsentRequired.value = statusCode === 403 || message.includes('згоду')
 		platePhotoError.value = plateConsentRequired.value
 			? 'Надайте згоду на розпізнавання фото в налаштуваннях акаунта.'
 			: 'Не вдалося розпізнати фото. Спробуйте ще раз або введіть страву вручну.'
@@ -486,9 +490,7 @@ async function analyzeLabelPhoto(event: Event) {
 			message?: string
 		}
 		const statusCode =
-			fetchError.statusCode
-			?? fetchError.status
-			?? fetchError.data?.statusCode
+			fetchError.statusCode ?? fetchError.status ?? fetchError.data?.statusCode
 		const message = fetchError.data?.statusMessage ?? fetchError.message ?? ''
 		labelConsentRequired.value = statusCode === 403 || message.includes('згоду')
 		labelPhotoError.value = labelConsentRequired.value
@@ -507,7 +509,9 @@ function applyLabelSuggestion(suggestion: LabelSuggestion) {
 	packageSizeDraft.value = suggestion.packageSize?.quantity ?? ''
 	packageUnitDraft.value = suggestion.packageSize?.unit ?? 'g'
 	const nutritionUnit = suggestion.nutritionUnit ?? suggestion.packageSize?.unit
-	nutritionValueUnit.value = suggestion.nutrition ? nutritionUnit ?? null : null
+	nutritionValueUnit.value = suggestion.nutrition
+		? (nutritionUnit ?? null)
+		: null
 	nutritionSuggestionNotice.value = ''
 	if (nutritionUnit) {
 		newProductUnit.value = nutritionUnit
@@ -522,10 +526,10 @@ function applyLabelSuggestion(suggestion: LabelSuggestion) {
 		clearNewProductNutrition()
 	}
 	plateSuggestions.value = []
-	labelSuggestionNotice.value =
-		`Пропозицію заповнено · впевненість ${suggestion.confidence === 'high' ? 'висока' : suggestion.confidence === 'medium' ? 'середня' : 'низька'}. Перевірте назву, склад і кожне значення перед збереженням.`
+	labelSuggestionNotice.value = `Пропозицію заповнено · впевненість ${suggestion.confidence === 'high' ? 'висока' : suggestion.confidence === 'medium' ? 'середня' : 'низька'}. Перевірте назву, склад і кожне значення перед збереженням.`
 	if (!suggestion.nutrition) {
-		labelSuggestionNotice.value += ' Харчову цінність не вдалося надійно прочитати.'
+		labelSuggestionNotice.value +=
+			' Харчову цінність не вдалося надійно прочитати.'
 	}
 	if (!nutritionDetails.value) {
 		void nextTick(() => {
@@ -678,6 +682,7 @@ function submitFood() {
 }
 
 function submitNewProduct() {
+	console.log('submitNewProduct called')
 	if (nutritionSuggestionPending.value) {
 		nutritionSuggestionRequestId.value += 1
 		nutritionSuggestionPending.value = false
@@ -713,8 +718,8 @@ function submitNewProduct() {
 	const packageSize =
 		packageSizeDraft.value === '' ? null : Number(packageSizeDraft.value)
 	if (
-		packageSize !== null
-		&& (!Number.isFinite(packageSize) || packageSize <= 0)
+		packageSize !== null &&
+		(!Number.isFinite(packageSize) || packageSize <= 0)
 	) {
 		formError.value = 'Розмір упаковки має бути більшим за нуль.'
 		return
@@ -831,15 +836,21 @@ function submitDrink() {
 			</button>
 		</div>
 
-		<section v-if="mode === 'food' && !creatingProduct" class="space-y-3 rounded-2xl border border-border p-3">
+		<section
+			v-if="mode === 'food' && !creatingProduct"
+			class="space-y-3 rounded-2xl border border-border p-3"
+		>
 			<div class="flex items-start justify-between gap-3">
 				<div>
 					<p class="text-sm font-semibold">Розпізнати тарілку</p>
 					<p class="mt-1 text-xs leading-5 text-muted-foreground">
-						Фото надійде до ШІ лише для пропозиції. Вибір і порцію потрібно підтвердити.
+						Фото надійде до ШІ лише для пропозиції. Вибір і порцію потрібно
+						підтвердити.
 					</p>
 				</div>
-				<label class="flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-primary px-3 text-sm font-semibold text-primary">
+				<label
+					class="flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-primary px-3 text-sm font-semibold text-primary"
+				>
 					{{ platePhotoPending ? 'Розпізнаю…' : 'Сфотографувати' }}
 					<input
 						ref="platePhotoInput"
@@ -849,12 +860,18 @@ function submitDrink() {
 						class="sr-only"
 						:disabled="platePhotoPending || !plateConsentGranted"
 						@change="analyzePlatePhoto"
-					>
+					/>
 				</label>
 			</div>
-			<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
+			<p
+				v-if="plateConsentLoaded && !plateConsentGranted"
+				class="text-sm text-amber-950"
+			>
 				Для розпізнавання потрібно окреме підтвердження.
-				<NuxtLink to="/account" class="font-semibold underline underline-offset-2">
+				<NuxtLink
+					to="/account"
+					class="font-semibold underline underline-offset-2"
+				>
 					Надати згоду в акаунті
 				</NuxtLink>
 			</p>
@@ -878,10 +895,22 @@ function submitDrink() {
 				>
 					<span class="block font-semibold">{{ dish.name }}</span>
 					<span class="mt-1 block text-xs text-muted-foreground">
-						{{ dish.portionLabel }} порція · ≈{{ formatNumber(dish.portionGrams) }} г
-						· впевненість: {{ dish.confidence === 'high' ? 'висока' : dish.confidence === 'medium' ? 'середня' : 'низька' }}
+						{{ dish.portionLabel }} порція · ≈{{
+							formatNumber(dish.portionGrams)
+						}}
+						г · впевненість:
+						{{
+							dish.confidence === 'high'
+								? 'висока'
+								: dish.confidence === 'medium'
+									? 'середня'
+									: 'низька'
+						}}
 					</span>
-					<span v-if="dish.ingredients.length" class="mt-1 block text-xs text-muted-foreground">
+					<span
+						v-if="dish.ingredients.length"
+						class="mt-1 block text-xs text-muted-foreground"
+					>
 						{{ dish.ingredients.join(', ') }}
 					</span>
 				</button>
@@ -914,10 +943,13 @@ function submitDrink() {
 						<div>
 							<p class="text-sm font-semibold">Розпізнати етикетку</p>
 							<p class="mt-1 text-xs leading-5 text-muted-foreground">
-								Назва, склад, харчова цінність і розмір упаковки — лише пропозиція для перевірки.
+								Назва, склад, харчова цінність і розмір упаковки — лише
+								пропозиція для перевірки.
 							</p>
 						</div>
-						<label class="flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-primary px-3 text-sm font-semibold text-primary">
+						<label
+							class="flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-primary px-3 text-sm font-semibold text-primary"
+						>
 							{{ labelPhotoPending ? 'Розпізнаю…' : 'Сфотографувати' }}
 							<input
 								ref="labelPhotoInput"
@@ -927,16 +959,26 @@ function submitDrink() {
 								class="sr-only"
 								:disabled="labelPhotoPending || !plateConsentGranted"
 								@change="analyzeLabelPhoto"
-							>
+							/>
 						</label>
 					</div>
-					<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
+					<p
+						v-if="plateConsentLoaded && !plateConsentGranted"
+						class="text-sm text-amber-950"
+					>
 						Для розпізнавання потрібна згода.
-						<NuxtLink to="/account" class="font-semibold underline underline-offset-2">
+						<NuxtLink
+							to="/account"
+							class="font-semibold underline underline-offset-2"
+						>
 							Надати згоду в акаунті
 						</NuxtLink>
 					</p>
-					<p v-if="labelPhotoError" role="alert" class="text-sm text-destructive">
+					<p
+						v-if="labelPhotoError"
+						role="alert"
+						class="text-sm text-destructive"
+					>
 						{{ labelPhotoError }}
 						<NuxtLink
 							v-if="labelConsentRequired"
@@ -1128,6 +1170,13 @@ function submitDrink() {
 				</details>
 				<p v-if="formError" role="alert" class="text-sm text-destructive">
 					{{ formError }}
+				</p>
+				<p
+					v-if="requestError"
+					role="alert"
+					class="text-sm text-destructive"
+				>
+					{{ requestError }}
 				</p>
 				<Button type="submit" class="min-h-11 w-full" :disabled="pending">
 					{{ pending ? 'Зберігаю…' : 'Зберегти страву та запис' }}
@@ -1364,7 +1413,7 @@ function submitDrink() {
 							v-model="irritantMarked"
 							type="checkbox"
 							class="size-4 accent-primary"
-						>
+						/>
 						Позначити можливим подразником
 					</label>
 					<p class="text-sm text-muted-foreground">
