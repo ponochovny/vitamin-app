@@ -47,6 +47,10 @@ export interface FoodSuggestion {
 	matches: Array<{ key: FoodMacroKey; label: string; amount: number }>
 }
 
+export function foodUnitLabel(unit: 'g' | 'ml' | 'piece' | undefined) {
+	return { g: 'г', ml: 'мл', piece: 'шт.' }[unit ?? 'g']
+}
+
 export function matchesFoodProductDraft(
 	product: Pick<
 		FoodSuggestionProduct,

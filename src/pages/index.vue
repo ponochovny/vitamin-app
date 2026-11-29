@@ -410,7 +410,7 @@
 					>
 						Після
 						{{ formatNumber(selectedFoodSuggestion.product.quantity) }}
-						{{ unitLabel(selectedFoodSuggestion.product.chars.unit) }}:
+						{{ foodUnitLabel(selectedFoodSuggestion.product.chars.unit) }}:
 						{{ selectedFoodSuggestion.product.name }} —
 						{{ formatNumber(previewNutrition.calories) }} ккал,
 						Б {{ formatNumber(previewNutrition.proteins) }} г,
@@ -573,134 +573,14 @@
 				</div>
 			</section>
 
-			<section
+			<FoodSuggestionsSection
 				v-if="hasRemainingMacroGoals"
-				aria-labelledby="food-suggestions-heading"
-				class="space-y-3"
-			>
-				<div>
-					<h2 id="food-suggestions-heading" class="text-lg font-bold">
-						Що підходить до цілей, що залишилися
-					</h2>
-					<p class="mt-1 text-sm text-muted-foreground">
-						Зліва — найбільш відповідні продукти. Натисни на назву, щоб побачити приріст за вказану кількість.
-					</p>
-				</div>
-				<p
-					v-if="nutrition.nutritionUnknown"
-					role="status"
-					class="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground"
-				>
-					Є записи без даних харчової цінності — підказки приховано, щоб не спотворювати залишок.
-				</p>
-				<ul
-					v-else-if="foodSuggestions.length"
-					tabindex="0"
-					aria-label="Рекомендовані продукти у горизонтальному списку"
-					class="m-0 flex snap-x snap-mandatory list-none gap-3 overflow-x-auto p-0 pb-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-				>
-					<li
-						v-for="suggestion in foodSuggestions"
-						:key="suggestion.product.id"
-						class="w-64 shrink-0 snap-start sm:w-72"
-					>
-						<article
-							class="h-full rounded-2xl border bg-card p-4"
-							:class="
-								selectedFoodSuggestionId === suggestion.product.id
-									? 'border-primary ring-2 ring-primary/20'
-									: 'border-border'
-							"
-						>
-							<h3 class="truncate font-bold">
-								<button
-									type="button"
-									class="min-h-11 rounded-sm text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-									:aria-pressed="
-										selectedFoodSuggestionId === suggestion.product.id
-									"
-									@click="toggleFoodSuggestion(suggestion.product.id)"
-								>
-									{{ suggestion.product.name }}
-								</button>
-							</h3>
-							<div
-								v-if="suggestion.product.irritant_ingredient"
-								class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
-							>
-								<span class="font-semibold text-amber-900">
-									Можливий подразник:
-									{{ suggestion.product.irritant_ingredient }}
-								</span>
-								<button
-									type="button"
-									class="min-h-11 rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-									:aria-label="`Пояснення помітки про подразник у продукті ${suggestion.product.name}: ${suggestion.product.irritant_ingredient}`"
-									@click="openProductInfoForProduct(suggestion.product)"
-								>
-									Деталі
-								</button>
-							</div>
-							<p class="mt-1 text-xs text-muted-foreground">
-								За {{ formatNumber(suggestion.product.quantity) }}
-								{{ unitLabel(suggestion.product.chars.unit) }}
-							</p>
-							<p
-								v-if="selectedFoodSuggestionId === suggestion.product.id"
-								class="mt-1 text-xs font-semibold text-primary"
-							>
-								Показано на шкалах
-							</p>
-							<dl class="mt-3 grid grid-cols-2 gap-2">
-								<div class="rounded-xl bg-muted p-2.5">
-									<dt class="text-xs text-muted-foreground">Калорії</dt>
-									<dd class="mt-1 font-semibold">
-										{{ formatNumber(suggestion.product.chars.calories) }} ккал
-									</dd>
-								</div>
-								<div class="rounded-xl bg-muted p-2.5">
-									<dt class="text-xs text-muted-foreground">Білки</dt>
-									<dd class="mt-1 font-semibold">
-										{{ formatNumber(suggestion.product.chars.proteins) }} г
-									</dd>
-								</div>
-								<div class="rounded-xl bg-muted p-2.5">
-									<dt class="text-xs text-muted-foreground">Жири</dt>
-									<dd class="mt-1 font-semibold">
-										{{ formatNumber(suggestion.product.chars.fats) }} г
-									</dd>
-								</div>
-								<div class="rounded-xl bg-muted p-2.5">
-									<dt class="text-xs text-muted-foreground">Вуглеводи</dt>
-									<dd class="mt-1 font-semibold">
-										{{ formatNumber(suggestion.product.chars.carbs) }} г
-									</dd>
-								</div>
-							</dl>
-							<ul
-								class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0"
-								aria-label="Відповідає цілям"
-							>
-								<li
-									v-for="match in suggestion.matches"
-									:key="match.key"
-								>
-									<span class="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
-										{{ match.label }}
-									</span>
-								</li>
-							</ul>
-						</article>
-					</li>
-				</ul>
-				<p
-					v-else
-					role="status"
-					class="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground"
-				>
-					У списку поки немає продуктів із відомими значеннями БЖУ для цілей, що залишилися.
-				</p>
-			</section>
+				:suggestions="foodSuggestions"
+				:nutrition-unknown="nutrition.nutritionUnknown"
+				:selected-product-id="selectedFoodSuggestionId"
+				@toggle="toggleFoodSuggestion"
+				@open-product-info="openProductInfoForProduct"
+			/>
 
 			<div class="grid gap-5">
 				<section
@@ -839,6 +719,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { formatNumber } from '~/src/shared/numbers'
 import { formatLocalHour, getLocalDate } from '~/src/shared/date'
+import FoodSuggestionsSection from '~/src/features/dashboard/FoodSuggestionsSection.vue'
 import {
 	fetchDashboardDayEntries,
 	fetchDashboardDrinkTypes,
@@ -872,6 +753,7 @@ import SleepCheckIn from '~/src/features/dashboard/SleepCheckIn.vue'
 import type { SleepEntryValue } from '~/src/features/dashboard/sleep'
 import {
 	FOOD_MACRO_KEYS,
+	foodUnitLabel,
 	getFoodSuggestions,
 	matchesFoodProductDraft,
 } from '~/src/features/dashboard/diary'
@@ -1082,8 +964,8 @@ const records = computed<DiaryRecord[]>(() =>
 			title: entry.products?.name ?? 'Продукт',
 			detail:
 				entry.products?.chars.nutritionKnown === false
-					? `${formatNumber(Number(entry.quantity))} ${unitLabel(entry.products?.chars.unit)} · Харчову цінність не зазначено`
-					: `${formatNumber(Number(entry.quantity))} ${unitLabel(entry.products?.chars.unit)} · ${formatNumber(Number(entry.proteins))} г білка`,
+					? `${formatNumber(Number(entry.quantity))} ${foodUnitLabel(entry.products?.chars.unit)} · Харчову цінність не зазначено`
+					: `${formatNumber(Number(entry.quantity))} ${foodUnitLabel(entry.products?.chars.unit)} · ${formatNumber(Number(entry.proteins))} г білка`,
 			calories: Number(entry.calories),
 			volumeMl: 0,
 			nutritionKnown: entry.products?.chars.nutritionKnown !== false,
@@ -1921,10 +1803,6 @@ function drinkKindLabel(kind: string) {
 		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', milk: 'Молоко', other: 'Напій' }[kind] ??
 		'Напій'
 	)
-}
-
-function unitLabel(unit: 'g' | 'ml' | 'piece' | undefined) {
-	return { g: 'г', ml: 'мл', piece: 'шт.' }[unit ?? 'g']
 }
 
 function formatFoodQuantity(quantity: number, unit: 'g' | 'ml' | 'piece') {
