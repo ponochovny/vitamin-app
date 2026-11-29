@@ -682,7 +682,6 @@ function submitFood() {
 }
 
 function submitNewProduct() {
-	console.log('submitNewProduct called')
 	if (nutritionSuggestionPending.value) {
 		nutritionSuggestionRequestId.value += 1
 		nutritionSuggestionPending.value = false

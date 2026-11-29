@@ -1,0 +1,8 @@
+{
+	"recommendations": [
+		"vue.volar",
+		"dbaeumer.vscode-eslint",
+		"vitest.explorer",
+		"ms-playwright.playwright"
+	]
+}
