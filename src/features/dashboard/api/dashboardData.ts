@@ -383,6 +383,31 @@ export async function fetchDashboardWellbeing(
 	})
 }
 
+export async function fetchDashboardMoodEntriesForDate(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	date: string,
+): Promise<DashboardDataResult<DashboardWellbeingEntry[]>> {
+	const { data, error } = await supabase
+		.from('wellbeing_entries')
+		.select('id, value')
+		.eq('user_id', userId)
+		.eq('kind', 'mood')
+		.eq('entry_date', date)
+	if (error) {
+		return failure(
+			'Не вдалося завантажити позначку настрою за обраною датою.',
+		)
+	}
+
+	return success(
+		(data ?? []).map((entry) => ({
+			id: entry.id,
+			value: entry.value as DashboardWellbeingEntry['value'],
+		})),
+	)
+}
+
 export async function fetchDashboardTargets(
 	supabase: SupabaseClient<Database>,
 	userId: string,

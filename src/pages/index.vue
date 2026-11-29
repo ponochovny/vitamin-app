@@ -602,6 +602,7 @@ import DiaryRecordsSection from '~/src/features/dashboard/DiaryRecordsSection.vu
 import {
 	fetchDashboardDayEntries,
 	fetchDashboardDrinkTypes,
+	fetchDashboardMoodEntriesForDate,
 	fetchDashboardProducts,
 	fetchDashboardTargets,
 	fetchDashboardWellbeing,
@@ -906,12 +907,11 @@ watch(
 		if (!open || !id || !date || date >= getLocalDate()) return
 
 		moodDateLookupPending.value = true
-		const { data, error: requestError } = await supabase
-			.from('wellbeing_entries')
-			.select('id, value')
-			.eq('user_id', id)
-			.eq('kind', 'mood')
-			.eq('entry_date', date)
+		const result = await fetchDashboardMoodEntriesForDate(
+			supabase,
+			id,
+			date,
+		)
 
 		if (
 			userId.value !== id
@@ -922,17 +922,14 @@ watch(
 			return
 		}
 		moodDateLookupPending.value = false
-		if (requestError) {
-			error.value = 'Не вдалося завантажити позначку настрою за обраною датою.'
+		if (!result.ok) {
+			error.value = result.error
 			return
 		}
 		moodDateLookup.value = {
 			userId: id,
 			date,
-			entries: (data ?? []).map((entry) => ({
-				id: entry.id,
-				value: entry.value as WellbeingEntry['value'],
-			})),
+			entries: result.data,
 		}
 	},
 	{ flush: 'sync' },
