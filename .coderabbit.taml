@@ -1,7 +1,5 @@
+version: 3
 reviews:
-  path_filters:
-		- "!.agents/**"
-    - "!docs/**"
-    - "!**/vendor/**"
-    - "!**/fixtures/**"
-    - "!**/*.generated.ts"
+  behavior:
+    path_filters:
+      - "!.agents/**"
