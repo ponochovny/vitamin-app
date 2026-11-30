@@ -52,13 +52,6 @@ const preloaderVisible = shallowRef(true)
 let authFinishTimer: ReturnType<typeof setTimeout> | null = null
 let authContentFrame: number | null = null
 
-watch(
-	[() => route.path, sessionState, authReady],
-	([path, session, ready]) => {
-		if (ready && path === '/' && !session) void navigateTo('/preview')
-	},
-)
-
 function finishAuthCheck() {
 	if (authReady.value) return
 
@@ -76,9 +69,6 @@ function finishAuthCheck() {
 onMounted(async () => {
 	const { data: { session } } = await supabase.auth.getSession()
 	sessionState.value = session
-	if (!session && route.path === '/') {
-		await navigateTo('/preview')
-	}
 	finishAuthCheck()
 })
 

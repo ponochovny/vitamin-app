@@ -670,6 +670,10 @@ import {
 	type TargetPreset,
 } from '~/src/features/dashboard/targets'
 
+definePageMeta({
+	middleware: 'guest-home',
+})
+
 useSeoMeta({
 	title: 'Щоденник їжі, води та самопочуття',
 	description:

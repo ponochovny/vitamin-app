@@ -32,6 +32,13 @@ export default defineNuxtPlugin({
 	name: 'e2e-visual-auth',
 	enforce: 'post',
 	setup(nuxtApp) {
+		const isVisualGuest = import.meta.server
+			? useRequestHeader('cookie')
+				?.split(';')
+				.some((cookie) => cookie.trim() === 'vitamin-visual-guest=true')
+			: useCookie('vitamin-visual-guest').value === 'true'
+		if (isVisualGuest) return
+
 		const session = useSupabaseSession()
 		const user = useSupabaseUser()
 		const applyVisualSession = () => {
