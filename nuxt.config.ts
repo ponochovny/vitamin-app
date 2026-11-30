@@ -30,6 +30,11 @@ export default defineNuxtConfig({
 	vite: {
 		plugins: [tailwindcss()],
 	},
+	nitro: {
+		externals: {
+			inline: ['@lucide/vue'],
+		},
+	},
 	dir: {
 		assets: './src/app/assets',
 		pages: './src/pages',
