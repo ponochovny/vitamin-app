@@ -485,6 +485,137 @@ export type Database = {
 				}
 				Relationships: []
 			}
+			user_exercises: {
+				Row: {
+					created_at: string
+					group_key: string
+					id: string
+					name: string
+					name_key: string
+					user_id: string
+				}
+				Insert: {
+					created_at?: string
+					group_key?: string
+					id?: string
+					name: string
+					name_key?: string
+					user_id: string
+				}
+				Update: {
+					created_at?: string
+					group_key?: string
+					id?: string
+					name?: string
+					name_key?: string
+					user_id?: string
+				}
+				Relationships: []
+			}
+			workout_templates: {
+				Row: {
+					created_at: string
+					exercises: Json
+					id: string
+					name: string
+					user_id: string
+				}
+				Insert: {
+					created_at?: string
+					exercises: Json
+					id?: string
+					name: string
+					user_id: string
+				}
+				Update: {
+					created_at?: string
+					exercises?: Json
+					id?: string
+					name?: string
+					user_id?: string
+				}
+				Relationships: []
+			}
+			workout_sessions: {
+				Row: {
+					completed_at: string | null
+					created_at: string
+					exercises: Json
+					id: string
+					name: string
+					started_at: string
+					status: string
+					updated_at: string
+					user_id: string
+				}
+				Insert: {
+					completed_at?: string | null
+					created_at?: string
+					exercises: Json
+					id?: string
+					name: string
+					started_at?: string
+					status?: string
+					updated_at?: string
+					user_id: string
+				}
+				Update: {
+					completed_at?: string | null
+					created_at?: string
+					exercises?: Json
+					id?: string
+					name?: string
+					started_at?: string
+					status?: string
+					updated_at?: string
+					user_id?: string
+				}
+				Relationships: []
+			}
+			workout_session_sets: {
+				Row: {
+					completed_at: string
+					exercise_id: string
+					exercise_name: string
+					id: string
+					reps: number
+					session_id: string
+					set_number: number
+					user_id: string
+					weight_kg: number | null
+				}
+				Insert: {
+					completed_at?: string
+					exercise_id: string
+					exercise_name: string
+					id?: string
+					reps: number
+					session_id: string
+					set_number: number
+					user_id: string
+					weight_kg?: number | null
+				}
+				Update: {
+					completed_at?: string
+					exercise_id?: string
+					exercise_name?: string
+					id?: string
+					reps?: number
+					session_id?: string
+					set_number?: number
+					user_id?: string
+					weight_kg?: number | null
+				}
+				Relationships: [
+					{
+						foreignKeyName: 'workout_session_sets_owner_session_fkey'
+						columns: ['session_id', 'user_id']
+						isOneToOne: false
+						referencedRelation: 'workout_sessions'
+						referencedColumns: ['id', 'user_id']
+					},
+				]
+			}
 			wellbeing_entries: {
 				Row: {
 					created_at: string

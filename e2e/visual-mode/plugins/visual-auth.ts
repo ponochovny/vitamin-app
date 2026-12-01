@@ -41,6 +41,8 @@ export default defineNuxtPlugin({
 
 		const session = useSupabaseSession()
 		const user = useSupabaseUser()
+		const supabase = useSupabaseClient()
+		supabase.auth.getSession = async () => ({ data: { session: visualSession }, error: null })
 		const applyVisualSession = () => {
 			session.value = visualSession
 			user.value = visualUser

@@ -14,7 +14,105 @@ interface FixtureRow {
 	[key: string]: unknown
 }
 
+interface VisualExerciseInsert {
+	user_id: string
+	name: string
+	group_key: string
+}
+
+interface VisualWorkoutPlanPayload {
+	name: string
+	exercises: unknown[]
+	user_id?: string
+}
+
+interface VisualWorkoutSessionPayload {
+	name?: string
+	exercises?: unknown[]
+	user_id?: string
+	status?: string
+	completed_at?: string | null
+	updated_at?: string
+}
+
+interface VisualWorkoutSetPayload {
+	user_id: string
+	session_id: string
+	exercise_id: string
+	exercise_name: string
+	set_number: number
+	reps: number
+	weight_kg: number | null
+}
+
+function isVisualExerciseInsert(value: unknown): value is VisualExerciseInsert {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		!Array.isArray(value) &&
+		'user_id' in value &&
+		typeof value.user_id === 'string' &&
+		'name' in value &&
+		typeof value.name === 'string' &&
+		'group_key' in value &&
+		typeof value.group_key === 'string'
+	)
+}
+
+function isVisualWorkoutPlanPayload(value: unknown): value is VisualWorkoutPlanPayload {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		!Array.isArray(value) &&
+		(!('name' in value) || typeof value.name === 'string') &&
+		(!('exercises' in value) || Array.isArray(value.exercises)) &&
+		(!('user_id' in value) || typeof value.user_id === 'string')
+	)
+}
+
+function isVisualWorkoutSessionPayload(value: unknown): value is VisualWorkoutSessionPayload {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		!Array.isArray(value) &&
+		(!('name' in value) || typeof value.name === 'string') &&
+		(!('exercises' in value) || Array.isArray(value.exercises)) &&
+		(!('user_id' in value) || typeof value.user_id === 'string') &&
+		(!('status' in value) || typeof value.status === 'string') &&
+		(!('completed_at' in value) || value.completed_at === null || typeof value.completed_at === 'string') &&
+		(!('updated_at' in value) || typeof value.updated_at === 'string')
+	)
+}
+
+function isVisualWorkoutSetPayload(value: unknown): value is VisualWorkoutSetPayload {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		!Array.isArray(value) &&
+		'user_id' in value &&
+		typeof value.user_id === 'string' &&
+		'session_id' in value &&
+		typeof value.session_id === 'string' &&
+		'exercise_id' in value &&
+		typeof value.exercise_id === 'string' &&
+		'exercise_name' in value &&
+		typeof value.exercise_name === 'string' &&
+		'set_number' in value &&
+		typeof value.set_number === 'number' &&
+		'reps' in value &&
+		typeof value.reps === 'number' &&
+		'weight_kg' in value &&
+		(value.weight_kg === null || typeof value.weight_kg === 'number')
+	)
+}
+
 export function createVisualSupabaseFetch(): typeof fetch {
+	const workoutPlans: FixtureRow[] = []
+	const workoutSessions: FixtureRow[] = []
+	const workoutSessionSets: FixtureRow[] = []
+	let sessionSequence = 100
+	let setSequence = 200
+
 	return async (input, init) => {
 		const request = input instanceof Request ? input : new Request(input, init)
 		const url = new URL(request.url)
@@ -27,8 +125,168 @@ export function createVisualSupabaseFetch(): typeof fetch {
 			})
 		}
 
-		let rows = rowsForTable(table)
-		for (const key of ['user_id', 'id', 'kind', 'date', 'entry_date']) {
+		if (table === 'user_exercises' && request.method === 'POST') {
+			const body: unknown = await request.json()
+			if (!isVisualExerciseInsert(body)) {
+				return new Response(JSON.stringify({ message: 'Invalid visual exercise fixture payload.' }), {
+					status: 400,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			const row = {
+				id: '00000000-0000-4000-8000-000000000099',
+				user_id: body.user_id,
+				name: body.name,
+				group_key: body.group_key,
+				name_key: body.name.trim().toLocaleLowerCase('uk-UA'),
+				created_at: new Date().toISOString(),
+			}
+			return new Response(JSON.stringify(row), {
+				status: 201,
+				headers: { 'content-type': 'application/json' },
+			})
+		}
+
+		if (table === 'workout_templates' && ['POST', 'PATCH'].includes(request.method)) {
+			const body: unknown = await request.json()
+			if (!isVisualWorkoutPlanPayload(body)) {
+				return new Response(JSON.stringify({ message: 'Invalid visual workout plan fixture payload.' }), {
+					status: 400,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+
+			if (request.method === 'POST') {
+				if (body.user_id !== VISUAL_USER_ID) {
+					return new Response(JSON.stringify({ message: 'Unexpected visual workout plan owner.' }), {
+						status: 400,
+						headers: { 'content-type': 'application/json' },
+					})
+				}
+				const row: FixtureRow = {
+					id: '00000000-0000-4000-8000-000000000099',
+					user_id: body.user_id,
+					name: body.name,
+					exercises: body.exercises,
+					created_at: new Date().toISOString(),
+				}
+				workoutPlans.unshift(row)
+				return new Response(JSON.stringify(row), {
+					status: 201,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+
+			const idFilter = url.searchParams.get('id')
+			const ownerFilter = url.searchParams.get('user_id')
+			const planId = idFilter?.startsWith('eq.') ? idFilter.slice(3) : ''
+			const ownerId = ownerFilter?.startsWith('eq.') ? ownerFilter.slice(3) : ''
+			const row = workoutPlans.find((plan) => plan.id === planId && plan.user_id === ownerId)
+			if (!row) {
+				return new Response(JSON.stringify({ message: 'Visual workout plan not found.' }), {
+					status: 406,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			row.name = body.name
+			row.exercises = body.exercises
+			return new Response(JSON.stringify(row), {
+				status: 200,
+				headers: { 'content-type': 'application/json' },
+			})
+		}
+
+		if (table === 'workout_sessions' && ['POST', 'PATCH'].includes(request.method)) {
+			const body: unknown = await request.json()
+			if (!isVisualWorkoutSessionPayload(body)) {
+				return new Response(JSON.stringify({ message: 'Invalid visual workout session fixture payload.' }), {
+					status: 400,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+
+			if (request.method === 'POST') {
+				if (
+					body.user_id !== VISUAL_USER_ID ||
+					typeof body.name !== 'string' ||
+					!body.exercises?.length ||
+					(body.status !== undefined && body.status !== 'active')
+				) {
+					return new Response(JSON.stringify({ message: 'Unexpected visual workout session payload.' }), {
+						status: 400,
+						headers: { 'content-type': 'application/json' },
+					})
+				}
+				const timestamp = new Date().toISOString()
+				const row: FixtureRow = {
+					id: `00000000-0000-4000-8000-${String(sessionSequence++).padStart(12, '0')}`,
+					user_id: body.user_id,
+					name: body.name,
+					exercises: body.exercises,
+					status: 'active',
+					started_at: timestamp,
+					completed_at: null,
+					created_at: timestamp,
+					updated_at: timestamp,
+				}
+				workoutSessions.unshift(row)
+				return new Response(JSON.stringify(row), {
+					status: 201,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+
+			const idFilter = url.searchParams.get('id')
+			const ownerFilter = url.searchParams.get('user_id')
+			const sessionId = idFilter?.startsWith('eq.') ? idFilter.slice(3) : ''
+			const ownerId = ownerFilter?.startsWith('eq.') ? ownerFilter.slice(3) : ''
+			const row = workoutSessions.find((session) => session.id === sessionId && session.user_id === ownerId)
+			if (!row) {
+				return new Response(JSON.stringify({ message: 'Visual workout session not found.' }), {
+					status: 406,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			if (body.exercises) row.exercises = body.exercises
+			if (body.status) row.status = body.status
+			if (body.completed_at !== undefined) row.completed_at = body.completed_at
+			if (body.updated_at) row.updated_at = body.updated_at
+			return new Response(JSON.stringify(row), {
+				status: 200,
+				headers: { 'content-type': 'application/json' },
+			})
+		}
+
+		if (table === 'workout_session_sets' && request.method === 'POST') {
+			const body: unknown = await request.json()
+			if (!isVisualWorkoutSetPayload(body) || body.user_id !== VISUAL_USER_ID) {
+				return new Response(JSON.stringify({ message: 'Invalid visual workout set fixture payload.' }), {
+					status: 400,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			const existingSet = workoutSessionSets.find(
+				(set) =>
+					set.session_id === body.session_id &&
+					set.exercise_id === body.exercise_id &&
+					set.set_number === body.set_number,
+			)
+			const row: FixtureRow = existingSet ?? {
+				id: `00000000-0000-4000-8000-${String(setSequence++).padStart(12, '0')}`,
+				completed_at: new Date().toISOString(),
+			}
+			Object.assign(row, body)
+			if (!existingSet) workoutSessionSets.push(row)
+			return new Response(JSON.stringify(row), {
+				status: existingSet ? 200 : 201,
+				headers: { 'content-type': 'application/json' },
+			})
+		}
+
+		let rows = table === 'workout_templates' ? workoutPlans : rowsForTable(table)
+		if (table === 'workout_sessions') rows = workoutSessions
+		if (table === 'workout_session_sets') rows = workoutSessionSets
+		for (const key of ['user_id', 'id', 'kind', 'date', 'entry_date', 'status', 'session_id', 'exercise_id']) {
 			const filter = url.searchParams.get(key)
 			if (filter?.startsWith('eq.')) {
 				const value = filter.slice(3)
@@ -209,6 +467,10 @@ function rowsForTable(table: string): FixtureRow[] {
 				created_at: timestamp,
 			},
 		],
+		user_exercises: [],
+		workout_templates: [],
+		workout_sessions: [],
+		workout_session_sets: [],
 		reaction_observations: [],
 		push_subscriptions: [],
 	}

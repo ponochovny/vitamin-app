@@ -59,7 +59,6 @@
 }
 
 html {
-	min-width: 320px;
 	background: hsl(var(--background));
 	font-family: 'Onest Variable', 'Onest', ui-sans-serif, system-ui, sans-serif;
 }

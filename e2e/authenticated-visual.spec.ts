@@ -149,6 +149,145 @@ test('yoga activity optionally records exercises with their own duration', async
 	await expect(page.getByText('Йога додано до щоденника.')).toBeVisible()
 })
 
+test('exercise catalog searches standard exercises and saves custom ones', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 700 })
+	await page.goto('/exercises')
+	await expect(page.getByRole('heading', { name: 'Каталог вправ' })).toBeVisible()
+	await expect(page.getByText('Планка', { exact: true })).toBeVisible()
+	const hasHorizontalOverflow = await page.evaluate(
+		() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+	)
+	expect(hasHorizontalOverflow).toBe(false)
+
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto('/exercises')
+	const search = page.getByRole('searchbox', { name: 'Пошук вправ' })
+	await search.fill('планка')
+	await expect(page.getByText('Планка', { exact: true })).toBeVisible()
+	await expect(page.getByText('Присідання зі штангою', { exact: true })).not.toBeVisible()
+
+	await search.fill('')
+	await page.getByRole('button', { name: 'Спина', exact: true }).click()
+	await expect(page.getByText('Тяга верхнього блока', { exact: true })).toBeVisible()
+	await expect(page.getByText('Присідання зі штангою', { exact: true })).not.toBeVisible()
+	await page.getByRole('button', { name: 'Усі вправи', exact: true }).click()
+
+	await page.getByRole('button', { name: 'Додати свою вправу', exact: true }).click()
+	const name = page.getByRole('textbox', { name: 'Назва вправи' })
+	const saveButton = page.getByRole('button', { name: 'Зберегти вправу' })
+	await name.fill('Планка')
+	await expect(page.getByText('Така вправа вже є у каталозі. Спробуйте іншу назву.')).toBeVisible()
+	await expect(saveButton).toBeDisabled()
+
+	await name.fill('Тяга гумової стрічки')
+	await page.getByLabel('Група').selectOption('back')
+	await expect(saveButton).toBeEnabled()
+	await saveButton.click()
+	await expect(page.getByRole('status').getByText('Вправу додано до вашого каталогу.')).toBeVisible()
+	await expect(page.getByText('Тяга гумової стрічки', { exact: true })).toBeVisible()
+	await expect(page.getByText('Моя', { exact: true })).toBeVisible()
+})
+
+test('workout plans preserve exercise order and optional targets', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 760 })
+	await page.goto('/workouts')
+	await expect(page.getByRole('heading', { name: 'Плани тренувань' })).toBeVisible()
+	await expect(page.getByText('Збережені плани з’являться тут.')).toBeVisible()
+
+	const hasInitialOverflow = await page.evaluate(
+		() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+	)
+	expect(hasInitialOverflow).toBe(false)
+
+	await page.getByRole('button', { name: 'Створити план' }).first().click()
+	await expect(page.getByRole('heading', { name: 'Новий план тренування' })).toBeVisible()
+	const hasEditorOverflow = await page.evaluate(
+		() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+	)
+	expect(hasEditorOverflow).toBe(false)
+
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('Тренування А')
+	const search = page.getByRole('searchbox', { name: 'Пошук вправ для плану' })
+	await search.fill('Планка')
+	await page.getByRole('button', { name: 'Додати Планка' }).click()
+	await search.fill('Присідання зі штангою')
+	await page.getByRole('button', { name: 'Додати Присідання зі штангою' }).click()
+	await page.getByRole('button', { name: 'Перемістити Присідання зі штангою вище' }).click()
+	await page.getByRole('spinbutton', { name: 'Підходи для Присідання зі штангою' }).fill('3')
+	await page.getByRole('spinbutton', { name: 'Повторення для Присідання зі штангою' }).fill('8')
+	await page.getByRole('spinbutton', { name: 'Вага для Присідання зі штангою, кг' }).fill('37.5')
+	await page.getByRole('button', { name: 'Зберегти план' }).click()
+
+	await expect(page.getByRole('status').getByText('План тренування збережено.')).toBeVisible()
+	const savedExercises = page.getByRole('list', { name: 'Вправи у плані «Тренування А»' }).getByRole('listitem')
+	await expect(savedExercises).toHaveCount(2)
+	await expect(savedExercises.nth(0)).toContainText('Присідання зі штангою')
+	await expect(savedExercises.nth(0)).toContainText('37.5 кг')
+	await expect(savedExercises.nth(1)).toContainText('Планка')
+
+	await expect(page.getByRole('heading', { name: 'Тренування А' })).toBeVisible()
+	await page.getByRole('button', { name: 'Редагувати план Тренування А' }).click()
+	await expect(page.getByRole('spinbutton', { name: 'Підходи для Присідання зі штангою' })).toHaveValue('3')
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('Тренування А оновлене')
+	await page.getByRole('button', { name: 'Зберегти зміни' }).click()
+	await expect(page.getByRole('status').getByText('План оновлено.')).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Тренування А оновлене' })).toBeVisible()
+})
+
+test('workout sessions resume through a dark runner and save each set before advancing', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto('/workouts')
+	await page.getByRole('button', { name: 'Створити план' }).first().click()
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('Сесія для перевірки')
+
+	const search = page.getByRole('searchbox', { name: 'Пошук вправ для плану' })
+	await search.fill('Планка')
+	await page.getByRole('button', { name: 'Додати Планка' }).click()
+	await page.getByRole('spinbutton', { name: 'Підходи для Планка' }).fill('2')
+	await page.getByRole('spinbutton', { name: 'Повторення для Планка' }).fill('8')
+	await search.fill('Присідання зі штангою')
+	await page.getByRole('button', { name: 'Додати Присідання зі штангою' }).click()
+	await search.fill('Віджимання')
+	await page.getByRole('button', { name: 'Додати Віджимання' }).click()
+	await page.getByRole('button', { name: 'Зберегти план' }).click()
+	await expect(page.getByRole('status').getByText('План тренування збережено.')).toBeVisible()
+
+	await page.getByRole('link', { name: 'Тренування' }).click()
+	await expect(page.getByRole('heading', { name: 'Почати за планом' })).toBeVisible()
+	await page.getByRole('button', { name: 'Почати', exact: true }).click()
+	await expect(page).toHaveURL(/\/training\/[0-9a-f-]+$/)
+	await expect(page.getByRole('heading', { name: 'Планка', level: 1 })).toBeVisible()
+
+	await page.setViewportSize({ width: 320, height: 760 })
+	const hasHorizontalOverflow = await page.evaluate(
+		() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+	)
+	expect(hasHorizontalOverflow).toBe(false)
+	await page.getByRole('button', { name: 'Перемістити Віджимання вище' }).click()
+
+	const reps = page.getByRole('spinbutton', { name: 'Фактичні повторення' })
+	await expect(reps).toHaveValue('8')
+	await reps.fill('10')
+	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
+	await expect(page.getByText('Збережено підходів: 1')).toBeVisible()
+	await page.getByRole('button', { name: 'Завершити вправу' }).click()
+	await expect(page.getByRole('heading', { name: 'Віджимання', level: 1 })).toBeVisible()
+
+	await page.getByRole('button', { name: 'Пропустити вправу' }).click()
+	await expect(page.getByRole('heading', { name: 'Присідання зі штангою', level: 1 })).toBeVisible()
+	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('8')
+	await page.getByRole('spinbutton', { name: 'Фактична вага, кг' }).fill('30')
+	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
+	await expect(page.getByText('Збережено підходів: 1')).toBeVisible()
+	await page.getByRole('button', { name: 'Завершити вправу' }).click()
+	await page.getByRole('button', { name: 'Завершити тренування' }).click()
+
+	await expect(page.getByRole('heading', { name: 'Гарна робота' })).toBeVisible()
+	await expect(page.getByText('Записано підходів')).toBeVisible()
+	await expect(page.getByText('Пропущено вправ')).toBeVisible()
+})
+
 test('quick drink logging requires confirmation and supports custom drink types', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/')

@@ -1,0 +1,245 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database, Json } from '~/src/shared/api/database'
+import {
+	parseWorkoutSessionExercises,
+	parseWorkoutSessionSet,
+	type WorkoutSessionDraft,
+	type WorkoutSessionExercise,
+	type WorkoutSessionSet,
+	type WorkoutSessionSetDraft,
+} from '../sessionModel'
+
+type WorkoutSessionRow = Database['public']['Tables']['workout_sessions']['Row']
+
+export interface WorkoutSession extends Omit<WorkoutSessionRow, 'exercises'> {
+	exercises: WorkoutSessionExercise[]
+}
+
+export type WorkoutSessionApiResult<T, Reason extends string> =
+	| { ok: true; data: T }
+	| { ok: false; reason: Reason }
+
+const sessionSelect = 'id, user_id, name, exercises, status, started_at, completed_at, created_at, updated_at'
+const setSelect =
+	'id, user_id, session_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at'
+
+function isValidName(name: string): boolean {
+	const trimmedName = name.trim()
+	return trimmedName.length > 0 && trimmedName.length <= 80
+}
+
+function serializeExercises(exercises: WorkoutSessionExercise[]): Json[] {
+	return exercises.map((exercise) => ({
+		id: exercise.id,
+		catalogId: exercise.catalogId,
+		name: exercise.name,
+		group: exercise.group,
+		targetSets: exercise.targetSets,
+		targetReps: exercise.targetReps,
+		targetWeightKg: exercise.targetWeightKg,
+		status: exercise.status,
+	}))
+}
+
+function validateSession(row: WorkoutSessionRow): WorkoutSession | null {
+	const exercises = parseWorkoutSessionExercises(row.exercises)
+	if (
+		!isValidName(row.name) ||
+		(row.status !== 'active' && row.status !== 'completed') ||
+		(row.status === 'active' && row.completed_at !== null) ||
+		(row.status === 'completed' && row.completed_at === null) ||
+		!exercises
+	) {
+		return null
+	}
+	return { ...row, name: row.name.trim(), exercises }
+}
+
+function validateSets(rows: unknown[]): WorkoutSessionSet[] | null {
+	const sets: WorkoutSessionSet[] = []
+	for (const row of rows) {
+		const set = parseWorkoutSessionSet(row)
+		if (!set) return null
+		sets.push(set)
+	}
+	return sets
+}
+
+export async function listActiveWorkoutSessions(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+): Promise<WorkoutSessionApiResult<WorkoutSession[], 'load' | 'invalid-data'>> {
+	const { data, error } = await supabase
+		.from('workout_sessions')
+		.select(sessionSelect)
+		.eq('user_id', userId)
+		.eq('status', 'active')
+		.order('started_at', { ascending: false })
+	if (error) return { ok: false, reason: 'load' }
+
+	const sessions: WorkoutSession[] = []
+	for (const row of data ?? []) {
+		const session = validateSession(row)
+		if (!session) return { ok: false, reason: 'invalid-data' }
+		sessions.push(session)
+	}
+	return { ok: true, data: sessions }
+}
+
+export async function getWorkoutSession(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	sessionId: string,
+): Promise<WorkoutSessionApiResult<WorkoutSession, 'load' | 'not-found' | 'invalid-data'>> {
+	const { data, error } = await supabase
+		.from('workout_sessions')
+		.select(sessionSelect)
+		.eq('id', sessionId)
+		.eq('user_id', userId)
+		.maybeSingle()
+	if (error) return { ok: false, reason: 'load' }
+	if (!data) return { ok: false, reason: 'not-found' }
+	const session = validateSession(data)
+	if (!session) return { ok: false, reason: 'invalid-data' }
+	return { ok: true, data: session }
+}
+
+export async function listWorkoutSessionSets(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	sessionId: string,
+): Promise<WorkoutSessionApiResult<WorkoutSessionSet[], 'load' | 'invalid-data'>> {
+	const { data, error } = await supabase
+		.from('workout_session_sets')
+		.select(setSelect)
+		.eq('user_id', userId)
+		.eq('session_id', sessionId)
+		.order('completed_at', { ascending: true })
+		.order('set_number', { ascending: true })
+	if (error) return { ok: false, reason: 'load' }
+	const sets = validateSets(data ?? [])
+	if (!sets) return { ok: false, reason: 'invalid-data' }
+	return { ok: true, data: sets }
+}
+
+export async function startWorkoutSession(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	input: WorkoutSessionDraft,
+): Promise<WorkoutSessionApiResult<WorkoutSession, 'save' | 'invalid-data' | 'invalid-input'>> {
+	const exercises = parseWorkoutSessionExercises(input.exercises)
+	if (
+		!isValidName(input.name) ||
+		!exercises ||
+		exercises.some((exercise) => exercise.status !== 'pending')
+	) {
+		return { ok: false, reason: 'invalid-input' }
+	}
+
+	const { data, error } = await supabase
+		.from('workout_sessions')
+		.insert({
+			user_id: userId,
+			name: input.name.trim(),
+			exercises: serializeExercises(exercises),
+		})
+		.select(sessionSelect)
+		.single()
+	if (error) return { ok: false, reason: 'save' }
+	const session = validateSession(data)
+	if (!session) return { ok: false, reason: 'invalid-data' }
+	return { ok: true, data: session }
+}
+
+export async function updateWorkoutSessionExercises(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	sessionId: string,
+	exercises: WorkoutSessionExercise[],
+): Promise<WorkoutSessionApiResult<WorkoutSession, 'save' | 'invalid-data' | 'invalid-input'>> {
+	const validExercises = parseWorkoutSessionExercises(exercises)
+	if (!validExercises) return { ok: false, reason: 'invalid-input' }
+
+	const { data, error } = await supabase
+		.from('workout_sessions')
+		.update({
+			exercises: serializeExercises(validExercises),
+			updated_at: new Date().toISOString(),
+		})
+		.eq('id', sessionId)
+		.eq('user_id', userId)
+		.eq('status', 'active')
+		.select(sessionSelect)
+		.single()
+	if (error) return { ok: false, reason: 'save' }
+	const session = validateSession(data)
+	if (!session) return { ok: false, reason: 'invalid-data' }
+	return { ok: true, data: session }
+}
+
+export async function saveWorkoutSessionSet(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	sessionId: string,
+	input: WorkoutSessionSetDraft,
+): Promise<WorkoutSessionApiResult<WorkoutSessionSet, 'save' | 'invalid-data' | 'invalid-input'>> {
+	if (
+		!input.exerciseId.trim() ||
+		!isValidName(input.exerciseName) ||
+		!Number.isSafeInteger(input.setNumber) ||
+		input.setNumber < 1 ||
+		!Number.isSafeInteger(input.reps) ||
+		input.reps < 1 ||
+		(input.weightKg !== null && (!Number.isFinite(input.weightKg) || input.weightKg < 0))
+	) {
+		return { ok: false, reason: 'invalid-input' }
+	}
+
+	const { data, error } = await supabase
+		.from('workout_session_sets')
+		.upsert(
+			{
+				user_id: userId,
+				session_id: sessionId,
+				exercise_id: input.exerciseId,
+				exercise_name: input.exerciseName.trim(),
+				set_number: input.setNumber,
+				reps: input.reps,
+				weight_kg: input.weightKg,
+			},
+			{ onConflict: 'session_id,exercise_id,set_number' },
+		)
+		.select(setSelect)
+		.single()
+	if (error) return { ok: false, reason: 'save' }
+	const set = parseWorkoutSessionSet(data)
+	if (!set) return { ok: false, reason: 'invalid-data' }
+	return { ok: true, data: set }
+}
+
+export async function completeWorkoutSession(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	session: WorkoutSession,
+): Promise<WorkoutSessionApiResult<WorkoutSession, 'save' | 'invalid-input' | 'invalid-data'>> {
+	if (
+		session.status !== 'active' ||
+		session.exercises.some((exercise) => exercise.status === 'pending')
+	) {
+		return { ok: false, reason: 'invalid-input' }
+	}
+
+	const completedAt = new Date().toISOString()
+	const { data, error } = await supabase
+		.from('workout_sessions')
+		.update({ status: 'completed', completed_at: completedAt, updated_at: completedAt })
+		.eq('id', session.id)
+		.eq('user_id', userId)
+		.eq('status', 'active')
+		.select(sessionSelect)
+		.single()
+	if (error) return { ok: false, reason: 'save' }
+	const completedSession = validateSession(data)
+	if (!completedSession) return { ok: false, reason: 'invalid-data' }
+	return { ok: true, data: completedSession }
+}

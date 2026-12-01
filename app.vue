@@ -21,9 +21,12 @@
 		<div
 			v-show="authReady"
 			class="auth-app mx-auto min-h-dvh max-w-6xl px-3 pt-3 sm:px-6 sm:pt-5"
-			:class="{ 'auth-app--ready': authContentVisible }"
+			:class="{
+				'auth-app--ready': authContentVisible,
+				'auth-app--training-session': isTrainingSessionRoute,
+			}"
 		>
-			<AppNav />
+			<AppNav v-if="!isTrainingSessionRoute" />
 
 			<NuxtPage :transition="{ name: 'route', mode: 'out-in' }" />
 		</div>
@@ -73,10 +76,13 @@ onUnmounted(() => {
 
 const config = useRuntimeConfig()
 const requestUrl = useRequestURL()
+const isTrainingSessionRoute = computed(() => route.path.startsWith('/training/'))
 const siteUrl = computed(() => String(config.public.siteUrl || requestUrl.origin).replace(/\/+$/, ''))
 const canonicalUrl = computed(() => `${siteUrl.value}${route.path === '/' ? '/' : route.path}`)
 const isPrivateRoute = computed(() =>
-	['/signin', '/account', '/history', '/products/add', '/auth/callback'].includes(route.path),
+	['/signin', '/account', '/history', '/exercises', '/workouts', '/training', '/products/add', '/auth/callback'].includes(
+		route.path,
+	) || isTrainingSessionRoute.value,
 )
 const robotsDirective = computed(() => (isPrivateRoute.value ? 'noindex, nofollow' : 'index, follow'))
 
@@ -165,6 +171,15 @@ useHead({
 .auth-app--ready {
 	opacity: 1;
 	transform: translateY(0);
+}
+
+.auth-app--training-session {
+	max-width: none;
+	min-height: 100dvh;
+	padding: 0;
+	background: #14191f;
+	color: #f1f5f9;
+	color-scheme: dark;
 }
 
 .preloader-enter-active,
