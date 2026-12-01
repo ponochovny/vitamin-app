@@ -15,8 +15,7 @@ alter table public.activities
   alter column entry_date set not null;
 
 create unique index if not exists activities_idempotency_key_unique
-  on public.activities(idempotency_key)
-  where idempotency_key is not null;
+  on public.activities(idempotency_key);
 
 create index if not exists activities_user_entry_date_idx
   on public.activities(user_id, entry_date, recorded_at desc);

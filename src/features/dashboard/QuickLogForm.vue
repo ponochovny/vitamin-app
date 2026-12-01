@@ -131,6 +131,7 @@ const productId = shallowRef('')
 const productSearch = shallowRef('')
 const quantity = shallowRef<number | ''>('')
 const manualQuantity = shallowRef(false)
+const manualNewProductQuantity = shallowRef(false)
 const newProductName = shallowRef('')
 const newProductUnit = shallowRef<ProductUnit>('piece')
 const newProductQuantity = shallowRef<number | ''>(1)
@@ -270,6 +271,12 @@ const drinkLabel = computed(
 const drinkTypesForKind = computed(() =>
 	props.drinkTypes.filter((type) => type.kind === drinkKind.value),
 )
+const canCreateDrinkType = computed(
+	() =>
+		drinkKind.value === 'coffee'
+		|| drinkKind.value === 'tea'
+		|| drinkKind.value === 'alcohol',
+)
 const drinkTypeOptions = computed(() => {
 	if (drinkTypesForKind.value.length) return drinkTypesForKind.value
 	if (drinkKind.value === 'alcohol') return []
@@ -280,6 +287,26 @@ const drinkTypeOptions = computed(() => {
 		irritant_ingredient: null,
 		irritant_reason: null,
 	}]
+})
+const drinkTypeCreationHint = computed(() => {
+	if (!canCreateDrinkType.value || drinkTypesForKind.value.length) return ''
+	if (drinkKind.value === 'coffee') {
+		return 'Додайте вид кави, наприклад еспресо чи лате.'
+	}
+	if (drinkKind.value === 'tea') {
+		return 'Додайте вид чаю, наприклад зелений чи чорний чай.'
+	}
+	return 'Додайте вид алкоголю, наприклад вино чи пиво.'
+})
+const drinkTypeNameLabel = computed(() => {
+	if (drinkKind.value === 'coffee') return 'Назва виду кави'
+	if (drinkKind.value === 'tea') return 'Назва виду чаю'
+	return 'Назва виду алкоголю'
+})
+const drinkTypeNamePlaceholder = computed(() => {
+	if (drinkKind.value === 'coffee') return 'Наприклад, еспресо чи лате'
+	if (drinkKind.value === 'tea') return 'Наприклад, зелений чи чорний чай'
+	return 'Наприклад, пиво чи вино'
 })
 const selectedDrinkType = computed(() =>
 	props.drinkTypes.find(
@@ -385,7 +412,7 @@ watch(
 
 watch(newProductUnit, (unit, previousUnit) => {
 	if (!newProductPortions.value.includes(Number(newProductQuantity.value))) {
-		manualQuantity.value = true
+		manualNewProductQuantity.value = true
 	}
 	if (nutritionValueUnit.value === unit) return
 	if (nutritionValueUnit.value === previousUnit) {
@@ -478,7 +505,7 @@ async function startNewProduct() {
 	newProductName.value = productSearch.value.trim()
 	newProductUnit.value = 'piece'
 	newProductQuantity.value = 1
-	manualQuantity.value = false
+	manualNewProductQuantity.value = false
 	clearNewProductNutrition()
 	newProductComposition.value = ''
 	packageSizeDraft.value = ''
@@ -748,7 +775,7 @@ function selectDrinkType(type: Pick<DrinkTypeProfile, 'id' | 'name'>) {
 }
 
 function startNewDrinkType() {
-	if (drinkKind.value !== 'alcohol') return
+	if (!canCreateDrinkType.value) return
 	drinkTypeId.value = ''
 	drinkTypeName.value = ''
 	creatingDrinkType.value = true
@@ -1280,7 +1307,7 @@ function submitDrink() {
 				</div>
 				<div class="space-y-2 rounded-xl bg-muted/50 p-3">
 					<div class="flex items-center justify-between gap-3">
-						<div v-if="!manualQuantity">
+						<div v-if="!manualNewProductQuantity">
 							<p class="text-sm font-semibold">Кількість</p>
 							<p class="text-xs text-muted-foreground">
 								{{ newProductUnitLabel }}
@@ -1289,13 +1316,17 @@ function submitDrink() {
 						<button
 							type="button"
 							class="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-							@click="manualQuantity = !manualQuantity"
+							@click="manualNewProductQuantity = !manualNewProductQuantity"
 						>
-							{{ manualQuantity ? 'Повернутися до порцій' : 'Ввести вручну' }}
+							{{
+								manualNewProductQuantity
+									? 'Повернутися до порцій'
+									: 'Ввести вручну'
+							}}
 						</button>
 					</div>
 					<label
-						v-if="manualQuantity"
+						v-if="manualNewProductQuantity"
 						class="block space-y-1.5 text-sm font-medium"
 					>
 						<span>Кількість, {{ newProductUnitLabel }}</span>
@@ -1844,7 +1875,7 @@ function submitDrink() {
 								<span class="truncate">{{ type.name }}</span>
 							</button>
 							<button
-								v-if="drinkKind === 'alcohol'"
+								v-if="canCreateDrinkType"
 								type="button"
 								class="flex min-h-16 w-32 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dashed px-3 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 								:class="
@@ -1860,24 +1891,24 @@ function submitDrink() {
 							</button>
 						</div>
 						<p
-							v-if="drinkKind === 'alcohol' && !drinkTypeOptions.length && !creatingDrinkType"
+							v-if="drinkTypeCreationHint && !creatingDrinkType"
 							class="text-xs text-muted-foreground"
 						>
-							Додайте вид алкоголю, наприклад вино чи пиво.
+							{{ drinkTypeCreationHint }}
 						</p>
 						<label
 							v-if="creatingDrinkType"
 							class="block space-y-1.5 text-sm font-medium"
 						>
 							<span>
-								{{ drinkKind === 'alcohol' ? 'Назва виду алкоголю' : 'Назва нового виду' }}
+								{{ drinkTypeNameLabel }}
 							</span>
 							<div class="flex gap-2">
 								<Input
 									v-model="drinkTypeName"
 									type="text"
 									maxlength="120"
-									:placeholder="drinkKind === 'alcohol' ? 'Наприклад, пиво чи вино' : 'Наприклад, зелений чай'"
+									:placeholder="drinkTypeNamePlaceholder"
 									required
 									class="min-h-11"
 								/>
@@ -2014,8 +2045,10 @@ function submitDrink() {
 					{{
 						pending
 							? 'Зберігаємо…'
-							: drinkKind === 'alcohol' && !drinkTypeName.trim()
-								? 'Оберіть вид алкоголю'
+							: canCreateDrinkType && creatingDrinkType && !drinkTypeName.trim()
+								? 'Вкажіть назву виду'
+								: drinkKind === 'alcohol' && !drinkTypeName.trim()
+									? 'Оберіть вид алкоголю'
 								: `Записати ${drinkKind === 'water' ? drinkLabel : selectedDrinkType?.name || drinkTypeName || drinkLabel}`
 					}}
 				</Button>

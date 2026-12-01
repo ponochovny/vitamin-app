@@ -667,15 +667,27 @@ const guestPreviewDays = [
 ] as const
 
 const days = computed<HistoryDay[]>(() => {
+	const foodReactions = new Map<string, ReactionObservation>()
+	const drinkReactions = new Map<string, ReactionObservation>()
+	for (const reaction of reactions.value) {
+		if (
+			reaction.food_log_id !== null &&
+			!foodReactions.has(reaction.food_log_id)
+		) {
+			foodReactions.set(reaction.food_log_id, reaction)
+		}
+		if (reaction.drink_id !== null && !drinkReactions.has(reaction.drink_id)) {
+			drinkReactions.set(reaction.drink_id, reaction)
+		}
+	}
+
 	const grouped = new Map<string, HistoryEntry[]>()
 
 	for (const log of foodLogs.value) {
 		const date = String(log.date)
 		const entries = grouped.get(date) ?? []
 		const quantity = formatNumber(Number(log.quantity))
-		const reaction = reactions.value.find(
-			(item) => item.food_log_id === log.id,
-		) ?? null
+		const reaction = foodReactions.get(log.id) ?? null
 		const unit =
 			log.products?.chars?.unit === 'ml'
 				? 'мл'
@@ -716,9 +728,7 @@ const days = computed<HistoryDay[]>(() => {
 		const date = drink.entry_date ?? localDateFromTimestamp(drink.recorded_at)
 		if (!date) continue
 		const entries = grouped.get(date) ?? []
-		const reaction = reactions.value.find(
-			(item) => item.drink_id === drink.id,
-		) ?? null
+		const reaction = drinkReactions.get(drink.id) ?? null
 		entries.push({
 			id: drink.id,
 			kind: 'drink',
@@ -929,6 +939,7 @@ async function saveReaction() {
 		return
 	}
 
+	invalidateHistoryCache(id)
 	reactionDialogOpen.value = false
 	selectedReactionEntry.value = null
 	await loadHistory(id, true)
@@ -954,6 +965,7 @@ async function deleteReaction() {
 		return
 	}
 
+	invalidateHistoryCache(id)
 	reactionDialogOpen.value = false
 	selectedReactionEntry.value = null
 	await loadHistory(id, true)

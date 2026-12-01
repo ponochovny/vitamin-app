@@ -1,7 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import type { Database } from '~/src/shared/api/database'
-import { persistFoodProduct, type NewFoodEntry } from './dashboardMutations'
+import {
+	findFoodLogByIdempotencyKey,
+	insertActivityLog,
+	persistFoodProduct,
+	type NewFoodEntry,
+} from './dashboardMutations'
 
 const product = {
 	id: 'product-1',
@@ -82,5 +87,57 @@ describe('persistFoodProduct', () => {
 
 		expect(result).toEqual({ ok: false, reason: 'pending-recovery' })
 		expect(fetcher).toHaveBeenCalledTimes(1)
+	})
+})
+
+describe('findFoodLogByIdempotencyKey', () => {
+	it('reports whether the original log exists', async () => {
+		const existingLogFetch = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse({ id: 'log-1' }))
+		const missingLogFetch = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse([]))
+
+		await expect(findFoodLogByIdempotencyKey(
+			createSupabase(existingLogFetch),
+			'user-1',
+			'submission-1',
+		)).resolves.toEqual({ ok: true, data: true })
+		await expect(findFoodLogByIdempotencyKey(
+			createSupabase(missingLogFetch),
+			'user-1',
+			'submission-1',
+		)).resolves.toEqual({ ok: true, data: false })
+	})
+
+	it('reports lookup errors instead of assuming the log is missing', async () => {
+		const fetcher = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse({ message: 'Unavailable' }, 500))
+
+		await expect(findFoodLogByIdempotencyKey(
+			createSupabase(fetcher),
+			'user-1',
+			'submission-1',
+		)).resolves.toEqual({ ok: false, reason: 'lookup' })
+	})
+})
+
+describe('insertActivityLog', () => {
+	it('uses the idempotency key supplied by the logical submission', async () => {
+		const fetcher = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+		const result = await insertActivityLog(createSupabase(fetcher), 'user-1', {
+			kind: 'walk',
+			level: 2,
+			durationMinutes: 20,
+			entryDate: '2026-12-01',
+			recordedAt: '2026-12-01T10:00:00.000Z',
+			idempotencyKey: 'activity-submission-1',
+		})
+
+		expect(result).toEqual({ ok: true, data: null })
+		expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
+			idempotency_key: 'activity-submission-1',
+		})
 	})
 })

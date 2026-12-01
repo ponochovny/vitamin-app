@@ -183,6 +183,21 @@ export async function upsertFoodLog(
 	return error ? failure('save') : success(null)
 }
 
+export async function findFoodLogByIdempotencyKey(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	idempotencyKey: string,
+): Promise<MutationResult<boolean, 'lookup'>> {
+	const { data, error } = await supabase
+		.from('logs')
+		.select('id')
+		.eq('user_id', userId)
+		.eq('idempotency_key', idempotencyKey)
+		.maybeSingle()
+	if (error) return failure('lookup')
+	return success(data !== null)
+}
+
 export async function persistDrinkType(
 	supabase: SupabaseClient<Database>,
 	userId: string,
@@ -253,10 +268,9 @@ export async function insertActivityLog(
 		durationMinutes: number | null
 		entryDate: string
 		recordedAt: string
+		idempotencyKey: string
 	},
 ): Promise<MutationResult<null, 'save'>> {
-	const idempotencyKey =
-		globalThis.crypto?.randomUUID?.() ?? `${userId}-${Date.now()}`
 	const { error } = await supabase.from('activities').upsert({
 		user_id: userId,
 		kind: input.kind,
@@ -266,7 +280,7 @@ export async function insertActivityLog(
 		},
 		recorded_at: input.recordedAt,
 		entry_date: input.entryDate,
-		idempotency_key: idempotencyKey,
+		idempotency_key: input.idempotencyKey,
 	}, { onConflict: 'idempotency_key' })
 	return error ? failure('save') : success(null)
 }

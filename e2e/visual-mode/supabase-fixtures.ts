@@ -3,6 +3,12 @@ const PRODUCT_ID = '00000000-0000-4000-8000-000000000002'
 const LOG_ID = '00000000-0000-4000-8000-000000000003'
 const LATTE_TYPE_ID = '00000000-0000-4000-8000-000000000005'
 const LATTE_DRINK_ID = '00000000-0000-4000-8000-000000000006'
+const ESPRESSO_TYPE_ID = '00000000-0000-4000-8000-000000000007'
+const ESPRESSO_DRINK_ID = '00000000-0000-4000-8000-000000000008'
+const TEA_TYPE_ID = '00000000-0000-4000-8000-000000000009'
+const TEA_DRINK_ID = '00000000-0000-4000-8000-000000000010'
+const MILK_TYPE_ID = '00000000-0000-4000-8000-000000000011'
+const MILK_DRINK_ID = '00000000-0000-4000-8000-000000000012'
 
 interface FixtureRow {
 	[key: string]: unknown
@@ -113,26 +119,90 @@ function rowsForTable(table: string): FixtureRow[] {
 			recorded_at: timestamp,
 			entry_date: date,
 		}],
-		drinks: [{
-			id: LATTE_DRINK_ID,
-			user_id: VISUAL_USER_ID,
-			kind: 'coffee',
-			volume_ml: 300,
-			drink_type_id: LATTE_TYPE_ID,
-			drink_name: 'Лате',
-			created_at: timestamp,
-			recorded_at: timestamp,
-			entry_date: '2000-01-01',
-		}],
-		user_drink_types: [{
-			id: LATTE_TYPE_ID,
-			user_id: VISUAL_USER_ID,
-			kind: 'coffee',
-			name: 'Лате',
-			irritant_ingredient: null,
-			irritant_reason: null,
-			created_at: timestamp,
-		}],
+		drinks: [
+			{
+				id: LATTE_DRINK_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'coffee',
+				volume_ml: 300,
+				drink_type_id: LATTE_TYPE_ID,
+				drink_name: 'Лате',
+				created_at: timestamp,
+				recorded_at: timestamp,
+				entry_date: '2000-01-01',
+			},
+			{
+				id: ESPRESSO_DRINK_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'coffee',
+				volume_ml: 60,
+				drink_type_id: ESPRESSO_TYPE_ID,
+				drink_name: 'Еспресо',
+				created_at: timestamp,
+				recorded_at: timestamp,
+				entry_date: '2000-01-01',
+			},
+			{
+				id: TEA_DRINK_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'tea',
+				volume_ml: 250,
+				drink_type_id: TEA_TYPE_ID,
+				drink_name: 'Чорний чай',
+				created_at: timestamp,
+				recorded_at: timestamp,
+				entry_date: '2000-01-01',
+			},
+			{
+				id: MILK_DRINK_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'milk',
+				volume_ml: 200,
+				drink_type_id: MILK_TYPE_ID,
+				drink_name: 'Молоко',
+				created_at: timestamp,
+				recorded_at: timestamp,
+				entry_date: '2000-01-01',
+			},
+		],
+		user_drink_types: [
+			{
+				id: LATTE_TYPE_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'coffee',
+				name: 'Лате',
+				irritant_ingredient: null,
+				irritant_reason: null,
+				created_at: timestamp,
+			},
+			{
+				id: ESPRESSO_TYPE_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'coffee',
+				name: 'Еспресо',
+				irritant_ingredient: null,
+				irritant_reason: null,
+				created_at: timestamp,
+			},
+			{
+				id: TEA_TYPE_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'tea',
+				name: 'Чорний чай',
+				irritant_ingredient: null,
+				irritant_reason: null,
+				created_at: timestamp,
+			},
+			{
+				id: MILK_TYPE_ID,
+				user_id: VISUAL_USER_ID,
+				kind: 'milk',
+				name: 'Молоко',
+				irritant_ingredient: null,
+				irritant_reason: null,
+				created_at: timestamp,
+			},
+		],
 		reaction_observations: [],
 		push_subscriptions: [],
 	}

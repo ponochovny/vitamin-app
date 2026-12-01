@@ -647,6 +647,7 @@ import {
 	insertDrinkLog,
 	insertActivityLog,
 	insertFoodLog,
+	findFoodLogByIdempotencyKey,
 	persistDrinkType,
 	persistFoodProduct,
 	saveDailyTargets,
@@ -718,6 +719,12 @@ useSeoMeta({
 type WellbeingPeriodKey = MoodPeriodKey
 type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
 type ActivityLevel = 1 | 2 | 3 | 4 | 5
+type ActivitySubmission = {
+	kind: ActivityKind
+	level: ActivityLevel
+	durationMinutes: number | null
+	entryDate: string
+}
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
@@ -731,7 +738,18 @@ const targetPending = shallowRef(false)
 const quickLogOpen = shallowRef(false)
 const quickLogRequestError = shallowRef('')
 let quickLogFormSessionId = 0
-let pendingNewFoodSubmission: { userId: string; entry: NewFoodEntry } | null = null
+let pendingNewFoodSubmission: {
+	userId: string
+	entry: NewFoodEntry
+	logEntry: NewFoodEntry
+	date: string
+} | null = null
+let pendingActivitySubmission: {
+	userId: string
+	formSessionId: number
+	entry: ActivitySubmission
+	idempotencyKey: string
+} | null = null
 const targetsOpen = shallowRef(false)
 const moodDialogOpen = shallowRef(false)
 const productInfoOpen = shallowRef(false)
@@ -765,6 +783,7 @@ const targetPreset = shallowRef<TargetPreset>('balanced')
 const dashboardCache = useDashboardCache()
 let dashboardLoadGeneration = 0
 let drinkTypesLoadGeneration = 0
+let drinkTypeMutationGeneration = 0
 let wellbeingLoadGeneration = 0
 const historyCache = useState<Record<string, unknown>>(
 	'history-cache',
@@ -1123,7 +1142,8 @@ function saveSelectedMood(option: (typeof moodOptions)[number]) {
 
 watch(
 	userId,
-	async (id) => {
+	async (id, previousId) => {
+		if (id !== previousId) recentDrinks.value = []
 		if (!id) {
 			loading.value = false
 			return
@@ -1156,7 +1176,7 @@ async function loadDashboard(id: string, force = false) {
 		loadDrinkTypes(id),
 		loadRecentFoods(id, generation),
 		loadRecentDrinks(id, generation),
-		loadDayEntries(id),
+		loadDayEntries(id, generation),
 		loadTargets(id),
 		loadWellbeing(id),
 	])
@@ -1265,8 +1285,19 @@ async function loadRecentDrinks(
 	return null
 }
 
-async function loadDayEntries(id: string): Promise<string | null> {
+async function loadDayEntries(
+	id: string,
+	generation: number,
+): Promise<string | null> {
+	const typeMutationGeneration = drinkTypeMutationGeneration
 	const result = await fetchDashboardDayEntries(supabase, id, getLocalDate())
+	if (
+		userId.value !== id ||
+		generation !== dashboardLoadGeneration ||
+		typeMutationGeneration !== drinkTypeMutationGeneration
+	) {
+		return null
+	}
 	if (!result.ok) return result.error
 	foodLogs.value = result.data.foodLogs
 	drinkLogs.value = result.data.drinkLogs
@@ -1354,6 +1385,7 @@ async function saveNewFood(entry: NewFoodEntry) {
 		return
 	}
 	const submittedFormSessionId = quickLogFormSessionId
+	const startedDate = getLocalDate()
 
 	const normalizedName = entry.name.trim().toLocaleLowerCase('uk-UA')
 	const existingProduct = products.value.find(
@@ -1373,17 +1405,20 @@ async function saveNewFood(entry: NewFoodEntry) {
 	error.value = ''
 	notice.value = ''
 	const pendingSubmission = pendingNewFoodSubmission
-	const pendingEntry =
+	const retrySubmission =
 		pendingSubmission
 		&& pendingSubmission.userId === id
 		&& pendingSubmission.entry.idempotencyKey === entry.idempotencyKey
-			? pendingSubmission.entry
+			? pendingSubmission
 			: null
+	const pendingEntry = retrySubmission?.entry ?? null
 	if (!pendingEntry) pendingNewFoodSubmission = null
 	const submission = pendingEntry ?? {
 		...entry,
 		nutrition: entry.nutrition ? { ...entry.nutrition } : null,
 	}
+	const submissionDate = retrySubmission?.date ?? startedDate
+	let logSubmission = retrySubmission?.logEntry ?? submission
 
 	const productResult = await persistFoodProduct(
 		supabase,
@@ -1426,9 +1461,6 @@ async function saveNewFood(entry: NewFoodEntry) {
 	].sort((a, b) => a.name.localeCompare(b.name, 'uk-UA'))
 	invalidateDashboardCache(id)
 
-	if (recoveredProduct && !pendingEntry) {
-		pendingNewFoodSubmission = { userId: id, entry: submission }
-	}
 	if (
 		recoveredProduct
 		&& (
@@ -1436,21 +1468,55 @@ async function saveNewFood(entry: NewFoodEntry) {
 			|| (pendingEntry && !matchesFoodProductDraft(product, pendingEntry))
 		)
 	) {
+		pendingNewFoodSubmission = null
 		savePending.value = false
 		error.value =
 			'Збережена страва відрізняється від поточних даних. Поверніться до списку та виберіть її, щоб підтвердити запис.'
 		return
 	}
 
-	if (!pendingEntry) {
-		pendingNewFoodSubmission = { userId: id, entry: submission }
+	pendingNewFoodSubmission = {
+		userId: id,
+		entry: submission,
+		logEntry: logSubmission,
+		date: submissionDate,
 	}
+
+	if (entry.quantity !== logSubmission.quantity) {
+		const originalLog = await findFoodLogByIdempotencyKey(
+			supabase,
+			id,
+			logSubmission.idempotencyKey,
+		)
+		if (!originalLog.ok) {
+			savePending.value = false
+			error.value =
+				'Не вдалося перевірити попередній запис. Перевірте з’єднання та спробуйте ще раз.'
+			return
+		}
+
+		logSubmission = {
+			...entry,
+			nutrition: entry.nutrition ? { ...entry.nutrition } : null,
+			idempotencyKey: originalLog.data
+				? logSubmission.idempotencyKey
+				: globalThis.crypto?.randomUUID?.()
+					?? `${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+		}
+		pendingNewFoodSubmission = {
+			userId: id,
+			entry: submission,
+			logEntry: logSubmission,
+			date: submissionDate,
+		}
+	}
+
 	const logResult = await upsertFoodLog(
 		supabase,
 		id,
 		product.id,
-		submission,
-		getLocalDate(),
+		logSubmission,
+		submissionDate,
 	)
 	savePending.value = false
 	if (!logResult.ok) {
@@ -1468,7 +1534,7 @@ async function saveNewFood(entry: NewFoodEntry) {
 		pendingNewFoodSubmission = null
 	}
 	invalidateHistoryCache(id)
-	notice.value = `${formatFoodQuantity(submission.quantity, submission.unit)} «${product.name}» записано до щоденника.`
+	notice.value = `${formatFoodQuantity(logSubmission.quantity, logSubmission.unit)} «${product.name}» записано до щоденника.`
 	if (
 		quickLogOpen.value
 		&& userId.value === id
@@ -1479,31 +1545,57 @@ async function saveNewFood(entry: NewFoodEntry) {
 	await refreshDay(id)
 }
 
-async function logActivity(entry: {
-	kind: ActivityKind
-	level: ActivityLevel
-	durationMinutes: number | null
-	entryDate: string
-}) {
+async function logActivity(entry: ActivitySubmission) {
 	const id = userId.value
 	if (!id || savePending.value) return
+	const submittedFormSessionId = quickLogFormSessionId
+	const pending = pendingActivitySubmission
+	const retryingSameSubmission =
+		pending?.userId === id
+		&& pending.formSessionId === submittedFormSessionId
+		&& pending.entry.kind === entry.kind
+		&& pending.entry.level === entry.level
+		&& pending.entry.durationMinutes === entry.durationMinutes
+		&& pending.entry.entryDate === entry.entryDate
+	const idempotencyKey = retryingSameSubmission
+		? pending.idempotencyKey
+		: globalThis.crypto?.randomUUID?.()
+			?? `${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+	pendingActivitySubmission = {
+		userId: id,
+		formSessionId: submittedFormSessionId,
+		entry: { ...entry },
+		idempotencyKey,
+	}
 	savePending.value = true
 	error.value = ''
 	notice.value = ''
+	const recordedAt = entry.entryDate === getLocalDate()
+		? new Date().toISOString()
+		: new Date(`${entry.entryDate}T12:00:00+02:00`).toISOString()
 	const result = await insertActivityLog(supabase, id, {
 		...entry,
-		recordedAt: new Date(`${entry.entryDate}T12:00:00+02:00`).toISOString(),
+		recordedAt,
+		idempotencyKey,
 	})
 	savePending.value = false
 	if (!result.ok) {
 		error.value = 'Не вдалося записати активність. Перевірте з’єднання та спробуйте ще раз.'
 		return
 	}
+	if (
+		pendingActivitySubmission?.userId === id
+		&& pendingActivitySubmission.idempotencyKey === idempotencyKey
+	) {
+		pendingActivitySubmission = null
+	}
 	invalidateHistoryCache(id)
 	invalidateDashboardCache(id)
 	notice.value = `${activityKindLabel(entry.kind)} додано до щоденника.`
 	if (entry.entryDate === getLocalDate()) await refreshDay(id)
-	quickLogOpen.value = false
+	if (userId.value === id && quickLogFormSessionId === submittedFormSessionId) {
+		quickLogOpen.value = false
+	}
 }
 
 async function logDrink(
@@ -1513,6 +1605,7 @@ async function logDrink(
 	const id = userId.value
 	if (!id || savePending.value) return
 
+	const submittedFormSessionId = quickLogFormSessionId
 	savePending.value = true
 	error.value = ''
 	notice.value = ''
@@ -1593,7 +1686,13 @@ async function logDrink(
 				savedType = result.data
 			}
 
+			if (userId.value !== id || quickLogFormSessionId !== submittedFormSessionId) {
+				savePending.value = false
+				return
+			}
+
 			drinkTypesLoadGeneration += 1
+			drinkTypeMutationGeneration += 1
 			drinkTypes.value = [
 				...drinkTypes.value.filter((type) => type.id !== savedType.id),
 				savedType,
@@ -1626,6 +1725,8 @@ async function logDrink(
 			: 'Не вдалося записати напій. Перевір з’єднання та спробуй ще раз.'
 		return
 	}
+
+	if (userId.value !== id) return
 
 	recentDrinks.value = getRecentDrinkPresets([
 		{
@@ -1730,7 +1831,7 @@ async function refreshDay(id: string) {
 	const generation = ++dashboardLoadGeneration
 
 	const results = await Promise.all([
-		loadDayEntries(id),
+		loadDayEntries(id, generation),
 		loadRecentFoods(id, generation),
 	])
 	if (userId.value !== id || generation !== dashboardLoadGeneration) return

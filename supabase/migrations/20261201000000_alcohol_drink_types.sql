@@ -13,7 +13,7 @@ alter table public.drinks
   check (
     drink_type_id is null
     or (
-      kind in ('coffee', 'tea', 'other', 'alcohol')
+      kind in ('coffee', 'tea', 'milk', 'other', 'alcohol')
       and drink_name is not null
       and char_length(btrim(drink_name)) between 1 and 120
     )

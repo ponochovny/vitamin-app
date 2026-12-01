@@ -103,7 +103,7 @@ test('quick activity logging saves type load duration and date', async ({ page }
 	await expect(page.getByText('Силове тренування додано до щоденника.')).toBeVisible()
 })
 
-test('quick drink logging requires confirmation and only customizes alcohol types', async ({ page }) => {
+test('quick drink logging requires confirmation and supports custom drink types', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/')
 	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
@@ -136,7 +136,17 @@ test('quick drink logging requires confirmation and only customizes alcohol type
 	await page.getByRole('button', { name: 'Обрати напій' }).click()
 	await expect(page.getByRole('button', { name: 'Інше', exact: true })).toHaveCount(0)
 	await page.getByRole('button', { name: 'Кава', exact: true }).click()
-	await expect(page.getByRole('button', { name: 'Новий вид' })).toHaveCount(0)
+	await dialog.getByRole('button', { name: 'Новий вид' }).click()
+	await dialog.getByRole('textbox', { name: 'Назва виду кави' }).fill('Капучино')
+	await expect(dialog.getByRole('button', { name: 'Записати Капучино' })).toBeEnabled()
+	await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click()
+
+	await dialog.getByRole('button', { name: 'Чай', exact: true }).click()
+	await dialog.getByRole('button', { name: 'Новий вид' }).click()
+	await dialog.getByRole('textbox', { name: 'Назва виду чаю' }).fill('Зелений чай')
+	await expect(dialog.getByRole('button', { name: 'Записати Зелений чай' })).toBeEnabled()
+	await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click()
+
 	await page.getByRole('button', { name: 'Алкоголь', exact: true }).click()
 	await page.getByRole('button', { name: 'Новий вид' }).click()
 	await page.getByRole('textbox', { name: 'Назва виду алкоголю' }).fill('Пиво')
