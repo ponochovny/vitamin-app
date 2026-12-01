@@ -37,12 +37,9 @@ const levels = [
 	{ value: 4 as const, label: 'Високе' },
 	{ value: 5 as const, label: 'Дуже високе' },
 ]
-const selectedKindLabel = computed(() =>
-	kinds.find((option) => option.value === kind.value)?.label ?? 'Активність',
-)
-const durationValid = computed(() =>
-	durationMinutes.value === '' ||
-	(Number(durationMinutes.value) >= 1 && Number(durationMinutes.value) <= 600),
+const selectedKindLabel = computed(() => kinds.find((option) => option.value === kind.value)?.label ?? 'Активність')
+const durationValid = computed(
+	() => durationMinutes.value === '' || (Number(durationMinutes.value) >= 1 && Number(durationMinutes.value) <= 600),
 )
 
 function submit() {
@@ -50,8 +47,7 @@ function submit() {
 	emit('save', {
 		kind: kind.value,
 		level: level.value,
-		durationMinutes:
-			durationMinutes.value === '' ? null : Number(durationMinutes.value),
+		durationMinutes: durationMinutes.value === '' ? null : Number(durationMinutes.value),
 		entryDate: entryDate.value,
 	})
 }
@@ -82,7 +78,9 @@ function submit() {
 					:key="option.value"
 					type="button"
 					class="flex min-h-16 min-w-0 flex-col items-center justify-center rounded-xl border px-1 text-center text-[10px] font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-					:class="level === option.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-white'"
+					:class="
+						level === option.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-white'
+					"
 					:aria-pressed="level === option.value"
 					@click="level = option.value"
 				>
@@ -95,22 +93,14 @@ function submit() {
 		<div class="grid gap-3 sm:grid-cols-2">
 			<label class="block space-y-1.5 text-sm font-semibold">
 				<span>Тривалість, хвилини</span>
-				<Input
-					v-model="durationMinutes"
-					type="number"
-					min="1"
-					max="600"
-					placeholder="Необов’язково"
-				/>
+				<Input v-model="durationMinutes" type="number" min="1" max="600" placeholder="Необов’язково" />
 			</label>
 			<label class="block space-y-1.5 text-sm font-semibold">
 				<span>Дата</span>
 				<Input v-model="entryDate" type="date" :max="getLocalDate()" required />
 			</label>
 		</div>
-		<p v-if="!durationValid" class="text-sm text-destructive">
-			Вкажіть тривалість від 1 до 600 хвилин.
-		</p>
+		<p v-if="!durationValid" class="text-sm text-destructive">Вкажіть тривалість від 1 до 600 хвилин.</p>
 		<Button type="submit" class="min-h-12 w-full" :disabled="props.pending || !entryDate || !durationValid">
 			{{ props.pending ? 'Зберігаю…' : `Записати: ${selectedKindLabel}` }}
 		</Button>

@@ -16,14 +16,9 @@ const emit = defineEmits<{
 </script>
 
 <template>
-	<section
-		aria-labelledby="food-suggestions-heading"
-		class="space-y-3"
-	>
+	<section aria-labelledby="food-suggestions-heading" class="space-y-3">
 		<div>
-			<h2 id="food-suggestions-heading" class="text-lg font-bold">
-				Що підходить до цілей, що залишилися
-			</h2>
+			<h2 id="food-suggestions-heading" class="text-lg font-bold">Що підходить до цілей, що залишилися</h2>
 			<p class="mt-1 text-sm text-muted-foreground">
 				Зліва — найбільш відповідні продукти. Натисни на назву, щоб побачити приріст за вказану кількість.
 			</p>
@@ -41,11 +36,7 @@ const emit = defineEmits<{
 			aria-label="Рекомендовані продукти у горизонтальному списку"
 			class="m-0 flex snap-x snap-mandatory list-none gap-3 overflow-x-auto p-0 pb-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 		>
-			<li
-				v-for="suggestion in props.suggestions"
-				:key="suggestion.product.id"
-				class="w-64 shrink-0 snap-start sm:w-72"
-			>
+			<li v-for="suggestion in props.suggestions" :key="suggestion.product.id" class="w-64 shrink-0 snap-start sm:w-72">
 				<article
 					class="h-full rounded-2xl border bg-card p-4"
 					:class="
@@ -58,9 +49,7 @@ const emit = defineEmits<{
 						<button
 							type="button"
 							class="min-h-11 rounded-sm text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-							:aria-pressed="
-								props.selectedProductId === suggestion.product.id
-							"
+							:aria-pressed="props.selectedProductId === suggestion.product.id"
 							@click="emit('toggle', suggestion.product.id)"
 						>
 							{{ suggestion.product.name }}
@@ -87,46 +76,30 @@ const emit = defineEmits<{
 						За {{ formatNumber(suggestion.product.quantity) }}
 						{{ foodUnitLabel(suggestion.product.chars.unit) }}
 					</p>
-					<p
-						v-if="props.selectedProductId === suggestion.product.id"
-						class="mt-1 text-xs font-semibold text-primary"
-					>
+					<p v-if="props.selectedProductId === suggestion.product.id" class="mt-1 text-xs font-semibold text-primary">
 						Показано на шкалах
 					</p>
 					<dl class="mt-3 grid grid-cols-2 gap-2">
 						<div class="rounded-xl bg-muted p-2.5">
 							<dt class="text-xs text-muted-foreground">Калорії</dt>
-							<dd class="mt-1 font-semibold">
-								{{ formatNumber(suggestion.product.chars.calories) }} ккал
-							</dd>
+							<dd class="mt-1 font-semibold">{{ formatNumber(suggestion.product.chars.calories) }} ккал</dd>
 						</div>
 						<div class="rounded-xl bg-muted p-2.5">
 							<dt class="text-xs text-muted-foreground">Білки</dt>
-							<dd class="mt-1 font-semibold">
-								{{ formatNumber(suggestion.product.chars.proteins) }} г
-							</dd>
+							<dd class="mt-1 font-semibold">{{ formatNumber(suggestion.product.chars.proteins) }} г</dd>
 						</div>
 						<div class="rounded-xl bg-muted p-2.5">
 							<dt class="text-xs text-muted-foreground">Жири</dt>
-							<dd class="mt-1 font-semibold">
-								{{ formatNumber(suggestion.product.chars.fats) }} г
-							</dd>
+							<dd class="mt-1 font-semibold">{{ formatNumber(suggestion.product.chars.fats) }} г</dd>
 						</div>
 						<div class="rounded-xl bg-muted p-2.5">
 							<dt class="text-xs text-muted-foreground">Вуглеводи</dt>
-							<dd class="mt-1 font-semibold">
-								{{ formatNumber(suggestion.product.chars.carbs) }} г
-							</dd>
+							<dd class="mt-1 font-semibold">{{ formatNumber(suggestion.product.chars.carbs) }} г</dd>
 						</div>
 					</dl>
-					<ul
-						class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0"
-						aria-label="Відповідає цілям"
-					>
+					<ul class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0" aria-label="Відповідає цілям">
 						<li v-for="match in suggestion.matches" :key="match.key">
-							<span
-								class="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground"
-							>
+							<span class="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
 								{{ match.label }}
 							</span>
 						</li>
@@ -134,11 +107,7 @@ const emit = defineEmits<{
 				</article>
 			</li>
 		</ul>
-		<p
-			v-else
-			role="status"
-			class="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground"
-		>
+		<p v-else role="status" class="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
 			У списку поки немає продуктів із відомими значеннями БЖУ для цілей, що залишилися.
 		</p>
 	</section>

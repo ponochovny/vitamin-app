@@ -26,31 +26,27 @@ import { ref } from 'vue'
 const hue = ref(0)
 
 function onMousemove(e) {
-  // Map mouse X position to hue (0-360)
-  const rect = e.currentTarget.getBoundingClientRect()
-  hue.value = Math.round((e.clientX - rect.left) / rect.width * 360)
+	// Map mouse X position to hue (0-360)
+	const rect = e.currentTarget.getBoundingClientRect()
+	hue.value = Math.round(((e.clientX - rect.left) / rect.width) * 360)
 }
 </script>
 
 <template>
-  <div
-    @mousemove="onMousemove"
-    :style="{ backgroundColor: `hsl(${hue}, 80%, 50%)` }"
-    class="interactive-area"
-  >
-    <p>Move your mouse across this div...</p>
-    <p>Hue: {{ hue }}</p>
-  </div>
+	<div @mousemove="onMousemove" :style="{ backgroundColor: `hsl(${hue}, 80%, 50%)` }" class="interactive-area">
+		<p>Move your mouse across this div...</p>
+		<p>Hue: {{ hue }}</p>
+	</div>
 </template>
 
 <style>
 .interactive-area {
-  transition: background-color 0.3s ease;
-  height: 200px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+	transition: background-color 0.3s ease;
+	height: 200px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
 }
 </style>
 ```
@@ -67,42 +63,39 @@ const x = ref(0)
 const y = ref(0)
 
 function onMousemove(e) {
-  const rect = e.currentTarget.getBoundingClientRect()
-  x.value = e.clientX - rect.left
-  y.value = e.clientY - rect.top
+	const rect = e.currentTarget.getBoundingClientRect()
+	x.value = e.clientX - rect.left
+	y.value = e.clientY - rect.top
 }
 </script>
 
 <template>
-  <div
-    class="container"
-    @mousemove="onMousemove"
-  >
-    <div
-      class="follower"
-      :style="{
-        transform: `translate(${x}px, ${y}px)`
-      }"
-    />
-  </div>
+	<div class="container" @mousemove="onMousemove">
+		<div
+			class="follower"
+			:style="{
+				transform: `translate(${x}px, ${y}px)`,
+			}"
+		/>
+	</div>
 </template>
 
 <style>
 .container {
-  position: relative;
-  height: 300px;
+	position: relative;
+	height: 300px;
 }
 
 .follower {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  background: blue;
-  border-radius: 50%;
-  /* Smooth following with transition */
-  transition: transform 0.1s ease-out;
-  /* Prevent the follower from triggering mousemove */
-  pointer-events: none;
+	position: absolute;
+	width: 20px;
+	height: 20px;
+	background: blue;
+	border-radius: 50%;
+	/* Smooth following with transition */
+	transition: transform 0.1s ease-out;
+	/* Prevent the follower from triggering mousemove */
+	pointer-events: none;
 }
 </style>
 ```
@@ -117,32 +110,24 @@ const progress = ref(0)
 </script>
 
 <template>
-  <div class="progress-container">
-    <div
-      class="progress-bar"
-      :style="{ width: `${progress}%` }"
-    />
-  </div>
-  <input
-    type="range"
-    v-model.number="progress"
-    min="0"
-    max="100"
-  />
+	<div class="progress-container">
+		<div class="progress-bar" :style="{ width: `${progress}%` }" />
+	</div>
+	<input type="range" v-model.number="progress" min="0" max="100" />
 </template>
 
 <style>
 .progress-container {
-  height: 20px;
-  background: #e0e0e0;
-  border-radius: 10px;
-  overflow: hidden;
+	height: 20px;
+	background: #e0e0e0;
+	border-radius: 10px;
+	overflow: hidden;
 }
 
 .progress-bar {
-  height: 100%;
-  background: linear-gradient(90deg, #4CAF50, #8BC34A);
-  transition: width 0.3s ease;
+	height: 100%;
+	background: linear-gradient(90deg, #4caf50, #8bc34a);
+	transition: width 0.3s ease;
 }
 </style>
 ```
@@ -156,45 +141,45 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 const scrollY = ref(0)
 
 const heroOpacity = computed(() => {
-  return Math.max(0, 1 - scrollY.value / 300)
+	return Math.max(0, 1 - scrollY.value / 300)
 })
 
 const scrollOffset = computed(() => {
-  return scrollY.value * 0.5  // Parallax effect
+	return scrollY.value * 0.5 // Parallax effect
 })
 
 function handleScroll() {
-  scrollY.value = window.scrollY
+	scrollY.value = window.scrollY
 }
 
 onMounted(() => {
-  window.addEventListener('scroll', handleScroll, { passive: true })
+	window.addEventListener('scroll', handleScroll, { passive: true })
 })
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll)
+	window.removeEventListener('scroll', handleScroll)
 })
 </script>
 
 <template>
-  <div
-    class="hero"
-    :style="{
-      opacity: heroOpacity,
-      transform: `translateY(${scrollOffset}px)`
-    }"
-  >
-    <h1>Scroll Down</h1>
-  </div>
+	<div
+		class="hero"
+		:style="{
+			opacity: heroOpacity,
+			transform: `translateY(${scrollOffset}px)`,
+		}"
+	>
+		<h1>Scroll Down</h1>
+	</div>
 </template>
 
 <style>
 .hero {
-  height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Note: No transition for scroll-based animations - they should be instant */
+	height: 100vh;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	/* Note: No transition for scroll-based animations - they should be instant */
 }
 </style>
 ```
@@ -208,31 +193,30 @@ import { ref, computed } from 'vue'
 const isDark = ref(false)
 
 const themeStyles = computed(() => ({
-  '--bg-color': isDark.value ? '#1a1a1a' : '#ffffff',
-  '--text-color': isDark.value ? '#ffffff' : '#1a1a1a',
-  backgroundColor: 'var(--bg-color)',
-  color: 'var(--text-color)'
+	'--bg-color': isDark.value ? '#1a1a1a' : '#ffffff',
+	'--text-color': isDark.value ? '#ffffff' : '#1a1a1a',
+	backgroundColor: 'var(--bg-color)',
+	color: 'var(--text-color)',
 }))
 
 function toggleTheme() {
-  isDark.value = !isDark.value
+	isDark.value = !isDark.value
 }
 </script>
 
 <template>
-  <div
-    class="app"
-    :style="themeStyles"
-  >
-    <button @click="toggleTheme">Toggle Theme</button>
-    <p>Current theme: {{ isDark ? 'Dark' : 'Light' }}</p>
-  </div>
+	<div class="app" :style="themeStyles">
+		<button @click="toggleTheme">Toggle Theme</button>
+		<p>Current theme: {{ isDark ? 'Dark' : 'Light' }}</p>
+	</div>
 </template>
 
 <style>
 .app {
-  min-height: 100vh;
-  transition: background-color 0.5s ease, color 0.5s ease;
+	min-height: 100vh;
+	transition:
+		background-color 0.5s ease,
+		color 0.5s ease;
 }
 </style>
 ```
@@ -253,19 +237,19 @@ const tweened = reactive({ value: 0 })
 const displayNumber = computed(() => tweened.value)
 
 watch(targetNumber, (newValue) => {
-  gsap.to(tweened, {
-    duration: 0.5,
-    value: Number(newValue) || 0,
-    ease: 'power2.out'
-  })
+	gsap.to(tweened, {
+		duration: 0.5,
+		value: Number(newValue) || 0,
+		ease: 'power2.out',
+	})
 })
 </script>
 
 <template>
-  <div>
-    <input v-model.number="targetNumber" type="number" />
-    <p class="counter">{{ displayNumber.toFixed(0) }}</p>
-  </div>
+	<div>
+		<input v-model.number="targetNumber" type="number" />
+		<p class="counter">{{ displayNumber.toFixed(0) }}</p>
+	</div>
 </template>
 ```
 
@@ -275,17 +259,22 @@ watch(targetNumber, (newValue) => {
 <style>
 /* GOOD: GPU-accelerated properties */
 .element {
-  transition: transform 0.3s ease, opacity 0.3s ease;
+	transition:
+		transform 0.3s ease,
+		opacity 0.3s ease;
 }
 
 /* AVOID: Properties that trigger layout recalculation */
 .element {
-  transition: width 0.3s ease, height 0.3s ease, margin 0.3s ease;
+	transition:
+		width 0.3s ease,
+		height 0.3s ease,
+		margin 0.3s ease;
 }
 
 /* For high-frequency updates, consider will-change */
 .frequently-animated {
-  will-change: transform;
+	will-change: transform;
 }
 </style>
 ```

@@ -1,9 +1,7 @@
 <template>
 	<main class="py-8">
 		<h1 class="text-3xl font-bold">{{ title }}</h1>
-		<p class="mt-4 max-w-2xl leading-7">
-			Vitamin допомагає планувати харчування та відстежувати самопочуття щодня.
-		</p>
+		<p class="mt-4 max-w-2xl leading-7">Vitamin допомагає планувати харчування та відстежувати самопочуття щодня.</p>
 	</main>
 </template>
 <script lang="ts" setup>

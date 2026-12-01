@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-	getProgressPercent,
-	scaleNutrition,
-	summarizeFoodNutrition,
-} from './targets'
+import { getProgressPercent, scaleNutrition, summarizeFoodNutrition } from './targets'
 
 describe('dashboard target calculations', () => {
 	it('clamps progress to the visible dial range', () => {
@@ -13,11 +9,12 @@ describe('dashboard target calculations', () => {
 	})
 
 	it('scales nutrition values from the product reference amount', () => {
-		expect(scaleNutrition(
-			{ calories: 100, proteins: 5, fats: 2, carbs: 10 },
-			150,
-			100
-		)).toEqual({ calories: 150, proteins: 7.5, fats: 3, carbs: 15 })
+		expect(scaleNutrition({ calories: 100, proteins: 5, fats: 2, carbs: 10 }, 150, 100)).toEqual({
+			calories: 150,
+			proteins: 7.5,
+			fats: 3,
+			carbs: 15,
+		})
 	})
 
 	it('scales proportionally when the reference quantity is 1', () => {

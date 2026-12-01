@@ -47,24 +47,11 @@ useSeoMeta({
 				{{ user.email }}
 			</p>
 
-			<MealReminderSettings
-				v-if="user.sub"
-				:key="user.sub"
-				class="mt-5"
-				:user-id="user.sub"
-			/>
+			<MealReminderSettings v-if="user.sub" :key="user.sub" class="mt-5" :user-id="user.sub" />
 
-			<MoodPeriodSettings
-				v-if="user.sub"
-				:key="`mood-periods-${user.sub}`"
-				:user-id="user.sub"
-			/>
+			<MoodPeriodSettings v-if="user.sub" :key="`mood-periods-${user.sub}`" :user-id="user.sub" />
 
-			<PhotoConsentSettings
-				v-if="user.sub"
-				:key="`photo-consent-${user.sub}`"
-				:user-id="user.sub"
-			/>
+			<PhotoConsentSettings v-if="user.sub" :key="`photo-consent-${user.sub}`" :user-id="user.sub" />
 
 			<p
 				v-if="error"
@@ -74,13 +61,7 @@ useSeoMeta({
 				{{ error }}
 			</p>
 
-			<Button
-				type="button"
-				variant="outline"
-				class="mt-5 h-12 w-full rounded-xl"
-				:disabled="loading"
-				@click="signOut"
-			>
+			<Button type="button" variant="outline" class="mt-5 h-12 w-full rounded-xl" :disabled="loading" @click="signOut">
 				{{ loading ? 'Виходимо…' : 'Вийти з акаунта' }}
 			</Button>
 		</section>

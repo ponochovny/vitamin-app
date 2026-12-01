@@ -42,10 +42,8 @@ export function createVisualSupabaseFetch(): typeof fetch {
 		})
 		if (request.method === 'HEAD') return new Response(null, { headers })
 
-		const isSingleRow = request.headers
-			.get('accept')
-			?.includes('application/vnd.pgrst.object+json')
-		const body = JSON.stringify(isSingleRow ? rows[0] ?? null : rows)
+		const isSingleRow = request.headers.get('accept')?.includes('application/vnd.pgrst.object+json')
+		const body = JSON.stringify(isSingleRow ? (rows[0] ?? null) : rows)
 		return new Response(body, { headers })
 	}
 }
@@ -82,43 +80,51 @@ function rowsForTable(table: string): FixtureRow[] {
 
 	const fixtures: Record<string, FixtureRow[]> = {
 		activities: [],
-		profiles: [{
-			id: VISUAL_USER_ID,
-			mood_periods: null,
-			consent_photos: false,
-			daily_targets: null,
-			plan_preset: 'balanced',
-		}],
-		meal_reminder_settings: [{
-			user_id: VISUAL_USER_ID,
-			enabled: false,
-			schedule_mode: 'preset',
-			morning_at: '08:00:00',
-			day_at: '12:00:00',
-			evening_at: '18:00:00',
-		}],
+		profiles: [
+			{
+				id: VISUAL_USER_ID,
+				mood_periods: null,
+				consent_photos: false,
+				daily_targets: null,
+				plan_preset: 'balanced',
+			},
+		],
+		meal_reminder_settings: [
+			{
+				user_id: VISUAL_USER_ID,
+				enabled: false,
+				schedule_mode: 'preset',
+				morning_at: '08:00:00',
+				day_at: '12:00:00',
+				evening_at: '18:00:00',
+			},
+		],
 		products: [product],
-		logs: [{
-			id: LOG_ID,
-			user_id: VISUAL_USER_ID,
-			product_id: PRODUCT_ID,
-			date,
-			quantity: 50,
-			calories: 185,
-			proteins: 6.5,
-			fats: 3.5,
-			carbs: 31,
-			created_at: timestamp,
-			products: product,
-		}],
-		wellbeing_entries: [{
-			id: '00000000-0000-4000-8000-000000000004',
-			user_id: VISUAL_USER_ID,
-			kind: 'mood',
-			value: { period: 'morning', mood: 4, label: 'Добре' },
-			recorded_at: timestamp,
-			entry_date: date,
-		}],
+		logs: [
+			{
+				id: LOG_ID,
+				user_id: VISUAL_USER_ID,
+				product_id: PRODUCT_ID,
+				date,
+				quantity: 50,
+				calories: 185,
+				proteins: 6.5,
+				fats: 3.5,
+				carbs: 31,
+				created_at: timestamp,
+				products: product,
+			},
+		],
+		wellbeing_entries: [
+			{
+				id: '00000000-0000-4000-8000-000000000004',
+				user_id: VISUAL_USER_ID,
+				kind: 'mood',
+				value: { period: 'morning', mood: 4, label: 'Добре' },
+				recorded_at: timestamp,
+				entry_date: date,
+			},
+		],
 		drinks: [
 			{
 				id: LATTE_DRINK_ID,

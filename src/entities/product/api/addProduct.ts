@@ -19,7 +19,7 @@ const addProduct = async (
 			nutritionKnown,
 			vitamins: { vitaminA, vitaminB, vitaminC },
 		},
-	}: IProduct
+	}: IProduct,
 ) => {
 	return supabase.from('products').insert([
 		{

@@ -2,14 +2,10 @@ import { expect, test } from '@playwright/test'
 
 test('authenticated user opens the dashboard directly and can still access preview', async ({ page }) => {
 	await page.goto('/')
-	await expect(
-		page.getByRole('heading', { name: 'Мета на сьогодні' }),
-	).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
 
 	await page.goto('/preview')
-	await expect(
-		page.getByRole('heading', { name: 'Помічай, що підтримує тебе щодня.' }),
-	).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Помічай, що підтримує тебе щодня.' })).toBeVisible()
 })
 
 test('visual mode displays authenticated pages with fixture data', async ({ page }) => {
@@ -38,11 +34,7 @@ test('dashboard remains readable without horizontal overflow on mobile and deskt
 		await page.goto('/')
 		await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
 		await expect
-			.poll(() =>
-				page.evaluate(
-					() => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-				),
-			)
+			.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
 			.toBe(true)
 
 		const addRecordButton = page.getByRole('button', { name: 'Додати запис' })
@@ -54,9 +46,7 @@ test('dashboard remains readable without horizontal overflow on mobile and deskt
 			await addRecordButton.click()
 			const dialog = page.getByRole('dialog')
 			await expect(dialog).toBeVisible()
-			await expect
-				.poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth))
-				.toBe(true)
+			await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
 			await page.keyboard.press('Escape')
 		}
 	}
@@ -70,9 +60,7 @@ test('food quantity switches between approximate portions and manual entry', asy
 
 	const dialog = page.getByRole('dialog')
 	await dialog.getByRole('button', { name: 'Вівсянка з яблуком · 50 г' }).click()
-	await expect(
-		dialog.getByRole('group', { name: 'Приблизний розмір порції' }),
-	).toBeVisible()
+	await expect(dialog.getByRole('group', { name: 'Приблизний розмір порції' })).toBeVisible()
 	const quantityInput = dialog.getByRole('spinbutton', { name: 'Кількість, г' })
 	await expect(quantityInput).not.toBeVisible()
 
@@ -113,14 +101,10 @@ test('quick drink logging requires confirmation and supports custom drink types'
 	const dialog = page.getByRole('dialog')
 	const recentDrinks = page.getByRole('group', { name: 'Нещодавно записані напої' })
 	await expect(dialog).toHaveCSS('overflow-x', 'hidden')
-	await expect
-		.poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth))
-		.toBe(true)
+	await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
 	await expect(recentDrinks).toHaveCSS('overflow-x', 'auto')
 	await expect(recentDrinks).toHaveCSS('overscroll-behavior-x', 'contain')
-	await expect
-		.poll(() => recentDrinks.evaluate(element => element.scrollWidth > element.clientWidth))
-		.toBe(true)
+	await expect.poll(() => recentDrinks.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
 	const latte = recentDrinks.getByRole('button', { name: 'Обрати Лате, 300 мл' })
 	await expect(latte).toBeVisible()
 	await latte.click()
@@ -142,6 +126,16 @@ test('quick drink logging requires confirmation and supports custom drink types'
 	await dialog.getByRole('button', { name: 'Скасувати', exact: true }).click()
 
 	await dialog.getByRole('button', { name: 'Чай', exact: true }).click()
+	await dialog.getByText('Особиста помітка').click()
+	await dialog.getByRole('checkbox', { name: 'Позначити можливим подразником' }).check()
+	const irritantIngredient = dialog.getByRole('textbox', { name: 'Інгредієнт або компонент' })
+	const irritantReason = dialog.getByRole('textbox', { name: 'Чому позначено' })
+	await irritantIngredient.fill('Кофеїн')
+	await irritantReason.fill('Особисте спостереження')
+	await dialog.getByRole('button', { name: 'Чай', exact: true }).click()
+	await expect(irritantIngredient).toHaveValue('Кофеїн')
+	await expect(irritantReason).toHaveValue('Особисте спостереження')
+
 	await dialog.getByRole('button', { name: 'Новий вид' }).click()
 	await dialog.getByRole('textbox', { name: 'Назва виду чаю' }).fill('Зелений чай')
 	await expect(dialog.getByRole('button', { name: 'Записати Зелений чай' })).toBeEnabled()
@@ -152,7 +146,5 @@ test('quick drink logging requires confirmation and supports custom drink types'
 	await page.getByRole('textbox', { name: 'Назва виду алкоголю' }).fill('Пиво')
 	await expect(page.getByRole('button', { name: 'Записати Пиво' })).toBeVisible()
 	await page.getByRole('button', { name: /500 мл/ }).click()
-	await expect(
-		page.getByRole('spinbutton', { name: 'Або введіть об’єм вручну, мл' }),
-	).toHaveValue('500')
+	await expect(page.getByRole('spinbutton', { name: 'Або введіть об’єм вручну, мл' })).toHaveValue('500')
 })

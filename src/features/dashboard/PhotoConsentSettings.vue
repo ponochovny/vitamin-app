@@ -50,9 +50,7 @@ async function save() {
 		error.value = 'Згоду не вдалося підтвердити після збереження.'
 		return
 	}
-	notice.value = submittedConsent
-		? 'Згоду на розпізнавання фото збережено.'
-		: 'Розпізнавання фото вимкнено.'
+	notice.value = submittedConsent ? 'Згоду на розпізнавання фото збережено.' : 'Розпізнавання фото вимкнено.'
 }
 </script>
 
@@ -60,17 +58,12 @@ async function save() {
 	<section class="mt-5 border-t border-border/70 pt-5">
 		<h2 class="text-lg font-bold">Фото для розпізнавання</h2>
 		<p class="mt-1 text-sm leading-6 text-muted-foreground">
-			Фото відправляється до ШІ лише для пропозиції поля форми. Ми не зберігаємо
-			його в журналі або в сховищі застосунку.
+			Фото відправляється до ШІ лише для пропозиції поля форми. Ми не зберігаємо його в журналі або в сховищі
+			застосунку.
 		</p>
 		<form v-if="!loading" class="mt-4 space-y-3" @submit.prevent="save">
 			<label class="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-				<input
-					v-model="consent"
-					type="checkbox"
-					class="mt-0.5 size-4 accent-primary"
-					:disabled="pending"
-				>
+				<input v-model="consent" type="checkbox" class="mt-0.5 size-4 accent-primary" :disabled="pending" />
 				<span>Дозволити розпізнавання етикеток і страв за фото</span>
 			</label>
 			<p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>

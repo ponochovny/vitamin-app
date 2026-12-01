@@ -65,9 +65,7 @@ function save() {
 <template>
 	<form class="space-y-4" @submit.prevent="save">
 		<div>
-			<p class="mt-1 text-sm text-muted-foreground">
-				Демо-пресети для застосунку, а не медична рекомендація.
-			</p>
+			<p class="mt-1 text-sm text-muted-foreground">Демо-пресети для застосунку, а не медична рекомендація.</p>
 		</div>
 
 		<div class="grid gap-2 sm:grid-cols-2">

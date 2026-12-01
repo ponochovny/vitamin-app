@@ -56,13 +56,17 @@ describe('normalizeLabelSuggestion', () => {
 	})
 
 	it('rejects invalid quantities and incomplete nutrition payloads', () => {
-		expect(normalizeLabelSuggestion({
-			...validPayload,
-			packageQuantity: -50,
-		})).toBeNull()
-		expect(normalizeLabelSuggestion({
-			...validPayload,
-			composition: ['x'.repeat(121)],
-		})).toBeNull()
+		expect(
+			normalizeLabelSuggestion({
+				...validPayload,
+				packageQuantity: -50,
+			}),
+		).toBeNull()
+		expect(
+			normalizeLabelSuggestion({
+				...validPayload,
+				composition: ['x'.repeat(121)],
+			}),
+		).toBeNull()
 	})
 })

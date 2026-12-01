@@ -1,10 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/src/shared/api/database'
 import type { FoodProductInfo } from '~/src/features/dashboard/foodProduct'
-import {
-	normalizePackageUnit,
-	parseFoodProductChars,
-} from '~/src/features/dashboard/foodProduct'
+import { normalizePackageUnit, parseFoodProductChars } from '~/src/features/dashboard/foodProduct'
 import type { MoodPeriodKey, MoodPeriodSettings } from '~/src/features/dashboard/moodPeriods'
 import { normalizeMoodPeriodSettings } from '~/src/features/dashboard/moodPeriods'
 import type { DrinkTypeProfile } from '~/src/features/dashboard/drinkType'
@@ -89,15 +86,10 @@ export type HistoryDataResult =
 			moodSettingsError: string
 	  }
 
-const HISTORY_LOAD_ERROR =
-	'Не вдалося завантажити журнал. Спробуйте оновити сторінку.'
-const MOOD_SETTINGS_LOAD_ERROR =
-	'Не вдалося завантажити налаштування моментів настрою. Показано стандартні назви.'
+const HISTORY_LOAD_ERROR = 'Не вдалося завантажити журнал. Спробуйте оновити сторінку.'
+const MOOD_SETTINGS_LOAD_ERROR = 'Не вдалося завантажити налаштування моментів настрою. Показано стандартні назви.'
 
-export async function fetchHistoryData(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-): Promise<HistoryDataResult> {
+export async function fetchHistoryData(supabase: SupabaseClient<Database>, userId: string): Promise<HistoryDataResult> {
 	const [foods, drinks, moods, reactionRows, profile] = await Promise.all([
 		supabase
 			.from('logs')
@@ -124,11 +116,7 @@ export async function fetchHistoryData(
 			.select('id, food_log_id, drink_id, observed_at, note')
 			.eq('user_id', userId)
 			.order('observed_at', { ascending: false }),
-		supabase
-			.from('profiles')
-			.select('mood_periods')
-			.eq('id', userId)
-			.maybeSingle(),
+		supabase.from('profiles').select('mood_periods').eq('id', userId).maybeSingle(),
 	])
 
 	const moodSettingsError = profile.error ? MOOD_SETTINGS_LOAD_ERROR : ''
@@ -142,9 +130,7 @@ export async function fetchHistoryData(
 	}
 
 	const foodLogs = (foods.data ?? []).map((food) => {
-		const chars = food.products
-			? parseFoodProductChars(food.products.chars)
-			: null
+		const chars = food.products ? parseFoodProductChars(food.products.chars) : null
 		return {
 			...food,
 			products:
@@ -172,16 +158,12 @@ export async function fetchHistoryData(
 		records: {
 			foodLogs,
 			drinkLogs,
-			moodEntries: wellbeingRows
-				.filter((entry) => entry.kind === 'mood')
-				.map((entry) => entry as unknown as MoodEntry),
+			moodEntries: wellbeingRows.filter((entry) => entry.kind === 'mood').map((entry) => entry as unknown as MoodEntry),
 			sleepEntries: wellbeingRows
 				.filter((entry) => entry.kind === 'sleep')
 				.map((entry) => entry as unknown as SleepEntry),
 			reactions: (reactionRows.data ?? []) as ReactionObservation[],
-			moodPeriodSettings: normalizeMoodPeriodSettings(
-				profile.error ? null : profile.data?.mood_periods,
-			),
+			moodPeriodSettings: normalizeMoodPeriodSettings(profile.error ? null : profile.data?.mood_periods),
 		},
 		moodSettingsError,
 		cacheable: !profile.error,

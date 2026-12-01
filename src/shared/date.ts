@@ -1,7 +1,4 @@
-export function getLocalDate(
-	date: Date = new Date(),
-	timeZone = 'Europe/Kyiv'
-): string {
+export function getLocalDate(date: Date = new Date(), timeZone = 'Europe/Kyiv'): string {
 	const parts = new Intl.DateTimeFormat('en-CA', {
 		timeZone,
 		year: 'numeric',
@@ -10,18 +7,13 @@ export function getLocalDate(
 	}).formatToParts(date)
 
 	const values = Object.fromEntries(
-		parts
-			.filter((part) => part.type !== 'literal')
-			.map((part) => [part.type, part.value])
+		parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]),
 	)
 
 	return `${values.year}-${values.month}-${values.day}`
 }
 
-export function formatLocalHour(
-	date: Date | string,
-	timeZone = 'Europe/Kyiv'
-): string {
+export function formatLocalHour(date: Date | string, timeZone = 'Europe/Kyiv'): string {
 	const parts = new Intl.DateTimeFormat('en-US', {
 		timeZone,
 		hour: 'numeric',
@@ -34,10 +26,7 @@ export function formatLocalHour(
 	return `${hour}${period.toUpperCase()}`
 }
 
-export function formatLocalTime(
-	date: Date | string,
-	timeZone = 'Europe/Kyiv'
-): string {
+export function formatLocalTime(date: Date | string, timeZone = 'Europe/Kyiv'): string {
 	return new Intl.DateTimeFormat('uk-UA', {
 		timeZone,
 		hour: '2-digit',

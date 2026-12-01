@@ -35,12 +35,10 @@ useSeoMeta({
 					<Leaf :size="16" aria-hidden="true" />
 					Щоденник турботи про себе
 				</p>
-				<h1 id="preview-title" class="preview-title">
-					Помічай, що підтримує тебе щодня.
-				</h1>
+				<h1 id="preview-title" class="preview-title">Помічай, що підтримує тебе щодня.</h1>
 				<p class="preview-intro">
-					Vitamin збирає в одному місці їжу, воду, особисті цілі та настрій —
-					без оцінок і тиску. Маленькі спостереження допомагають краще чути себе.
+					Vitamin збирає в одному місці їжу, воду, особисті цілі та настрій — без оцінок і тиску. Маленькі спостереження
+					допомагають краще чути себе.
 				</p>
 				<div class="preview-actions">
 					<NuxtLink
@@ -134,10 +132,7 @@ useSeoMeta({
 			<div class="preview-note__mark" aria-hidden="true">“</div>
 			<div>
 				<h2 id="note-title">Не потрібно робити все ідеально.</h2>
-				<p>
-					Веди записи так, як зручно тобі. Vitamin допомагає бачити зв’язки й
-					підтримувати звички — крок за кроком.
-				</p>
+				<p>Веди записи так, як зручно тобі. Vitamin допомагає бачити зв’язки й підтримувати звички — крок за кроком.</p>
 			</div>
 			<NuxtLink
 				to="/signin"
@@ -255,7 +250,7 @@ useSeoMeta({
 	aspect-ratio: 1;
 	border-radius: 46% 54% 60% 40% / 42% 42% 58% 58%;
 	background: var(--preview-mist);
-	content: "";
+	content: '';
 	transform: rotate(-9deg);
 }
 
@@ -377,7 +372,7 @@ useSeoMeta({
 	left: 0.34rem;
 	width: 1px;
 	background: #e4ebe5;
-	content: "";
+	content: '';
 }
 
 .timeline-entry {

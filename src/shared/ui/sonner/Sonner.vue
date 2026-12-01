@@ -3,11 +3,5 @@ import { Toaster } from 'vue-sonner'
 </script>
 
 <template>
-	<Toaster
-		position="bottom-center"
-		rich-colors
-		close-button
-		:visible-toasts="3"
-		offset="16px"
-	/>
+	<Toaster position="bottom-center" rich-colors close-button :visible-toasts="3" offset="16px" />
 </template>

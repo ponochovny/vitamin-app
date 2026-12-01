@@ -23,11 +23,7 @@ export interface DrinkTypeProfile extends DrinkTypeDetails {
 }
 
 export function isMarkableDrinkKind(value: string): value is MarkableDrinkKind {
-	return value === 'coffee'
-		|| value === 'tea'
-		|| value === 'milk'
-		|| value === 'alcohol'
-		|| value === 'other'
+	return value === 'coffee' || value === 'tea' || value === 'milk' || value === 'alcohol' || value === 'other'
 }
 
 export function getRecentDrinkPresets(
@@ -48,9 +44,7 @@ export function getRecentDrinkPresets(
 
 		const normalizedName = entry.name?.trim() || null
 		if (entry.kind === 'other' && !entry.drinkTypeId && !normalizedName) continue
-		const identity = entry.drinkTypeId
-			?? normalizedName?.toLocaleLowerCase('uk-UA')
-			?? ''
+		const identity = entry.drinkTypeId ?? normalizedName?.toLocaleLowerCase('uk-UA') ?? ''
 		const key = `${entry.kind}:${identity}:${entry.volumeMl}`
 		if (seen.has(key)) continue
 		seen.add(key)
@@ -84,17 +78,16 @@ export interface DrinkDraftSnapshot {
 	irritantReason: string
 }
 
-export function isDrinkDraftUnchanged(
-	submitted: DrinkDraftSnapshot,
-	current: DrinkDraftSnapshot,
-) {
-	return submitted.revision === current.revision
-		&& submitted.kind === current.kind
-		&& submitted.drinkTypeId === current.drinkTypeId
-		&& submitted.drinkTypeName === current.drinkTypeName
-		&& submitted.irritantMarked === current.irritantMarked
-		&& submitted.irritantIngredient === current.irritantIngredient
-		&& submitted.irritantReason === current.irritantReason
+export function isDrinkDraftUnchanged(submitted: DrinkDraftSnapshot, current: DrinkDraftSnapshot) {
+	return (
+		submitted.revision === current.revision &&
+		submitted.kind === current.kind &&
+		submitted.drinkTypeId === current.drinkTypeId &&
+		submitted.drinkTypeName === current.drinkTypeName &&
+		submitted.irritantMarked === current.irritantMarked &&
+		submitted.irritantIngredient === current.irritantIngredient &&
+		submitted.irritantReason === current.irritantReason
+	)
 }
 
 export function normalizeDrinkTypeName(value: string) {

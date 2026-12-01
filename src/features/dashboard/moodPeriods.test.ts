@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-	DEFAULT_MOOD_PERIODS,
-	normalizeMoodPeriodSettings,
-} from './moodPeriods'
+import { DEFAULT_MOOD_PERIODS, normalizeMoodPeriodSettings } from './moodPeriods'
 
 describe('normalizeMoodPeriodSettings', () => {
 	it('returns defaults for missing profile settings', () => {
@@ -16,9 +13,11 @@ describe('normalizeMoodPeriodSettings', () => {
 	})
 
 	it('normalizes custom labels and anchors', () => {
-		expect(normalizeMoodPeriodSettings({
-			morning: { label: 'Після сна', question: 'Як прокинувся?', anchor: 'wake' },
-		}).morning).toEqual({
+		expect(
+			normalizeMoodPeriodSettings({
+				morning: { label: 'Після сна', question: 'Як прокинувся?', anchor: 'wake' },
+			}).morning,
+		).toEqual({
 			label: 'Після сна',
 			question: 'Як прокинувся?',
 			anchor: 'wake',

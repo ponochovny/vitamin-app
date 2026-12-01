@@ -64,12 +64,11 @@ export default defineEventHandler(async (event) => {
 		'Обмежся максимум 5 найбільш ймовірними стравами. Усі назви і інгредієнти українською.',
 	]
 	const requestBody = JSON.stringify({
-		contents: [{
-			parts: [
-				{ text: prompt.join('\n') },
-				{ inlineData: { mimeType, data: base64 } },
-			],
-		}],
+		contents: [
+			{
+				parts: [{ text: prompt.join('\n') }, { inlineData: { mimeType, data: base64 } }],
+			},
+		],
 		generationConfig: {
 			responseMimeType: 'application/json',
 		},
@@ -87,9 +86,12 @@ export default defineEventHandler(async (event) => {
 	} catch {
 		throw createError({ statusCode: 502, statusMessage: 'Не вдалося зв’язатися з ШІ. Спробуйте вручну.' })
 	}
-	const payload = await response.json() as GeminiResponse
+	const payload = (await response.json()) as GeminiResponse
 	if (!response.ok) {
-		throw createError({ statusCode: 502, statusMessage: 'ШІ не зміг розпізнати фото. Спробуйте інше фото або ручний ввод.' })
+		throw createError({
+			statusCode: 502,
+			statusMessage: 'ШІ не зміг розпізнати фото. Спробуйте інше фото або ручний ввод.',
+		})
 	}
 	const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('')
 	if (!text) {
@@ -97,31 +99,40 @@ export default defineEventHandler(async (event) => {
 	}
 
 	try {
-		const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+		const cleaned = text
+			.trim()
+			.replace(/^```(?:json)?\s*/i, '')
+			.replace(/\s*```$/, '')
 		const parsedResult = JSON.parse(cleaned) as {
 			dishes?: Array<Record<string, unknown>>
 		}
-		const dishes = (parsedResult.dishes ?? []).flatMap((dish) => {
-			const name = typeof dish.name === 'string' ? dish.name.trim().slice(0, 120) : ''
-			const ingredients = Array.isArray(dish.ingredients)
-				? dish.ingredients.filter((item): item is string => typeof item === 'string').slice(0, 12).map((item) => item.trim()).filter(Boolean)
-				: []
-			const portionGrams = Number(dish.portionGrams)
-			const confidence = ['low', 'medium', 'high'].includes(String(dish.confidence))
-				? String(dish.confidence)
-				: 'low'
-			const portionLabel = ['мала', 'середня', 'велика'].includes(String(dish.portionLabel))
-				? String(dish.portionLabel)
-				: 'середня'
-			if (!name || !Number.isFinite(portionGrams) || portionGrams <= 0) return []
-			return [{
-				name,
-				ingredients,
-				portionLabel,
-				portionGrams: Math.round(Math.min(portionGrams, 3000)),
-				confidence,
-			}]
-		}).slice(0, 5)
+		const dishes = (parsedResult.dishes ?? [])
+			.flatMap((dish) => {
+				const name = typeof dish.name === 'string' ? dish.name.trim().slice(0, 120) : ''
+				const ingredients = Array.isArray(dish.ingredients)
+					? dish.ingredients
+							.filter((item): item is string => typeof item === 'string')
+							.slice(0, 12)
+							.map((item) => item.trim())
+							.filter(Boolean)
+					: []
+				const portionGrams = Number(dish.portionGrams)
+				const confidence = ['low', 'medium', 'high'].includes(String(dish.confidence)) ? String(dish.confidence) : 'low'
+				const portionLabel = ['мала', 'середня', 'велика'].includes(String(dish.portionLabel))
+					? String(dish.portionLabel)
+					: 'середня'
+				if (!name || !Number.isFinite(portionGrams) || portionGrams <= 0) return []
+				return [
+					{
+						name,
+						ingredients,
+						portionLabel,
+						portionGrams: Math.round(Math.min(portionGrams, 3000)),
+						confidence,
+					},
+				]
+			})
+			.slice(0, 5)
 		return { dishes }
 	} catch {
 		throw createError({ statusCode: 502, statusMessage: 'ШІ повернув незрозумілу пропозицію. Спробуйте ручний ввод.' })

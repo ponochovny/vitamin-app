@@ -8,12 +8,7 @@ const { insights } = defineProps<{
 	insights: WellbeingInsights
 }>()
 
-const hasInsights = computed(
-	() =>
-		insights.moodDayCount > 0
-		|| insights.sleepDayCount > 0
-		|| insights.foodDayCount > 0,
-)
+const hasInsights = computed(() => insights.moodDayCount > 0 || insights.sleepDayCount > 0 || insights.foodDayCount > 0)
 </script>
 
 <template>
@@ -25,13 +20,9 @@ const hasInsights = computed(
 		<div class="flex items-start justify-between gap-4">
 			<div>
 				<p class="text-xs font-medium text-muted-foreground">Останні 7 днів</p>
-				<h2 id="wellbeing-insights-heading" class="mt-1 text-lg font-bold">
-					Спостереження за динамікою
-				</h2>
+				<h2 id="wellbeing-insights-heading" class="mt-1 text-lg font-bold">Спостереження за динамікою</h2>
 			</div>
-			<span class="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-950">
-				Без висновків
-			</span>
+			<span class="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-950"> Без висновків </span>
 		</div>
 		<div class="mt-4 grid gap-3 sm:grid-cols-3">
 			<div class="rounded-2xl bg-muted/50 p-4">
@@ -59,14 +50,13 @@ const hasInsights = computed(
 			class="mt-4 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm leading-6 text-violet-950"
 		>
 			У доступних позначках дні з середнім настроєм 4–5 зі сном
-			{{ formatSleepDuration(insights.sleepMoodComparison.betterMoodSleepMinutes) }},
-			а дні з нижчим настроєм — у середньому
-			{{ formatSleepDuration(insights.sleepMoodComparison.otherMoodSleepMinutes) }}.
-			Це співпадіння у ваших даних, а не доказ причинності.
+			{{ formatSleepDuration(insights.sleepMoodComparison.betterMoodSleepMinutes) }}, а дні з нижчим настроєм — у
+			середньому {{ formatSleepDuration(insights.sleepMoodComparison.otherMoodSleepMinutes) }}. Це співпадіння у ваших
+			даних, а не доказ причинності.
 		</p>
 		<p v-else class="mt-4 text-xs leading-5 text-muted-foreground">
-			Для порівняння потрібно більше позначок настрою й сну в різних днях.
-			Записи не прогнозують стан і не підтверджують причину змін.
+			Для порівняння потрібно більше позначок настрою й сну в різних днях. Записи не прогнозують стан і не підтверджують
+			причину змін.
 		</p>
 	</section>
 </template>

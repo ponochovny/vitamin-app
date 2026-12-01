@@ -50,15 +50,11 @@ export default defineEventHandler(async (event) => {
 	if (!apiKey) {
 		throw createError({
 			statusCode: 503,
-			statusMessage:
-				'Підказка ШІ тимчасово недоступна. Можна ввести значення вручну.',
+			statusMessage: 'Підказка ШІ тимчасово недоступна. Можна ввести значення вручну.',
 		})
 	}
 
-	const model = String(config.googleGeminiModel || FALLBACK_MODEL).replace(
-		/^models\//,
-		'',
-	)
+	const model = String(config.googleGeminiModel || FALLBACK_MODEL).replace(/^models\//, '')
 	const prompt = [
 		'Ти допомагаєш заповнити довідкову харчову цінність у українському застосунку.',
 		'Це оцінка для перевірки користувачем, а не медична норма.',
@@ -89,34 +85,26 @@ export default defineEventHandler(async (event) => {
 		},
 	})
 	const requestModel = (modelName: string) =>
-		fetch(
-			`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
-			{
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					'x-goog-api-key': apiKey,
-				},
-				body: requestBody,
+		fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				'x-goog-api-key': apiKey,
 			},
-		)
+			body: requestBody,
+		})
 
 	let response: Response
 	try {
 		response = await requestGeminiWithRetry(() => requestModel(model))
 		if (response.status === 404 && model !== FALLBACK_MODEL) {
-			console.warn(
-				'[nutrition-suggestion] Configured Gemini model not found; retrying with fallback',
-			)
-			response = await requestGeminiWithRetry(() =>
-				requestModel(FALLBACK_MODEL),
-			)
+			console.warn('[nutrition-suggestion] Configured Gemini model not found; retrying with fallback')
+			response = await requestGeminiWithRetry(() => requestModel(FALLBACK_MODEL))
 		}
 	} catch {
 		throw createError({
 			statusCode: 502,
-			statusMessage:
-				'Не вдалося зв’язатися з ШІ. Можна ввести значення вручну.',
+			statusMessage: 'Не вдалося зв’язатися з ШІ. Можна ввести значення вручну.',
 		})
 	}
 
@@ -124,11 +112,7 @@ export default defineEventHandler(async (event) => {
 	let payloadDecoded = false
 	try {
 		const decodedPayload: unknown = await response.json()
-		if (
-			decodedPayload
-			&& typeof decodedPayload === 'object'
-			&& !Array.isArray(decodedPayload)
-		) {
+		if (decodedPayload && typeof decodedPayload === 'object' && !Array.isArray(decodedPayload)) {
 			payload = decodedPayload as GeminiResponse
 			payloadDecoded = true
 		}
@@ -150,9 +134,9 @@ export default defineEventHandler(async (event) => {
 					? `Вичерпано ліміт запитів Gemini (HTTP 429${diagnostic}). Спробуйте пізніше.`
 					: response.status === 503
 						? `Gemini тимчасово недоступний після кількох спроб (HTTP 503${diagnostic}). Спробуйте пізніше або введіть значення вручну.`
-					: response.status === 400
-						? `Gemini відхилив формат запиту (HTTP 400${diagnostic}). Перевірте назву моделі та її підтримку JSON-відповідей.`
-						: `Gemini не зміг сформувати пропозицію (HTTP ${response.status}${diagnostic}). Можна ввести значення вручну.`
+						: response.status === 400
+							? `Gemini відхилив формат запиту (HTTP 400${diagnostic}). Перевірте назву моделі та її підтримку JSON-відповідей.`
+							: `Gemini не зміг сформувати пропозицію (HTTP ${response.status}${diagnostic}). Можна ввести значення вручну.`
 		throw createError({
 			statusCode: 502,
 			statusMessage,
@@ -162,14 +146,11 @@ export default defineEventHandler(async (event) => {
 	if (!payloadDecoded) {
 		throw createError({
 			statusCode: 502,
-			statusMessage:
-				'ШІ повернув незрозумілу відповідь. Можна ввести значення вручну.',
+			statusMessage: 'ШІ повернув незрозумілу відповідь. Можна ввести значення вручну.',
 		})
 	}
 
-	const text = payload.candidates?.[0]?.content?.parts
-		?.map((part) => part.text ?? '')
-		.join('')
+	const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('')
 	if (!text) {
 		throw createError({
 			statusCode: 502,
@@ -189,17 +170,14 @@ export default defineEventHandler(async (event) => {
 		if (keys.some((key) => !Number.isFinite(values[key]) || values[key] < 0)) {
 			throw new Error('invalid suggestion')
 		}
-		const confidence = ['low', 'medium', 'high'].includes(
-			String(suggestion.confidence),
-		)
+		const confidence = ['low', 'medium', 'high'].includes(String(suggestion.confidence))
 			? String(suggestion.confidence)
 			: 'low'
 		return { ...values, confidence }
 	} catch {
 		throw createError({
 			statusCode: 502,
-			statusMessage:
-				'ШІ повернув незрозумілу пропозицію. Можна ввести значення вручну.',
+			statusMessage: 'ШІ повернув незрозумілу пропозицію. Можна ввести значення вручну.',
 		})
 	}
 })

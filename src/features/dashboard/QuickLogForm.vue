@@ -1,27 +1,7 @@
 <script setup lang="ts">
-import {
-	computed,
-	nextTick,
-	onMounted,
-	shallowRef,
-	useTemplateRef,
-	watch,
-} from 'vue'
-import {
-	BottleWine,
-	Coffee,
-	CupSoda,
-	GlassWater,
-	Leaf,
-	Milk,
-	Plus,
-	Wine,
-} from '@lucide/vue'
-import {
-	filterProducts,
-	getApproximatePortionQuantities,
-	parseOptionalNutrition,
-} from './diary'
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { BottleWine, Coffee, CupSoda, GlassWater, Leaf, Milk, Plus, Wine } from '@lucide/vue'
+import { filterProducts, getApproximatePortionQuantities, parseOptionalNutrition } from './diary'
 import {
 	isDrinkDraftUnchanged,
 	normalizeDrinkTypeName,
@@ -38,18 +18,10 @@ import {
 	parseProductComposition,
 	parseProductIrritant,
 } from '~/src/entities/product/irritant'
-import {
-	getNutritionSuggestionNotice,
-	requestNutritionSuggestion,
-} from '~/src/entities/product/api/suggestNutrition'
-import {
-	requestPlateSuggestion,
-	type PlateDishSuggestion,
-} from '~/src/entities/product/api/suggestPlate'
-import {
-	requestLabelSuggestion,
-	type LabelSuggestion,
-} from '~/src/entities/product/api/suggestLabel'
+import { getNutritionSuggestionNotice, requestNutritionSuggestion } from '~/src/entities/product/api/suggestNutrition'
+import { requestPlateSuggestion, type PlateDishSuggestion } from '~/src/entities/product/api/suggestPlate'
+import { requestLabelSuggestion, type LabelSuggestion } from '~/src/entities/product/api/suggestLabel'
+import { formatDrinkVolume } from '~/src/shared/numbers'
 import ActivityQuickLog from './ActivityQuickLog.vue'
 
 type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
@@ -117,12 +89,14 @@ const emit = defineEmits<{
 		onTypeSaved?: (id: string) => void,
 	]
 	editProduct: [product: Product]
-	activity: [entry: {
-		kind: ActivityKind
-		level: ActivityLevel
-		durationMinutes: number | null
-		entryDate: string
-	}]
+	activity: [
+		entry: {
+			kind: ActivityKind
+			level: ActivityLevel
+			durationMinutes: number | null
+			entryDate: string
+		},
+	]
 }>()
 
 const mode = shallowRef<'food' | 'drink' | 'activity'>('food')
@@ -163,18 +137,13 @@ const nutritionDetails = useTemplateRef<HTMLDetailsElement>('nutritionDetails')
 const newProductRequestId = shallowRef('')
 const formError = shallowRef('')
 const newProductForm = useTemplateRef<HTMLFormElement>('newProductForm')
-const addProductButtonContainer = useTemplateRef<HTMLDivElement>(
-	'addProductButtonContainer',
-)
+const addProductButtonContainer = useTemplateRef<HTMLDivElement>('addProductButtonContainer')
 const initialDrinkKind =
 	props.recentDrinks.find(
-		(preset): preset is RecentDrinkPreset & { kind: SelectableDrinkKind } =>
-			preset.kind !== 'other',
+		(preset): preset is RecentDrinkPreset & { kind: SelectableDrinkKind } => preset.kind !== 'other',
 	)?.kind ?? 'water'
 const drinkKind = shallowRef<SelectableDrinkKind>(initialDrinkKind)
-const drinkFlow = shallowRef<'recent' | 'custom'>(
-	props.recentDrinks.length ? 'recent' : 'custom',
-)
+const drinkFlow = shallowRef<'recent' | 'custom'>(props.recentDrinks.length ? 'recent' : 'custom')
 const selectedRecentDrinkKey = shallowRef<string | null>(null)
 const drinkSelectionInitialized = shallowRef(false)
 const drinkTypeId = shallowRef('')
@@ -200,21 +169,13 @@ const drinkVolumePresets = [
 	{ value: 2000, label: 'Пляшка', icon: BottleWine },
 ] as const
 
-const selectedProduct = computed(() =>
-	props.products.find((product) => product.id === productId.value),
-)
+const selectedProduct = computed(() => props.products.find((product) => product.id === productId.value))
 const selectedProductPortions = computed(() => {
 	const product = selectedProduct.value
-	return product
-		? getApproximatePortionQuantities(
-				product.quantity,
-				product.chars.unit ?? 'g',
-			)
-		: []
+	return product ? getApproximatePortionQuantities(product.quantity, product.chars.unit ?? 'g') : []
 })
-const quantityIsCustom = computed(() =>
-	Number(quantity.value) > 0
-	&& !selectedProductPortions.value.includes(Number(quantity.value)),
+const quantityIsCustom = computed(
+	() => Number(quantity.value) > 0 && !selectedProductPortions.value.includes(Number(quantity.value)),
 )
 const matchingProducts = computed(() => {
 	return filterProducts(props.products, productSearch.value)
@@ -225,36 +186,20 @@ const recentProducts = computed(() =>
 		return product ? [{ product, quantity: entry.quantity }] : []
 	}),
 )
-const newProductReferenceQuantity = computed(() =>
-	newProductUnit.value === 'piece' ? 1 : 100,
-)
-const newProductUnitLabel = computed(
-	() => ({ g: 'г', ml: 'мл', piece: 'шт.' })[newProductUnit.value],
-)
+const newProductReferenceQuantity = computed(() => (newProductUnit.value === 'piece' ? 1 : 100))
+const newProductUnitLabel = computed(() => ({ g: 'г', ml: 'мл', piece: 'шт.' })[newProductUnit.value])
 const newProductPortions = computed(() =>
-	getApproximatePortionQuantities(
-		newProductReferenceQuantity.value,
-		newProductUnit.value,
-	),
+	getApproximatePortionQuantities(newProductReferenceQuantity.value, newProductUnit.value),
 )
-const newProductQuantityIsCustom = computed(() =>
-	Number(newProductQuantity.value) > 0
-	&& !newProductPortions.value.includes(Number(newProductQuantity.value)),
+const newProductQuantityIsCustom = computed(
+	() => Number(newProductQuantity.value) > 0 && !newProductPortions.value.includes(Number(newProductQuantity.value)),
 )
 const preview = computed(() => {
-	if (
-		!selectedProduct.value ||
-		selectedProduct.value.chars.nutritionKnown === false ||
-		!Number(quantity.value)
-	)
+	if (!selectedProduct.value || selectedProduct.value.chars.nutritionKnown === false || !Number(quantity.value))
 		return null
 	return {
-		calories:
-			(selectedProduct.value.chars.calories * Number(quantity.value)) /
-			selectedProduct.value.quantity,
-		proteins:
-			(selectedProduct.value.chars.proteins * Number(quantity.value)) /
-			selectedProduct.value.quantity,
+		calories: (selectedProduct.value.chars.calories * Number(quantity.value)) / selectedProduct.value.quantity,
+		proteins: (selectedProduct.value.chars.proteins * Number(quantity.value)) / selectedProduct.value.quantity,
 	}
 })
 const drinkLabel = computed(
@@ -268,25 +213,22 @@ const drinkLabel = computed(
 			other: 'напій',
 		})[drinkKind.value],
 )
-const drinkTypesForKind = computed(() =>
-	props.drinkTypes.filter((type) => type.kind === drinkKind.value),
-)
+const drinkTypesForKind = computed(() => props.drinkTypes.filter((type) => type.kind === drinkKind.value))
 const canCreateDrinkType = computed(
-	() =>
-		drinkKind.value === 'coffee'
-		|| drinkKind.value === 'tea'
-		|| drinkKind.value === 'alcohol',
+	() => drinkKind.value === 'coffee' || drinkKind.value === 'tea' || drinkKind.value === 'alcohol',
 )
 const drinkTypeOptions = computed(() => {
 	if (drinkTypesForKind.value.length) return drinkTypesForKind.value
 	if (drinkKind.value === 'alcohol') return []
-	return [{
-		id: '',
-		kind: drinkKind.value,
-		name: defaultDrinkTypeName(drinkKind.value),
-		irritant_ingredient: null,
-		irritant_reason: null,
-	}]
+	return [
+		{
+			id: '',
+			kind: drinkKind.value,
+			name: defaultDrinkTypeName(drinkKind.value),
+			irritant_ingredient: null,
+			irritant_reason: null,
+		},
+	]
 })
 const drinkTypeCreationHint = computed(() => {
 	if (!canCreateDrinkType.value || drinkTypesForKind.value.length) return ''
@@ -309,55 +251,43 @@ const drinkTypeNamePlaceholder = computed(() => {
 	return 'Наприклад, пиво чи вино'
 })
 const selectedDrinkType = computed(() =>
-	props.drinkTypes.find(
-		(type) => type.id === drinkTypeId.value && type.kind === drinkKind.value,
-	),
+	props.drinkTypes.find((type) => type.id === drinkTypeId.value && type.kind === drinkKind.value),
 )
 const selectedDrinkKindOption = computed(
-	() =>
-		drinkKindOptions.find((option) => option.value === drinkKind.value) ??
-		drinkKindOptions[0],
+	() => drinkKindOptions.find((option) => option.value === drinkKind.value) ?? drinkKindOptions[0],
 )
 const recentDrinkCards = computed(() =>
 	props.recentDrinks.map((preset) => {
 		const type =
-			props.drinkTypes.find(
-				(item) => item.id === preset.drinkTypeId && item.kind === preset.kind,
-			) ??
+			props.drinkTypes.find((item) => item.id === preset.drinkTypeId && item.kind === preset.kind) ??
 			props.drinkTypes.find(
 				(item) =>
 					item.kind === preset.kind &&
 					preset.name &&
-					normalizeDrinkTypeName(item.name).nameKey ===
-						normalizeDrinkTypeName(preset.name).nameKey,
+					normalizeDrinkTypeName(item.name).nameKey === normalizeDrinkTypeName(preset.name).nameKey,
 			)
-		const kindOption = drinkKindOptions.find(
-			(option) => option.value === preset.kind,
-		)
+		const kindOption = drinkKindOptions.find((option) => option.value === preset.kind)
 		return {
 			...preset,
 			key: `${preset.kind}:${preset.drinkTypeId ?? preset.name ?? ''}:${preset.volumeMl}`,
 			title:
 				preset.kind === 'water'
-					? kindOption?.label ?? 'Вода'
-					: type?.name ?? preset.name ?? defaultDrinkTypeName(preset.kind),
+					? (kindOption?.label ?? 'Вода')
+					: (type?.name ?? preset.name ?? defaultDrinkTypeName(preset.kind)),
 			icon: kindOption?.icon ?? CupSoda,
 		}
 	}),
 )
 const selectedRecentDrink = computed(() =>
-	recentDrinkCards.value.find(
-		(preset) => preset.key === selectedRecentDrinkKey.value,
-	),
+	recentDrinkCards.value.find((preset) => preset.key === selectedRecentDrinkKey.value),
 )
 const canSubmitDrink = computed(() => {
 	const selectedVolume = Number(volumeMl.value)
-	return Number.isFinite(selectedVolume)
-		&& selectedVolume > 0
-		&& (
-			drinkKind.value === 'water'
-			|| Boolean((selectedDrinkType.value?.name ?? drinkTypeName.value).trim())
-		)
+	return (
+		Number.isFinite(selectedVolume) &&
+		selectedVolume > 0 &&
+		(drinkKind.value === 'water' || Boolean((selectedDrinkType.value?.name ?? drinkTypeName.value).trim()))
+	)
 })
 
 function getDrinkDraftSnapshot(): DrinkDraftSnapshot {
@@ -372,19 +302,9 @@ function getDrinkDraftSnapshot(): DrinkDraftSnapshot {
 	}
 }
 
-watch(
-	[
-		drinkKind,
-		drinkTypeId,
-		drinkTypeName,
-		irritantMarked,
-		irritantIngredient,
-		irritantReason,
-	],
-	() => {
-		drinkDraftRevision.value += 1
-	},
-)
+watch([drinkKind, drinkTypeId, drinkTypeName, irritantMarked, irritantIngredient, irritantReason], () => {
+	drinkDraftRevision.value += 1
+})
 
 watch(
 	() => props.products,
@@ -423,10 +343,7 @@ watch(newProductUnit, (unit, previousUnit) => {
 })
 
 watch(matchingProducts, (matches) => {
-	if (
-		productId.value &&
-		!matches.some((product) => product.id === productId.value)
-	) {
+	if (productId.value && !matches.some((product) => product.id === productId.value)) {
 		productId.value = ''
 		quantity.value = ''
 		manualQuantity.value = false
@@ -445,11 +362,7 @@ async function loadPlateConsent() {
 		return
 	}
 	const supabase = useSupabaseClient()
-	const { data } = await supabase
-		.from('profiles')
-		.select('consent_photos')
-		.eq('id', userId)
-		.maybeSingle()
+	const { data } = await supabase.from('profiles').select('consent_photos').eq('id', userId).maybeSingle()
 	plateConsentGranted.value = data?.consent_photos === true
 	plateConsentRequired.value = !plateConsentGranted.value
 	plateConsentLoaded.value = true
@@ -489,10 +402,9 @@ function selectProduct(id: string, recentQuantity?: number) {
 	productId.value = id
 	const selectedQuantity = recentQuantity ?? product.quantity
 	quantity.value = selectedQuantity
-	manualQuantity.value = !getApproximatePortionQuantities(
-		product.quantity,
-		product.chars.unit ?? 'g',
-	).includes(selectedQuantity)
+	manualQuantity.value = !getApproximatePortionQuantities(product.quantity, product.chars.unit ?? 'g').includes(
+		selectedQuantity,
+	)
 	productSearch.value = ''
 }
 
@@ -516,8 +428,7 @@ async function startNewProduct() {
 	labelSuggestionNotice.value = ''
 	formError.value = ''
 	newProductRequestId.value =
-		globalThis.crypto?.randomUUID?.() ??
-		`product-${Date.now()}-${Math.random().toString(36).slice(2)}`
+		globalThis.crypto?.randomUUID?.() ?? `product-${Date.now()}-${Math.random().toString(36).slice(2)}`
 	creatingProduct.value = true
 	await nextTick()
 	newProductForm.value?.querySelector<HTMLInputElement>('input')?.focus()
@@ -578,8 +489,7 @@ async function analyzePlatePhoto(event: Event) {
 		const result = await requestPlateSuggestion(image)
 		plateSuggestions.value = result.dishes
 		if (!result.dishes.length) {
-			platePhotoError.value =
-				'Не вдалося впізнати страву. Спробуйте інше фото або ручний ввод.'
+			platePhotoError.value = 'Не вдалося впізнати страву. Спробуйте інше фото або ручний ввод.'
 		}
 	} catch (cause) {
 		const fetchError = cause as {
@@ -588,8 +498,7 @@ async function analyzePlatePhoto(event: Event) {
 			data?: { statusCode?: number; statusMessage?: string }
 			message?: string
 		}
-		const statusCode =
-			fetchError.statusCode ?? fetchError.status ?? fetchError.data?.statusCode
+		const statusCode = fetchError.statusCode ?? fetchError.status ?? fetchError.data?.statusCode
 		const message = fetchError.data?.statusMessage ?? fetchError.message ?? ''
 		plateConsentRequired.value = statusCode === 403 || message.includes('згоду')
 		platePhotoError.value = plateConsentRequired.value
@@ -639,6 +548,19 @@ async function analyzeLabelPhoto(event: Event) {
 		labelPhotoError.value = 'Фото занадто велике. Оберіть зображення до 12 МБ.'
 		return
 	}
+	const requestedDraft = {
+		name: newProductName.value,
+		unit: newProductUnit.value,
+		quantity: newProductQuantity.value,
+		composition: newProductComposition.value,
+		calories: newProductCalories.value,
+		proteins: newProductProteins.value,
+		fats: newProductFats.value,
+		carbs: newProductCarbs.value,
+		nutritionUnit: nutritionValueUnit.value,
+		packageSize: packageSizeDraft.value,
+		packageUnit: packageUnitDraft.value,
+	}
 	const requestId = ++labelSuggestionRequestId.value
 	labelPhotoPending.value = true
 	labelPhotoError.value = ''
@@ -648,6 +570,23 @@ async function analyzeLabelPhoto(event: Event) {
 		const image = await resizeImageForRecognition(file)
 		const suggestion: LabelSuggestion = await requestLabelSuggestion(image)
 		if (requestId !== labelSuggestionRequestId.value) return
+		if (
+			newProductName.value !== requestedDraft.name ||
+			newProductUnit.value !== requestedDraft.unit ||
+			newProductQuantity.value !== requestedDraft.quantity ||
+			newProductComposition.value !== requestedDraft.composition ||
+			newProductCalories.value !== requestedDraft.calories ||
+			newProductProteins.value !== requestedDraft.proteins ||
+			newProductFats.value !== requestedDraft.fats ||
+			newProductCarbs.value !== requestedDraft.carbs ||
+			nutritionValueUnit.value !== requestedDraft.nutritionUnit ||
+			packageSizeDraft.value !== requestedDraft.packageSize ||
+			packageUnitDraft.value !== requestedDraft.packageUnit
+		) {
+			labelPhotoError.value =
+				'Дані змінилися під час розпізнавання. Повторіть запит, щоб застосувати актуальну пропозицію.'
+			return
+		}
 		applyLabelSuggestion(suggestion)
 	} catch (cause) {
 		if (requestId !== labelSuggestionRequestId.value) return
@@ -657,8 +596,7 @@ async function analyzeLabelPhoto(event: Event) {
 			data?: { statusCode?: number; statusMessage?: string }
 			message?: string
 		}
-		const statusCode =
-			fetchError.statusCode ?? fetchError.status ?? fetchError.data?.statusCode
+		const statusCode = fetchError.statusCode ?? fetchError.status ?? fetchError.data?.statusCode
 		const message = fetchError.data?.statusMessage ?? fetchError.message ?? ''
 		labelConsentRequired.value = statusCode === 403 || message.includes('згоду')
 		labelPhotoError.value = labelConsentRequired.value
@@ -677,9 +615,7 @@ function applyLabelSuggestion(suggestion: LabelSuggestion) {
 	packageSizeDraft.value = suggestion.packageSize?.quantity ?? ''
 	packageUnitDraft.value = suggestion.packageSize?.unit ?? 'g'
 	const nutritionUnit = suggestion.nutritionUnit ?? suggestion.packageSize?.unit
-	nutritionValueUnit.value = suggestion.nutrition
-		? (nutritionUnit ?? null)
-		: null
+	nutritionValueUnit.value = suggestion.nutrition ? (nutritionUnit ?? null) : null
 	nutritionSuggestionNotice.value = ''
 	if (nutritionUnit) {
 		newProductUnit.value = nutritionUnit
@@ -696,8 +632,7 @@ function applyLabelSuggestion(suggestion: LabelSuggestion) {
 	plateSuggestions.value = []
 	labelSuggestionNotice.value = `Пропозицію заповнено · впевненість ${suggestion.confidence === 'high' ? 'висока' : suggestion.confidence === 'medium' ? 'середня' : 'низька'}. Перевірте назву, склад і кожне значення перед збереженням.`
 	if (!suggestion.nutrition) {
-		labelSuggestionNotice.value +=
-			' Харчову цінність не вдалося надійно прочитати.'
+		labelSuggestionNotice.value += ' Харчову цінність не вдалося надійно прочитати.'
 	}
 	if (!nutritionDetails.value) {
 		void nextTick(() => {
@@ -708,11 +643,12 @@ function applyLabelSuggestion(suggestion: LabelSuggestion) {
 	}
 }
 
-function applyPlateSuggestion(dish: PlateDishSuggestion) {
-	creatingProduct.value = true
+async function applyPlateSuggestion(dish: PlateDishSuggestion) {
+	await startNewProduct()
 	newProductName.value = dish.name
 	newProductUnit.value = 'g'
 	newProductQuantity.value = dish.portionGrams
+	manualNewProductQuantity.value = !newProductPortions.value.includes(dish.portionGrams)
 	newProductComposition.value = dish.ingredients.join(', ')
 	clearNewProductNutrition()
 	plateSuggestions.value = []
@@ -736,21 +672,19 @@ function defaultDrinkTypeName(kind: DrinkKind) {
 function getDefaultDrinkType(kind: DrinkKind) {
 	const recentPreset = props.recentDrinks.find((preset) => preset.kind === kind)
 	return (
-		props.drinkTypes.find(
-			(item) => item.id === recentPreset?.drinkTypeId && item.kind === kind,
-		) ??
+		props.drinkTypes.find((item) => item.id === recentPreset?.drinkTypeId && item.kind === kind) ??
 		props.drinkTypes.find(
 			(item) =>
 				item.kind === kind &&
 				recentPreset?.name &&
-				normalizeDrinkTypeName(item.name).nameKey ===
-					normalizeDrinkTypeName(recentPreset.name).nameKey,
+				normalizeDrinkTypeName(item.name).nameKey === normalizeDrinkTypeName(recentPreset.name).nameKey,
 		) ??
 		props.drinkTypes.find((item) => item.kind === kind)
 	)
 }
 
 function selectDrinkKind(kind: SelectableDrinkKind) {
+	if (drinkSelectionInitialized.value && drinkKind.value === kind) return
 	drinkKind.value = kind
 	creatingDrinkType.value = false
 	drinkError.value = ''
@@ -798,20 +732,14 @@ function cancelNewDrinkType() {
 
 function submitRecentDrink(preset: RecentDrinkPreset) {
 	const type =
-		props.drinkTypes.find(
-			(item) => item.id === preset.drinkTypeId && item.kind === preset.kind,
-		) ??
+		props.drinkTypes.find((item) => item.id === preset.drinkTypeId && item.kind === preset.kind) ??
 		props.drinkTypes.find(
 			(item) =>
 				item.kind === preset.kind &&
 				preset.name &&
-				normalizeDrinkTypeName(item.name).nameKey ===
-					normalizeDrinkTypeName(preset.name).nameKey,
+				normalizeDrinkTypeName(item.name).nameKey === normalizeDrinkTypeName(preset.name).nameKey,
 		)
-	const name =
-		preset.kind === 'water'
-			? null
-			: type?.name ?? preset.name ?? defaultDrinkTypeName(preset.kind)
+	const name = preset.kind === 'water' ? null : (type?.name ?? preset.name ?? defaultDrinkTypeName(preset.kind))
 	const irritant =
 		type?.irritant_ingredient && type.irritant_reason
 			? {
@@ -831,8 +759,7 @@ function submitRecentDrink(preset: RecentDrinkPreset) {
 }
 
 function selectRecentDrink(preset: RecentDrinkPreset) {
-	selectedRecentDrinkKey.value =
-		`${preset.kind}:${preset.drinkTypeId ?? preset.name ?? ''}:${preset.volumeMl}`
+	selectedRecentDrinkKey.value = `${preset.kind}:${preset.drinkTypeId ?? preset.name ?? ''}:${preset.volumeMl}`
 }
 
 function submitSelectedRecentDrink() {
@@ -840,16 +767,8 @@ function submitSelectedRecentDrink() {
 	if (preset) submitRecentDrink(preset)
 }
 
-function formatDrinkVolume(volumeMl: number) {
-	return volumeMl >= 1000
-		? `${formatNumber(volumeMl / 1000)} л`
-		: `${formatNumber(volumeMl)} мл`
-}
-
 function formatNumber(value: number) {
-	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(
-		value,
-	)
+	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(value)
 }
 
 function clearNewProductNutrition() {
@@ -898,11 +817,7 @@ async function suggestNewProductNutrition() {
 			unit: requestedUnit,
 			composition: composition.value,
 		})
-		if (
-			requestId !== nutritionSuggestionRequestId.value ||
-			!creatingProduct.value
-		)
-			return
+		if (requestId !== nutritionSuggestionRequestId.value || !creatingProduct.value) return
 		if (
 			newProductName.value.trim() !== name ||
 			newProductUnit.value !== requestedUnit ||
@@ -913,8 +828,7 @@ async function suggestNewProductNutrition() {
 			newProductFats.value !== requestedNutrition.fats ||
 			newProductCarbs.value !== requestedNutrition.carbs
 		) {
-			formError.value =
-				'Дані змінилися під час запиту. Повторіть запит, щоб отримати актуальну оцінку.'
+			formError.value = 'Дані змінилися під час запиту. Повторіть запит, щоб отримати актуальну оцінку.'
 			return
 		}
 		newProductCalories.value = String(suggestion.calories)
@@ -922,16 +836,12 @@ async function suggestNewProductNutrition() {
 		newProductFats.value = String(suggestion.fats)
 		newProductCarbs.value = String(suggestion.carbs)
 		nutritionValueUnit.value = requestedUnit
-		nutritionSuggestionNotice.value = getNutritionSuggestionNotice(
-			suggestion.confidence,
-		)
+		nutritionSuggestionNotice.value = getNutritionSuggestionNotice(suggestion.confidence)
 		if (nutritionDetails.value) nutritionDetails.value.open = true
 	} catch (cause) {
 		if (requestId === nutritionSuggestionRequestId.value) {
 			formError.value =
-				cause instanceof Error
-					? cause.message
-					: 'Не вдалося отримати пропозицію ШІ. Можна ввести значення вручну.'
+				cause instanceof Error ? cause.message : 'Не вдалося отримати пропозицію ШІ. Можна ввести значення вручну.'
 		}
 	} finally {
 		if (requestId === nutritionSuggestionRequestId.value) {
@@ -944,9 +854,7 @@ function submitFood() {
 	const selectedQuantity = Number(quantity.value)
 	if (
 		!selectedProduct.value ||
-		!props.products.some(
-			(product) => product.id === selectedProduct.value?.id,
-		) ||
+		!props.products.some((product) => product.id === selectedProduct.value?.id) ||
 		!Number.isFinite(selectedQuantity) ||
 		selectedQuantity <= 0
 	)
@@ -990,12 +898,8 @@ function submitNewProduct() {
 				: 'Перевірте довжину кожного компонента складу.'
 		return
 	}
-	const packageSize =
-		packageSizeDraft.value === '' ? null : Number(packageSizeDraft.value)
-	if (
-		packageSize !== null &&
-		(!Number.isFinite(packageSize) || packageSize <= 0)
-	) {
+	const packageSize = packageSizeDraft.value === '' ? null : Number(packageSizeDraft.value)
+	if (packageSize !== null && (!Number.isFinite(packageSize) || packageSize <= 0)) {
 		formError.value = 'Розмір упаковки має бути більшим за нуль.'
 		return
 	}
@@ -1032,19 +936,14 @@ function submitDrink() {
 		return
 	}
 
-	const normalizedName = normalizeDrinkTypeName(
-		selectedDrinkType.value?.name ?? drinkTypeName.value,
-	)
+	const normalizedName = normalizeDrinkTypeName(selectedDrinkType.value?.name ?? drinkTypeName.value)
 	if (!normalizedName.name) {
 		drinkError.value = 'Вкажіть назву виду напою.'
 		return
 	}
 	if (
-		!selectedDrinkType.value &&
-		props.drinkTypes.some(
-			(type) =>
-				normalizeDrinkTypeName(type.name).nameKey === normalizedName.nameKey,
-		)
+		creatingDrinkType.value &&
+		drinkTypesForKind.value.some((type) => normalizeDrinkTypeName(type.name).nameKey === normalizedName.nameKey)
 	) {
 		drinkError.value = 'Цей вид уже є у списку. Оберіть його вище.'
 		return
@@ -1093,9 +992,7 @@ function submitDrink() {
 				@click="selectMode('food')"
 			>
 				Їжа
-				<span class="mt-1 block text-xs font-normal text-muted-foreground"
-					>Записати продукт</span
-				>
+				<span class="mt-1 block text-xs font-normal text-muted-foreground">Записати продукт</span>
 			</button>
 			<button
 				type="button"
@@ -1105,9 +1002,7 @@ function submitDrink() {
 				@click="selectMode('drink')"
 			>
 				Напій
-				<span class="mt-1 block text-xs font-normal text-muted-foreground"
-					>Вода, кава, чай та інші напої</span
-				>
+				<span class="mt-1 block text-xs font-normal text-muted-foreground">Вода, кава, чай та інші напої</span>
 			</button>
 			<button
 				type="button"
@@ -1117,22 +1012,16 @@ function submitDrink() {
 				@click="selectMode('activity')"
 			>
 				Активність
-				<span class="mt-1 block text-xs font-normal text-muted-foreground"
-					>Тип і навантаження</span
-				>
+				<span class="mt-1 block text-xs font-normal text-muted-foreground">Тип і навантаження</span>
 			</button>
 		</div>
 
-		<section
-			v-if="mode === 'food' && !creatingProduct"
-			class="space-y-3 rounded-2xl border border-border p-3"
-		>
+		<section v-if="mode === 'food' && !creatingProduct" class="space-y-3 rounded-2xl border border-border p-3">
 			<div class="flex items-start justify-between gap-3">
 				<div>
 					<p class="text-sm font-semibold">Розпізнати тарілку</p>
 					<p class="mt-1 text-xs leading-5 text-muted-foreground">
-						Фото надійде до ШІ лише для пропозиції. Вибір і порцію потрібно
-						підтвердити.
+						Фото надійде до ШІ лише для пропозиції. Вибір і порцію потрібно підтвердити.
 					</p>
 				</div>
 				<label
@@ -1150,25 +1039,13 @@ function submitDrink() {
 					/>
 				</label>
 			</div>
-			<p
-				v-if="plateConsentLoaded && !plateConsentGranted"
-				class="text-sm text-amber-950"
-			>
+			<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
 				Для розпізнавання потрібно окреме підтвердження.
-				<NuxtLink
-					to="/account"
-					class="font-semibold underline underline-offset-2"
-				>
-					Надати згоду в акаунті
-				</NuxtLink>
+				<NuxtLink to="/account" class="font-semibold underline underline-offset-2"> Надати згоду в акаунті </NuxtLink>
 			</p>
 			<p v-if="platePhotoError" role="alert" class="text-sm text-destructive">
 				{{ platePhotoError }}
-				<NuxtLink
-					v-if="plateConsentRequired"
-					to="/account"
-					class="ml-1 inline underline underline-offset-2"
-				>
+				<NuxtLink v-if="plateConsentRequired" to="/account" class="ml-1 inline underline underline-offset-2">
 					Відкрити налаштування
 				</NuxtLink>
 			</p>
@@ -1182,22 +1059,11 @@ function submitDrink() {
 				>
 					<span class="block font-semibold">{{ dish.name }}</span>
 					<span class="mt-1 block text-xs text-muted-foreground">
-						{{ dish.portionLabel }} порція · ≈{{
-							formatNumber(dish.portionGrams)
-						}}
+						{{ dish.portionLabel }} порція · ≈{{ formatNumber(dish.portionGrams) }}
 						г · впевненість:
-						{{
-							dish.confidence === 'high'
-								? 'висока'
-								: dish.confidence === 'medium'
-									? 'середня'
-									: 'низька'
-						}}
+						{{ dish.confidence === 'high' ? 'висока' : dish.confidence === 'medium' ? 'середня' : 'низька' }}
 					</span>
-					<span
-						v-if="dish.ingredients.length"
-						class="mt-1 block text-xs text-muted-foreground"
-					>
+					<span v-if="dish.ingredients.length" class="mt-1 block text-xs text-muted-foreground">
 						{{ dish.ingredients.join(', ') }}
 					</span>
 				</button>
@@ -1216,22 +1082,16 @@ function submitDrink() {
 			<div>
 				<h3 class="font-semibold">Додати продукт та записати порцію</h3>
 				<p class="mt-1 text-sm text-muted-foreground">
-					Назва, одиниця виміру та кількість обов’язкові. Нову страву буде
-					збережено для наступних записів.
+					Назва, одиниця виміру та кількість обов’язкові. Нову страву буде збережено для наступних записів.
 				</p>
 			</div>
-			<form
-				ref="newProductForm"
-				class="space-y-3"
-				@submit.prevent="submitNewProduct"
-			>
+			<form ref="newProductForm" class="space-y-3" @submit.prevent="submitNewProduct">
 				<section class="space-y-3 rounded-2xl border border-border p-3">
 					<div class="flex items-start justify-between gap-3">
 						<div>
 							<p class="text-sm font-semibold">Розпізнати етикетку</p>
 							<p class="mt-1 text-xs leading-5 text-muted-foreground">
-								Назва, склад, харчова цінність і розмір упаковки — лише
-								пропозиція для перевірки.
+								Назва, склад, харчова цінність і розмір упаковки — лише пропозиція для перевірки.
 							</p>
 						</div>
 						<label
@@ -1249,29 +1109,15 @@ function submitDrink() {
 							/>
 						</label>
 					</div>
-					<p
-						v-if="plateConsentLoaded && !plateConsentGranted"
-						class="text-sm text-amber-950"
-					>
+					<p v-if="plateConsentLoaded && !plateConsentGranted" class="text-sm text-amber-950">
 						Для розпізнавання потрібна згода.
-						<NuxtLink
-							to="/account"
-							class="font-semibold underline underline-offset-2"
-						>
+						<NuxtLink to="/account" class="font-semibold underline underline-offset-2">
 							Надати згоду в акаунті
 						</NuxtLink>
 					</p>
-					<p
-						v-if="labelPhotoError"
-						role="alert"
-						class="text-sm text-destructive"
-					>
+					<p v-if="labelPhotoError" role="alert" class="text-sm text-destructive">
 						{{ labelPhotoError }}
-						<NuxtLink
-							v-if="labelConsentRequired"
-							to="/account"
-							class="ml-1 inline underline underline-offset-2"
-						>
+						<NuxtLink v-if="labelConsentRequired" to="/account" class="ml-1 inline underline underline-offset-2">
 							Відкрити налаштування
 						</NuxtLink>
 					</p>
@@ -1285,12 +1131,7 @@ function submitDrink() {
 				</section>
 				<label class="block space-y-1 text-sm font-medium">
 					<span>Назва продукту</span>
-					<Input
-						v-model="newProductName"
-						maxlength="120"
-						placeholder="Наприклад, млинці з сиром"
-						required
-					/>
+					<Input v-model="newProductName" maxlength="120" placeholder="Наприклад, млинці з сиром" required />
 				</label>
 				<div class="grid grid-cols-1 gap-3">
 					<label class="block space-y-1 text-sm font-medium">
@@ -1318,53 +1159,28 @@ function submitDrink() {
 							class="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 							@click="manualNewProductQuantity = !manualNewProductQuantity"
 						>
-							{{
-								manualNewProductQuantity
-									? 'Повернутися до порцій'
-									: 'Ввести вручну'
-							}}
+							{{ manualNewProductQuantity ? 'Повернутися до порцій' : 'Ввести вручну' }}
 						</button>
 					</div>
-					<label
-						v-if="manualNewProductQuantity"
-						class="block space-y-1.5 text-sm font-medium"
-					>
+					<label v-if="manualNewProductQuantity" class="block space-y-1.5 text-sm font-medium">
 						<span>Кількість, {{ newProductUnitLabel }}</span>
-						<Input
-							v-model="newProductQuantity"
-							type="number"
-							min="0.1"
-							step="any"
-							required
-							class="min-h-11"
-						/>
+						<Input v-model="newProductQuantity" type="number" min="0.1" step="any" required class="min-h-11" />
 					</label>
 					<template v-else>
-						<div
-							class="flex flex-wrap gap-2"
-							role="group"
-							aria-label="Приблизний розмір порції"
-						>
+						<div class="flex flex-wrap gap-2" role="group" aria-label="Приблизний розмір порції">
 							<button
 								v-for="portion in newProductPortions"
 								:key="portion"
 								type="button"
 								class="min-h-11 rounded-full border border-border px-3 py-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-								:class="
-									Number(newProductQuantity) === portion
-										? 'border-primary bg-primary/10 text-primary'
-										: ''
-								"
+								:class="Number(newProductQuantity) === portion ? 'border-primary bg-primary/10 text-primary' : ''"
 								:aria-pressed="Number(newProductQuantity) === portion"
 								@click="newProductQuantity = portion"
 							>
 								{{ formatNumber(portion) }} {{ newProductUnitLabel }}
 							</button>
 						</div>
-						<p
-							v-if="newProductQuantityIsCustom"
-							class="text-xs text-muted-foreground"
-						>
+						<p v-if="newProductQuantityIsCustom" class="text-xs text-muted-foreground">
 							Власне значення ·
 							{{ formatNumber(Number(newProductQuantity)) }}
 							{{ newProductUnitLabel }}
@@ -1383,15 +1199,10 @@ function submitDrink() {
 						:disabled="pending || nutritionSuggestionPending"
 						@click="suggestNewProductNutrition"
 					>
-						{{
-							nutritionSuggestionPending
-								? 'Запитуємо ШІ…'
-								: 'Запропонувати харчову цінність з ШІ'
-						}}
+						{{ nutritionSuggestionPending ? 'Запитуємо ШІ…' : 'Запропонувати харчову цінність з ШІ' }}
 					</Button>
 					<p class="text-xs text-muted-foreground">
-						ШІ запропонує оцінку для довідкової кількості. Перевірте та
-						відредагуйте значення перед збереженням.
+						ШІ запропонує оцінку для довідкової кількості. Перевірте та відредагуйте значення перед збереженням.
 					</p>
 					<p
 						v-if="nutritionSuggestionNotice"
@@ -1401,10 +1212,7 @@ function submitDrink() {
 						{{ nutritionSuggestionNotice }}
 					</p>
 				</div>
-				<details
-					ref="nutritionDetails"
-					class="rounded-lg border border-border px-3 py-2.5"
-				>
+				<details ref="nutritionDetails" class="rounded-lg border border-border px-3 py-2.5">
 					<summary
 						class="flex min-h-11 cursor-pointer items-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 					>
@@ -1425,13 +1233,7 @@ function submitDrink() {
 					<div class="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
 						<label class="block space-y-1 text-sm font-medium">
 							<span>Розмір упаковки, необов’язково</span>
-							<Input
-								v-model="packageSizeDraft"
-								type="number"
-								min="0.1"
-								step="any"
-								placeholder="Наприклад, 500"
-							/>
+							<Input v-model="packageSizeDraft" type="number" min="0.1" step="any" placeholder="Наприклад, 500" />
 						</label>
 						<label class="block space-y-1 text-sm font-medium">
 							<span>Од.</span>
@@ -1445,57 +1247,32 @@ function submitDrink() {
 						</label>
 					</div>
 					<p class="mt-2 text-xs text-muted-foreground">
-						На {{ newProductReferenceQuantity }} {{ newProductUnitLabel }}. Якщо
-						значення невідомі, залиште всі поля порожніми — ми не вважатимемо
-						калорійність страви нульовою.
+						На {{ newProductReferenceQuantity }} {{ newProductUnitLabel }}. Якщо значення невідомі, залиште всі поля
+						порожніми — ми не вважатимемо калорійність страви нульовою.
 					</p>
 					<div class="mt-3 grid grid-cols-2 gap-3">
 						<label class="space-y-1 text-sm">
 							<span class="block">Калорії, ккал</span>
-							<Input
-								v-model="newProductCalories"
-								type="text"
-								inputmode="decimal"
-								placeholder="Наприклад, 6,7"
-							/>
+							<Input v-model="newProductCalories" type="text" inputmode="decimal" placeholder="Наприклад, 6,7" />
 						</label>
 						<label class="space-y-1 text-sm">
 							<span class="block">Білки, г</span>
-							<Input
-								v-model="newProductProteins"
-								type="text"
-								inputmode="decimal"
-								placeholder="Наприклад, 6,7"
-							/>
+							<Input v-model="newProductProteins" type="text" inputmode="decimal" placeholder="Наприклад, 6,7" />
 						</label>
 						<label class="space-y-1 text-sm">
 							<span class="block">Жири, г</span>
-							<Input
-								v-model="newProductFats"
-								type="text"
-								inputmode="decimal"
-								placeholder="Наприклад, 6,7"
-							/>
+							<Input v-model="newProductFats" type="text" inputmode="decimal" placeholder="Наприклад, 6,7" />
 						</label>
 						<label class="space-y-1 text-sm">
 							<span class="block">Вуглеводи, г</span>
-							<Input
-								v-model="newProductCarbs"
-								type="text"
-								inputmode="decimal"
-								placeholder="Наприклад, 6,7"
-							/>
+							<Input v-model="newProductCarbs" type="text" inputmode="decimal" placeholder="Наприклад, 6,7" />
 						</label>
 					</div>
 				</details>
 				<p v-if="formError" role="alert" class="text-sm text-destructive">
 					{{ formError }}
 				</p>
-				<p
-					v-if="requestError"
-					role="alert"
-					class="text-sm text-destructive"
-				>
+				<p v-if="requestError" role="alert" class="text-sm text-destructive">
 					{{ requestError }}
 				</p>
 				<Button type="submit" class="min-h-11 w-full" :disabled="pending">
@@ -1504,25 +1281,15 @@ function submitDrink() {
 			</form>
 		</div>
 
-		<form
-			v-else-if="mode === 'food'"
-			class="space-y-3"
-			@submit.prevent="submitFood"
-		>
+		<form v-else-if="mode === 'food'" class="space-y-3" @submit.prevent="submitFood">
 			<div v-if="recentProducts.length" class="space-y-2">
 				<p class="text-sm font-medium">Нещодавно записували</p>
 				<div class="flex flex-wrap gap-2">
-					<div
-						v-for="entry in recentProducts"
-						:key="entry.product.id"
-						class="flex items-center gap-1"
-					>
+					<div v-for="entry in recentProducts" :key="entry.product.id" class="flex items-center gap-1">
 						<button
 							type="button"
 							class="min-h-11 rounded-full border border-border px-3 py-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-							:class="
-								productId === entry.product.id ? 'border-primary bg-muted' : ''
-							"
+							:class="productId === entry.product.id ? 'border-primary bg-muted' : ''"
 							:aria-pressed="productId === entry.product.id"
 							@click="selectProduct(entry.product.id, entry.quantity)"
 						>
@@ -1549,22 +1316,14 @@ function submitDrink() {
 			</div>
 			<label class="block space-y-1 text-sm font-medium">
 				<span>Знайти продукт</span>
-				<Input
-					v-model="productSearch"
-					type="search"
-					placeholder="Наприклад, яблуко"
-				/>
+				<Input v-model="productSearch" type="search" placeholder="Наприклад, яблуко" />
 			</label>
 			<div
 				class="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-1"
 				role="group"
 				aria-label="Продукти"
 			>
-				<div
-					v-for="product in matchingProducts"
-					:key="product.id"
-					class="flex gap-1"
-				>
+				<div v-for="product in matchingProducts" :key="product.id" class="flex gap-1">
 					<button
 						type="button"
 						:aria-pressed="productId === product.id"
@@ -1590,34 +1349,21 @@ function submitDrink() {
 						<span aria-hidden="true">i</span>
 					</button>
 				</div>
-				<p
-					v-if="!matchingProducts.length"
-					role="status"
-					class="px-3 py-2 text-sm text-muted-foreground"
-				>
+				<p v-if="!matchingProducts.length" role="status" class="px-3 py-2 text-sm text-muted-foreground">
 					Нічого не знайдено.
 				</p>
 			</div>
 			<div ref="addProductButtonContainer">
-				<Button
-					type="button"
-					variant="outline"
-					class="min-h-11 w-full"
-					:disabled="pending"
-					@click="startNewProduct"
-				>
+				<Button type="button" variant="outline" class="min-h-11 w-full" :disabled="pending" @click="startNewProduct">
 					Додати страву, якої немає у списку
 				</Button>
 			</div>
 			<p v-if="selectedProduct" class="text-sm text-muted-foreground">
-				<template v-if="selectedProduct.chars.nutritionKnown === false">
-					Харчову цінність поки не зазначено.
-				</template>
+				<template v-if="selectedProduct.chars.nutritionKnown === false"> Харчову цінність поки не зазначено. </template>
 				<template v-else>
 					Довідкове значення:
-					{{ formatNumber(selectedProduct.chars.calories) }} ккал за
-					{{ selectedProduct.quantity }} {{ unitLabel(selectedProduct) }} ·
-					орієнтовне значення
+					{{ formatNumber(selectedProduct.chars.calories) }} ккал за {{ selectedProduct.quantity }}
+					{{ unitLabel(selectedProduct) }} · орієнтовне значення
 				</template>
 			</p>
 			<Button
@@ -1647,39 +1393,18 @@ function submitDrink() {
 						{{ manualQuantity ? 'Повернутися до порцій' : 'Ввести вручну' }}
 					</button>
 				</div>
-				<label
-					v-if="manualQuantity || !selectedProductPortions.length"
-					class="block space-y-1.5 text-sm font-medium"
-				>
-					<span
-						>Кількість,
-						{{ selectedProduct ? unitLabel(selectedProduct) : 'г' }}</span
-					>
-					<Input
-						v-model="quantity"
-						type="number"
-						min="0.1"
-						step="any"
-						required
-						class="min-h-11"
-					/>
+				<label v-if="manualQuantity || !selectedProductPortions.length" class="block space-y-1.5 text-sm font-medium">
+					<span>Кількість, {{ selectedProduct ? unitLabel(selectedProduct) : 'г' }}</span>
+					<Input v-model="quantity" type="number" min="0.1" step="any" required class="min-h-11" />
 				</label>
 				<template v-else>
-					<div
-						class="flex flex-wrap gap-2"
-						role="group"
-						aria-label="Приблизний розмір порції"
-					>
+					<div class="flex flex-wrap gap-2" role="group" aria-label="Приблизний розмір порції">
 						<button
 							v-for="portion in selectedProductPortions"
 							:key="portion"
 							type="button"
 							class="min-h-11 rounded-full border border-border px-3 py-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-							:class="
-								Number(quantity) === portion
-									? 'border-primary bg-primary/10 text-primary'
-									: ''
-							"
+							:class="Number(quantity) === portion ? 'border-primary bg-primary/10 text-primary' : ''"
 							:aria-pressed="Number(quantity) === portion"
 							@click="quantity = portion"
 						>
@@ -1687,28 +1412,18 @@ function submitDrink() {
 							{{ selectedProduct ? unitLabel(selectedProduct) : '' }}
 						</button>
 					</div>
-					<p
-						v-if="quantityIsCustom && selectedProduct"
-						class="text-xs text-muted-foreground"
-					>
+					<p v-if="quantityIsCustom && selectedProduct" class="text-xs text-muted-foreground">
 						Власне значення · {{ formatNumber(Number(quantity)) }}
 						{{ unitLabel(selectedProduct) }}
 					</p>
-					<p v-else class="text-xs text-muted-foreground">
-						Порції приблизні.
-					</p>
+					<p v-else class="text-xs text-muted-foreground">Порції приблизні.</p>
 				</template>
 			</div>
 			<p v-if="preview" class="text-sm">
 				До щоденника буде записано приблизно
-				<strong>{{ formatNumber(preview.calories) }} ккал</strong> і
-				{{ formatNumber(preview.proteins) }} г білка.
+				<strong>{{ formatNumber(preview.calories) }} ккал</strong> і {{ formatNumber(preview.proteins) }} г білка.
 			</p>
-			<Button
-				type="submit"
-				class="min-h-11 w-full"
-				:disabled="pending || !selectedProduct"
-			>
+			<Button type="submit" class="min-h-11 w-full" :disabled="pending || !selectedProduct">
 				{{ pending ? 'Зберігаю...' : 'Записати їжу' }}
 			</Button>
 		</form>
@@ -1719,9 +1434,7 @@ function submitDrink() {
 					<div class="flex items-center justify-between gap-3">
 						<div>
 							<h3 class="text-sm font-bold">Недавні напої</h3>
-							<p class="mt-0.5 text-xs text-muted-foreground">
-								Оберіть напій, потім натисніть кнопку запису
-							</p>
+							<p class="mt-0.5 text-xs text-muted-foreground">Оберіть напій, потім натисніть кнопку запису</p>
 						</div>
 						<button
 							type="button"
@@ -1751,13 +1464,7 @@ function submitDrink() {
 							:disabled="pending"
 							@click="selectRecentDrink(preset)"
 						>
-							<component
-								:is="preset.icon"
-								:size="19"
-								:stroke-width="1.8"
-								class="text-primary"
-								aria-hidden="true"
-							/>
+							<component :is="preset.icon" :size="19" :stroke-width="1.8" class="text-primary" aria-hidden="true" />
 							<span class="mt-2 block w-full truncate text-sm font-semibold">
 								{{ preset.title }}
 							</span>
@@ -1790,9 +1497,7 @@ function submitDrink() {
 				<div class="flex items-center justify-between gap-3">
 					<div>
 						<h3 class="text-sm font-bold">Що п’єте?</h3>
-						<p class="mt-0.5 text-xs text-muted-foreground">
-							Оберіть напій і його об’єм
-						</p>
+						<p class="mt-0.5 text-xs text-muted-foreground">Оберіть напій і його об’єм</p>
 					</div>
 					<button
 						v-if="recentDrinkCards.length"
@@ -1824,22 +1529,14 @@ function submitDrink() {
 							:aria-pressed="drinkKind === option.value"
 							@click="selectDrinkKind(option.value)"
 						>
-							<component
-								:is="option.icon"
-								:size="20"
-								:stroke-width="1.8"
-								aria-hidden="true"
-							/>
+							<component :is="option.icon" :size="20" :stroke-width="1.8" aria-hidden="true" />
 							{{ option.label }}
 						</button>
 					</div>
 				</div>
 
 				<template v-if="drinkKind !== 'water'">
-					<div
-						v-if="drinkKind !== 'milk'"
-						class="space-y-2"
-					>
+					<div v-if="drinkKind !== 'milk'" class="space-y-2">
 						<p class="text-sm font-semibold">
 							{{ drinkKind === 'alcohol' ? 'Вид алкоголю' : 'Вид напою' }}
 						</p>
@@ -1854,15 +1551,11 @@ function submitDrink() {
 								type="button"
 								class="flex min-h-16 w-32 shrink-0 snap-start items-center gap-2 rounded-2xl border px-3 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 								:class="
-									!creatingDrinkType &&
-									(type.id ? drinkTypeId === type.id : !drinkTypeId)
+									!creatingDrinkType && (type.id ? drinkTypeId === type.id : !drinkTypeId)
 										? 'border-primary/50 bg-primary/10 text-primary'
 										: 'border-border bg-card hover:border-primary/40 hover:bg-muted'
 								"
-								:aria-pressed="
-									!creatingDrinkType &&
-									(type.id ? drinkTypeId === type.id : !drinkTypeId)
-								"
+								:aria-pressed="!creatingDrinkType && (type.id ? drinkTypeId === type.id : !drinkTypeId)"
 								@click="selectDrinkType(type)"
 							>
 								<component
@@ -1890,16 +1583,10 @@ function submitDrink() {
 								<span>Новий вид</span>
 							</button>
 						</div>
-						<p
-							v-if="drinkTypeCreationHint && !creatingDrinkType"
-							class="text-xs text-muted-foreground"
-						>
+						<p v-if="drinkTypeCreationHint && !creatingDrinkType" class="text-xs text-muted-foreground">
 							{{ drinkTypeCreationHint }}
 						</p>
-						<label
-							v-if="creatingDrinkType"
-							class="block space-y-1.5 text-sm font-medium"
-						>
+						<label v-if="creatingDrinkType" class="block space-y-1.5 text-sm font-medium">
 							<span>
 								{{ drinkTypeNameLabel }}
 							</span>
@@ -1924,35 +1611,19 @@ function submitDrink() {
 					</div>
 
 					<details class="group rounded-xl bg-muted/60 px-3 py-2">
-						<summary class="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium marker:hidden">
+						<summary
+							class="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium marker:hidden"
+						>
 							<span>Особиста помітка</span>
-							<span
-								v-if="irritantMarked"
-								class="text-xs font-semibold text-primary"
-							>
-								Є позначка
-							</span>
-							<span
-								v-else
-								class="text-xs text-muted-foreground group-open:hidden"
-							>
-								Необов’язково
-							</span>
+							<span v-if="irritantMarked" class="text-xs font-semibold text-primary"> Є позначка </span>
+							<span v-else class="text-xs text-muted-foreground group-open:hidden"> Необов’язково </span>
 						</summary>
 						<div class="space-y-3 pb-2 pt-1">
-							<label
-								class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"
-							>
-								<input
-									v-model="irritantMarked"
-									type="checkbox"
-									class="size-4 accent-primary"
-								>
+							<label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+								<input v-model="irritantMarked" type="checkbox" class="size-4 accent-primary" />
 								Позначити можливим подразником
 							</label>
-							<p class="text-sm text-muted-foreground">
-								Це особисте спостереження, не медичний висновок.
-							</p>
+							<p class="text-sm text-muted-foreground">Це особисте спостереження, не медичний висновок.</p>
 							<template v-if="irritantMarked">
 								<label class="block space-y-1 text-sm font-medium">
 									<span>Інгредієнт або компонент</span>
@@ -2001,12 +1672,7 @@ function submitDrink() {
 							:aria-pressed="Number(volumeMl) === preset.value"
 							@click="selectVolumePreset(preset.value)"
 						>
-							<component
-								:is="preset.icon"
-								:size="20"
-								:stroke-width="1.8"
-								aria-hidden="true"
-							/>
+							<component :is="preset.icon" :size="20" :stroke-width="1.8" aria-hidden="true" />
 							<span class="text-sm font-bold">
 								{{ formatDrinkVolume(preset.value) }}
 							</span>
@@ -2017,18 +1683,9 @@ function submitDrink() {
 					</div>
 					<label class="block space-y-1.5 text-sm font-medium">
 						<span>Або введіть об’єм вручну, мл</span>
-						<Input
-							v-model="volumeMl"
-							type="number"
-							min="1"
-							step="1"
-							required
-							class="min-h-11"
-						/>
+						<Input v-model="volumeMl" type="number" min="1" step="1" required class="min-h-11" />
 					</label>
-					<p class="text-xs leading-5 text-muted-foreground">
-						До цілі води зараховується лише чиста вода.
-					</p>
+					<p class="text-xs leading-5 text-muted-foreground">До цілі води зараховується лише чиста вода.</p>
 				</div>
 
 				<p v-if="drinkError" role="alert" class="text-sm text-destructive">
@@ -2037,11 +1694,7 @@ function submitDrink() {
 				<p v-if="requestError" role="alert" class="text-sm text-destructive">
 					{{ requestError }}
 				</p>
-				<Button
-					type="submit"
-					class="min-h-12 w-full"
-					:disabled="pending || !canSubmitDrink"
-				>
+				<Button type="submit" class="min-h-12 w-full" :disabled="pending || !canSubmitDrink">
 					{{
 						pending
 							? 'Зберігаємо…'
@@ -2049,15 +1702,11 @@ function submitDrink() {
 								? 'Вкажіть назву виду'
 								: drinkKind === 'alcohol' && !drinkTypeName.trim()
 									? 'Оберіть вид алкоголю'
-								: `Записати ${drinkKind === 'water' ? drinkLabel : selectedDrinkType?.name || drinkTypeName || drinkLabel}`
+									: `Записати ${drinkKind === 'water' ? drinkLabel : selectedDrinkType?.name || drinkTypeName || drinkLabel}`
 					}}
 				</Button>
 			</template>
 		</form>
-		<ActivityQuickLog
-			v-else
-			:pending="pending"
-			@save="emit('activity', $event)"
-		/>
+		<ActivityQuickLog v-else :pending="pending" @save="emit('activity', $event)" />
 	</section>
 </template>

@@ -1,10 +1,10 @@
 {
-  "extends": "./.nuxt/tsconfig.json",
-  "compilerOptions": {
-    "strict": true
-  },
-  "exclude": ["scripts/**", "supabase/functions/**"],
-  "vueCompilerOptions": {
-    "plugins": []
-  }
+	"extends": "./.nuxt/tsconfig.json",
+	"compilerOptions": {
+		"strict": true
+	},
+	"exclude": ["scripts/**", "supabase/functions/**"],
+	"vueCompilerOptions": {
+		"plugins": []
+	}
 }

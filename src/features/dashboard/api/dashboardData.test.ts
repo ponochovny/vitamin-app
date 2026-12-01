@@ -1,10 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import type { Database } from '~/src/shared/api/database'
-import {
-	fetchDashboardMoodEntriesForDate,
-	fetchRecentDrinks,
-} from './dashboardData'
+import { fetchDashboardMoodEntriesForDate, fetchRecentDrinks } from './dashboardData'
 
 function jsonResponse(body: unknown, status = 200) {
 	return new Response(JSON.stringify(body), {
@@ -21,17 +18,15 @@ function createSupabase(fetcher: typeof fetch) {
 
 describe('fetchDashboardMoodEntriesForDate', () => {
 	it('filters mood entries for the requested user and date', async () => {
-		const entries = [{
-			id: 'entry-1',
-			value: { period: 'day', mood: 4, label: 'Добре' },
-		}]
+		const entries = [
+			{
+				id: 'entry-1',
+				value: { period: 'day', mood: 4, label: 'Добре' },
+			},
+		]
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(entries))
 
-		const result = await fetchDashboardMoodEntriesForDate(
-			createSupabase(fetcher),
-			'user-1',
-			'2026-11-28',
-		)
+		const result = await fetchDashboardMoodEntriesForDate(createSupabase(fetcher), 'user-1', '2026-11-28')
 
 		expect(result).toEqual({ ok: true, data: entries })
 		const requestUrl = new URL(String(fetcher.mock.calls[0]?.[0]))
@@ -42,15 +37,9 @@ describe('fetchDashboardMoodEntriesForDate', () => {
 	})
 
 	it('returns an explicit failure when the request fails', async () => {
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-			jsonResponse({ message: 'Database unavailable' }, 500),
-		)
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ message: 'Database unavailable' }, 500))
 
-		const result = await fetchDashboardMoodEntriesForDate(
-			createSupabase(fetcher),
-			'user-1',
-			'2026-11-28',
-		)
+		const result = await fetchDashboardMoodEntriesForDate(createSupabase(fetcher), 'user-1', '2026-11-28')
 
 		expect(result).toEqual({
 			ok: false,
@@ -109,9 +98,7 @@ describe('fetchDashboardMoodEntriesForDate', () => {
 		})
 
 		it('returns an explicit failure when recent drinks cannot be loaded', async () => {
-			const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-				jsonResponse({ message: 'Database unavailable' }, 500),
-			)
+			const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ message: 'Database unavailable' }, 500))
 
 			const result = await fetchRecentDrinks(createSupabase(fetcher), 'user-1')
 

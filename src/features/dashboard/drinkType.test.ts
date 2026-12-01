@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-	getRecentDrinkPresets,
-	isDrinkDraftUnchanged,
-	isMarkableDrinkKind,
-	type DrinkDraftSnapshot,
-} from './drinkType'
+import { getRecentDrinkPresets, isDrinkDraftUnchanged, isMarkableDrinkKind, type DrinkDraftSnapshot } from './drinkType'
 
 describe('isMarkableDrinkKind', () => {
 	it('allows non-water drink categories', () => {
@@ -37,15 +32,19 @@ describe('isDrinkDraftUnchanged', () => {
 	})
 
 	it('rejects callbacks after type or annotation changes', () => {
-		expect(isDrinkDraftUnchanged(submitted, {
-			...submitted,
-			drinkTypeName: 'Кефір',
-		})).toBe(false)
-		expect(isDrinkDraftUnchanged(submitted, {
-			...submitted,
-			revision: 5,
-			irritantReason: 'Нова причина',
-		})).toBe(false)
+		expect(
+			isDrinkDraftUnchanged(submitted, {
+				...submitted,
+				drinkTypeName: 'Кефір',
+			}),
+		).toBe(false)
+		expect(
+			isDrinkDraftUnchanged(submitted, {
+				...submitted,
+				revision: 5,
+				irritantReason: 'Нова причина',
+			}),
+		).toBe(false)
 	})
 })
 

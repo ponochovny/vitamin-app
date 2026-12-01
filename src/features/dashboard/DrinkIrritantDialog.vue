@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { shallowRef, watch } from 'vue'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from '~/src/shared/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/src/shared/ui/dialog'
 import {
 	IRRITANT_INGREDIENT_MAX_LENGTH,
 	IRRITANT_REASON_MAX_LENGTH,
@@ -14,17 +8,20 @@ import {
 } from '~/src/entities/product/irritant'
 import type { DrinkTypeDetails } from './drinkType'
 
-const props = withDefaults(defineProps<{
-	open: boolean
-	drink: DrinkTypeDetails | null
-	editable?: boolean
-	pending?: boolean
-	requestError?: string
-}>(), {
-	editable: false,
-	pending: false,
-	requestError: '',
-})
+const props = withDefaults(
+	defineProps<{
+		open: boolean
+		drink: DrinkTypeDetails | null
+		editable?: boolean
+		pending?: boolean
+		requestError?: string
+	}>(),
+	{
+		editable: false,
+		pending: false,
+		requestError: '',
+	},
+)
 
 const emit = defineEmits<{
 	'update:open': [open: boolean]
@@ -49,10 +46,7 @@ watch(
 )
 
 function saveAnnotation() {
-	if (
-		irritantMarked.value
-		&& (!irritantIngredient.value.trim() || !irritantReason.value.trim())
-	) {
+	if (irritantMarked.value && (!irritantIngredient.value.trim() || !irritantReason.value.trim())) {
 		formError.value = 'Укажіть компонент і пояснення.'
 		return
 	}
@@ -63,9 +57,7 @@ function saveAnnotation() {
 	)
 	if (!result.valid) {
 		formError.value =
-			result.reason === 'incomplete'
-				? 'Укажіть компонент і пояснення.'
-				: 'Перевірте довжину полів помітки.'
+			result.reason === 'incomplete' ? 'Укажіть компонент і пояснення.' : 'Перевірте довжину полів помітки.'
 		return
 	}
 	formError.value = ''
@@ -79,20 +71,14 @@ function saveAnnotation() {
 			<DialogHeader v-if="drink">
 				<DialogTitle>{{ drink.name }}</DialogTitle>
 				<DialogDescription>
-					Помітка застосовується до всіх записів цього виду. Це особисте
-					спостереження, а не медичний висновок.
+					Помітка застосовується до всіх записів цього виду. Це особисте спостереження, а не медичний висновок.
 				</DialogDescription>
 			</DialogHeader>
 			<form v-if="editable && drink" class="space-y-4" @submit.prevent="saveAnnotation">
 				<fieldset class="space-y-3 rounded-xl border border-border p-3">
 					<legend class="px-1 text-sm font-semibold">Особиста помітка</legend>
 					<label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
-						<input
-							v-model="irritantMarked"
-							type="checkbox"
-							:disabled="pending"
-							class="size-4 accent-primary"
-						>
+						<input v-model="irritantMarked" type="checkbox" :disabled="pending" class="size-4 accent-primary" />
 						Позначити можливим подразником
 					</label>
 					<template v-if="irritantMarked">
@@ -104,7 +90,7 @@ function saveAnnotation() {
 								:maxlength="IRRITANT_INGREDIENT_MAX_LENGTH"
 								:disabled="pending"
 								class="h-11 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-							>
+							/>
 						</label>
 						<label class="block space-y-1 text-sm font-medium">
 							<span>Чому позначено</span>
@@ -133,9 +119,7 @@ function saveAnnotation() {
 				aria-labelledby="drink-irritant-heading"
 				class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
 			>
-				<h2 id="drink-irritant-heading" class="font-semibold">
-					Можливий подразник
-				</h2>
+				<h2 id="drink-irritant-heading" class="font-semibold">Можливий подразник</h2>
 				<dl class="mt-3 space-y-2 text-sm">
 					<div>
 						<dt class="font-semibold">Інгредієнт або компонент</dt>

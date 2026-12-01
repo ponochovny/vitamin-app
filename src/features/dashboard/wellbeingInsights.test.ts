@@ -64,12 +64,14 @@ describe('buildWellbeingInsights', () => {
 	})
 
 	it('returns insufficient coincidence data for short histories', () => {
-		const result = buildWellbeingInsights([{
-			date: '2026-11-26',
-			moods: { morning: { score: 4 } },
-			sleep: null,
-			calories: 0,
-		}])
+		const result = buildWellbeingInsights([
+			{
+				date: '2026-11-26',
+				moods: { morning: { score: 4 } },
+				sleep: null,
+				calories: 0,
+			},
+		])
 		expect(result.sleepMoodComparison).toBeNull()
 		expect(result.sleepAverageMinutes).toBeNull()
 		expect(result.foodAverageCalories).toBeNull()

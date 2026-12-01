@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef, watch } from 'vue'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from '~/src/shared/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/src/shared/ui/dialog'
 import type { FoodProductInfo, LoggedFoodInfo } from './foodProduct'
 import { parseDecimalInput } from '~/src/shared/numbers'
 import {
@@ -17,10 +11,7 @@ import {
 	parseProductComposition,
 	parseProductIrritant,
 } from '~/src/entities/product/irritant'
-import {
-	getNutritionSuggestionNotice,
-	requestNutritionSuggestion,
-} from '~/src/entities/product/api/suggestNutrition'
+import { getNutritionSuggestionNotice, requestNutritionSuggestion } from '~/src/entities/product/api/suggestNutrition'
 
 const props = defineProps<{
 	open: boolean
@@ -47,9 +38,7 @@ const irritantMarked = shallowRef(false)
 const irritantIngredientDraft = shallowRef('')
 const irritantReasonDraft = shallowRef('')
 const compositionDraft = shallowRef('')
-const draft = reactive<
-	Record<'calories' | 'proteins' | 'fats' | 'carbs', string>
->({
+const draft = reactive<Record<'calories' | 'proteins' | 'fats' | 'carbs', string>>({
 	calories: '',
 	proteins: '',
 	fats: '',
@@ -68,15 +57,10 @@ const nutrientLabels = [
 ] as const
 
 const nutritionInputsRequired = computed(
-	() =>
-		props.product?.chars.nutritionKnown !== false ||
-		nutrientLabels.some(({ key }) => draft[key].trim() !== ''),
+	() => props.product?.chars.nutritionKnown !== false || nutrientLabels.some(({ key }) => draft[key].trim() !== ''),
 )
 const matchingIrritantComponents = computed(() =>
-	findMatchingIrritantComponents(
-		props.product?.composition,
-		props.product?.irritant_ingredient,
-	),
+	findMatchingIrritantComponents(props.product?.composition, props.product?.irritant_ingredient),
 )
 
 function unitLabel(unit: FoodProductInfo['chars']['unit'] | undefined) {
@@ -84,9 +68,7 @@ function unitLabel(unit: FoodProductInfo['chars']['unit'] | undefined) {
 }
 
 function formatNumber(value: number) {
-	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(
-		value,
-	)
+	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(value)
 }
 
 function startEditing() {
@@ -97,10 +79,7 @@ function startEditing() {
 	irritantReasonDraft.value = props.product.irritant_reason ?? ''
 	compositionDraft.value = (props.product.composition ?? []).join(', ')
 	for (const { key } of nutrientLabels) {
-		draft[key] =
-			props.product.chars.nutritionKnown === false
-				? ''
-				: String(props.product.chars[key])
+		draft[key] = props.product.chars.nutritionKnown === false ? '' : String(props.product.chars[key])
 	}
 	editError.value = ''
 	editSuccess.value = ''
@@ -160,8 +139,7 @@ async function suggestNutrition() {
 			unit: product.chars.unit ?? 'g',
 			composition: composition.value,
 		})
-		if (requestId !== nutritionSuggestionRequestId.value || !editing.value)
-			return
+		if (requestId !== nutritionSuggestionRequestId.value || !editing.value) return
 		const currentProduct = props.product
 		if (
 			nameDraft.value.trim() !== name ||
@@ -171,23 +149,18 @@ async function suggestNutrition() {
 			currentProduct.quantity !== product.quantity ||
 			(currentProduct.chars.unit ?? 'g') !== (product.chars.unit ?? 'g')
 		) {
-			editError.value =
-				'Дані змінилися під час запиту. Повторіть запит, щоб отримати актуальну оцінку.'
+			editError.value = 'Дані змінилися під час запиту. Повторіть запит, щоб отримати актуальну оцінку.'
 			return
 		}
 		draft.calories = String(suggestion.calories)
 		draft.proteins = String(suggestion.proteins)
 		draft.fats = String(suggestion.fats)
 		draft.carbs = String(suggestion.carbs)
-		nutritionSuggestionNotice.value = getNutritionSuggestionNotice(
-			suggestion.confidence,
-		)
+		nutritionSuggestionNotice.value = getNutritionSuggestionNotice(suggestion.confidence)
 	} catch (cause) {
 		if (requestId !== nutritionSuggestionRequestId.value) return
 		editError.value =
-			cause instanceof Error
-				? cause.message
-				: 'Не вдалося отримати пропозицію ШІ. Можна ввести значення вручну.'
+			cause instanceof Error ? cause.message : 'Не вдалося отримати пропозицію ШІ. Можна ввести значення вручну.'
 	} finally {
 		if (requestId === nutritionSuggestionRequestId.value) {
 			nutritionSuggestionPending.value = false
@@ -198,8 +171,7 @@ async function suggestNutrition() {
 async function saveNutrition() {
 	const product = props.product
 	const userId = user.value?.sub
-	if (!product || !userId || pending.value || nutritionSuggestionPending.value)
-		return
+	if (!product || !userId || pending.value || nutritionSuggestionPending.value) return
 	const name = nameDraft.value.trim()
 	if (!name) {
 		editError.value = 'Вкажіть назву продукту.'
@@ -212,17 +184,10 @@ async function saveNutrition() {
 		fats: parseDecimalInput(draft.fats),
 		carbs: parseDecimalInput(draft.carbs),
 	}
-	const hasNutritionDraft = nutrientLabels.some(
-		({ key }) => draft[key].trim() !== '',
-	)
+	const hasNutritionDraft = nutrientLabels.some(({ key }) => draft[key].trim() !== '')
 	if (
 		(product.chars.nutritionKnown !== false || hasNutritionDraft) &&
-		nutrientLabels.some(
-			({ key }) =>
-				!String(draft[key]).trim() ||
-				!Number.isFinite(values[key]) ||
-				values[key] < 0,
-		)
+		nutrientLabels.some(({ key }) => !String(draft[key]).trim() || !Number.isFinite(values[key]) || values[key] < 0)
 	) {
 		editError.value = 'Вкажіть невід’ємні числові значення для всіх полів.'
 		return
@@ -251,9 +216,7 @@ async function saveNutrition() {
 	pending.value = true
 	editError.value = ''
 	editSuccess.value = ''
-	const updatedChars = hasNutritionDraft
-		? { ...product.chars, ...values, nutritionKnown: true }
-		: product.chars
+	const updatedChars = hasNutritionDraft ? { ...product.chars, ...values, nutritionKnown: true } : product.chars
 	const { data, error } = await supabase
 		.from('products')
 		.update({
@@ -265,9 +228,7 @@ async function saveNutrition() {
 				carbs: updatedChars.carbs,
 				...(updatedChars.vitamins ? { vitamins: updatedChars.vitamins } : {}),
 				...(updatedChars.unit ? { unit: updatedChars.unit } : {}),
-				...(updatedChars.nutritionKnown !== undefined
-					? { nutritionKnown: updatedChars.nutritionKnown }
-					: {}),
+				...(updatedChars.nutritionKnown !== undefined ? { nutritionKnown: updatedChars.nutritionKnown } : {}),
 			},
 			composition: compositionResult.value,
 			irritant_ingredient: irritantResult.value?.ingredient ?? null,
@@ -275,15 +236,12 @@ async function saveNutrition() {
 		})
 		.eq('id', product.id)
 		.eq('user_id', userId)
-		.select(
-			'id, name, quantity, package_size, package_unit, composition, irritant_ingredient, irritant_reason',
-		)
+		.select('id, name, quantity, package_size, package_unit, composition, irritant_ingredient, irritant_reason')
 		.maybeSingle()
 	pending.value = false
 
 	if (error || !data) {
-		editError.value =
-			'Не вдалося зберегти зміни. Перевірте з’єднання та спробуйте ще раз.'
+		editError.value = 'Не вдалося зберегти зміни. Перевірте з’єднання та спробуйте ще раз.'
 		return
 	}
 
@@ -292,17 +250,14 @@ async function saveNutrition() {
 		name: data.name,
 		quantity: Number(data.quantity),
 		package_size: data.package_size === null ? null : Number(data.package_size),
-		package_unit: data.package_unit === 'g' || data.package_unit === 'ml'
-			? data.package_unit
-			: null,
+		package_unit: data.package_unit === 'g' || data.package_unit === 'ml' ? data.package_unit : null,
 		chars: updatedChars,
 		composition: data.composition ?? compositionResult.value,
 		irritant_ingredient: data.irritant_ingredient,
 		irritant_reason: data.irritant_reason,
 	})
 	editing.value = false
-	editSuccess.value =
-		'Зміни збережено. Записи цього продукту в журналі перераховано.'
+	editSuccess.value = 'Зміни збережено. Записи цього продукту в журналі перераховано.'
 }
 </script>
 
@@ -312,11 +267,10 @@ async function saveNutrition() {
 			<DialogHeader v-if="product">
 				<DialogTitle>{{ product.name }}</DialogTitle>
 				<DialogDescription>
-					Довідкові значення на {{ formatNumber(product.quantity) }}
-					{{ unitLabel(product.chars.unit) }}. Вони можуть бути приблизними.
+					Довідкові значення на {{ formatNumber(product.quantity) }} {{ unitLabel(product.chars.unit) }}. Вони можуть
+					бути приблизними.
 					<span v-if="product.package_size && product.package_unit">
-						Розмір упаковки: {{ formatNumber(product.package_size) }}
-						{{ unitLabel(product.package_unit) }}.
+						Розмір упаковки: {{ formatNumber(product.package_size) }} {{ unitLabel(product.package_unit) }}.
 					</span>
 				</DialogDescription>
 			</DialogHeader>
@@ -327,9 +281,7 @@ async function saveNutrition() {
 					aria-labelledby="irritant-note-heading"
 					class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
 				>
-					<h3 id="irritant-note-heading" class="font-semibold">
-						Можливий подразник
-					</h3>
+					<h3 id="irritant-note-heading" class="font-semibold">Можливий подразник</h3>
 					<p class="mt-1 text-sm">Особиста помітка, а не медична оцінка.</p>
 					<dl class="mt-3 space-y-2 text-sm">
 						<div>
@@ -347,10 +299,7 @@ async function saveNutrition() {
 					</dl>
 				</section>
 
-				<section
-					v-if="product.composition?.length"
-					aria-labelledby="composition-heading"
-				>
+				<section v-if="product.composition?.length" aria-labelledby="composition-heading">
 					<h3 id="composition-heading" class="text-sm font-semibold">Склад</h3>
 					<ul class="mt-2 flex flex-wrap gap-2">
 						<li
@@ -382,11 +331,7 @@ async function saveNutrition() {
 							Редагувати
 						</Button>
 					</div>
-					<form
-						v-if="editing"
-						class="mt-3 space-y-3"
-						@submit.prevent="saveNutrition"
-					>
+					<form v-if="editing" class="mt-3 space-y-3" @submit.prevent="saveNutrition">
 						<div class="space-y-2">
 							<Button
 								type="button"
@@ -395,15 +340,11 @@ async function saveNutrition() {
 								:disabled="pending || nutritionSuggestionPending"
 								@click="suggestNutrition"
 							>
-								{{
-									nutritionSuggestionPending
-										? 'Запитуємо ШІ…'
-										: 'Запропонувати харчову цінність з ШІ'
-								}}
+								{{ nutritionSuggestionPending ? 'Запитуємо ШІ…' : 'Запропонувати харчову цінність з ШІ' }}
 							</Button>
 							<p class="text-xs text-muted-foreground">
-								Пропозиція розраховується для довідкової кількості та одиниці
-								виміру цього продукту. Перевірте значення перед збереженням.
+								Пропозиція розраховується для довідкової кількості та одиниці виміру цього продукту. Перевірте значення
+								перед збереженням.
 							</p>
 							<p
 								v-if="nutritionSuggestionNotice"
@@ -430,16 +371,10 @@ async function saveNutrition() {
 							</span>
 						</label>
 						<p class="text-sm text-muted-foreground">
-							Вкажіть значення для {{ formatNumber(product.quantity) }}
-							{{ unitLabel(product.chars.unit) }} — саме така кількість є
-							довідковою для цього продукту. Дробові значення вводьте через кому
-							або крапку.
+							Вкажіть значення для {{ formatNumber(product.quantity) }} {{ unitLabel(product.chars.unit) }} — саме така
+							кількість є довідковою для цього продукту. Дробові значення вводьте через кому або крапку.
 						</p>
-						<label
-							v-for="nutrient in nutrientLabels"
-							:key="nutrient.key"
-							class="block space-y-1 text-sm font-medium"
-						>
+						<label v-for="nutrient in nutrientLabels" :key="nutrient.key" class="block space-y-1 text-sm font-medium">
 							<span>{{ nutrient.label }}, {{ nutrient.unit }}</span>
 							<Input
 								v-model="draft[nutrient.key]"
@@ -451,22 +386,12 @@ async function saveNutrition() {
 							/>
 						</label>
 						<fieldset class="space-y-3 rounded-xl border border-border p-3">
-							<legend class="px-1 text-sm font-semibold">
-								Особиста помітка
-							</legend>
-							<label
-								class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"
-							>
-								<input
-									v-model="irritantMarked"
-									type="checkbox"
-									class="size-4 accent-primary"
-								>
+							<legend class="px-1 text-sm font-semibold">Особиста помітка</legend>
+							<label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+								<input v-model="irritantMarked" type="checkbox" class="size-4 accent-primary" />
 								Позначити можливим подразником
 							</label>
-							<p class="text-sm text-muted-foreground">
-								Помітку бачите лише ви. Вона не є медичним висновком.
-							</p>
+							<p class="text-sm text-muted-foreground">Помітку бачите лише ви. Вона не є медичним висновком.</p>
 							<template v-if="irritantMarked">
 								<label class="block space-y-1 text-sm font-medium">
 									<span>Інгредієнт</span>
@@ -493,10 +418,7 @@ async function saveNutrition() {
 							{{ editError }}
 						</p>
 						<div class="flex gap-2">
-							<Button
-								type="submit"
-								:disabled="pending || nutritionSuggestionPending"
-							>
+							<Button type="submit" :disabled="pending || nutritionSuggestionPending">
 								{{ pending ? 'Зберігаємо…' : 'Зберегти' }}
 							</Button>
 							<Button
@@ -543,15 +465,8 @@ async function saveNutrition() {
 						{{ formatNumber(logged.quantity) }}
 						{{ unitLabel(product.chars.unit) }}
 					</p>
-					<dl
-						v-if="product.chars.nutritionKnown !== false"
-						class="mt-2 grid grid-cols-2 gap-2"
-					>
-						<div
-							v-for="nutrient in nutrientLabels"
-							:key="nutrient.key"
-							class="rounded-xl bg-muted/60 px-3 py-2.5"
-						>
+					<dl v-if="product.chars.nutritionKnown !== false" class="mt-2 grid grid-cols-2 gap-2">
+						<div v-for="nutrient in nutrientLabels" :key="nutrient.key" class="rounded-xl bg-muted/60 px-3 py-2.5">
 							<dt class="text-xs text-muted-foreground">
 								{{ nutrient.label }}
 							</dt>

@@ -1,8 +1,7 @@
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504])
 const RETRY_DELAYS_MS = [500, 1500] as const
 
-const delay = (milliseconds: number) =>
-	new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
+const delay = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 
 export async function requestGeminiWithRetry(
 	request: () => Promise<Response>,
@@ -11,10 +10,7 @@ export async function requestGeminiWithRetry(
 	for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
 		try {
 			const response = await request()
-			if (
-				!RETRYABLE_STATUSES.has(response.status)
-				|| attempt === RETRY_DELAYS_MS.length
-			) {
+			if (!RETRYABLE_STATUSES.has(response.status) || attempt === RETRY_DELAYS_MS.length) {
 				return response
 			}
 			console.warn('[nutrition-suggestion] Retrying transient Gemini response', {

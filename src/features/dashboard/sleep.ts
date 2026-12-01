@@ -36,9 +36,7 @@ export function calculateSleepDurationMinutes(bedtime: string, wakeTime: string)
 	if (!isTime(bedtime) || !isTime(wakeTime)) return null
 	const bedtimeMinutes = toMinutes(bedtime)
 	const wakeMinutes = toMinutes(wakeTime)
-	const duration = wakeMinutes >= bedtimeMinutes
-		? wakeMinutes - bedtimeMinutes
-		: 24 * 60 - bedtimeMinutes + wakeMinutes
+	const duration = wakeMinutes >= bedtimeMinutes ? wakeMinutes - bedtimeMinutes : 24 * 60 - bedtimeMinutes + wakeMinutes
 	return duration > 0 && duration <= 24 * 60 ? duration : null
 }
 

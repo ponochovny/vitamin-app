@@ -22,30 +22,19 @@ describe('parseProductIrritant', () => {
 		})
 
 		it('rejects components that are too long', () => {
-			expect(
-				parseProductComposition('а'.repeat(PRODUCT_COMPOSITION_MAX_LENGTH + 1)),
-			).toEqual({ valid: false, reason: 'too-long' })
+			expect(parseProductComposition('а'.repeat(PRODUCT_COMPOSITION_MAX_LENGTH + 1))).toEqual({
+				valid: false,
+				reason: 'too-long',
+			})
 		})
 
 		it('lists composition components that match a personal irritant', () => {
-			expect(
-				findMatchingIrritantComponents(
-					['Овес', 'Сухе молоко', 'Сіль'],
-					'молоко',
-				),
-			).toEqual(['Сухе молоко'])
+			expect(findMatchingIrritantComponents(['Овес', 'Сухе молоко', 'Сіль'], 'молоко')).toEqual(['Сухе молоко'])
 		})
 
 		it('matches whole words and contiguous phrases, not substrings', () => {
-			expect(
-				findMatchingIrritantComponents(
-					['Порошок сухе молоко'],
-					'сухе молоко',
-				),
-			).toEqual(['Порошок сухе молоко'])
-			expect(findMatchingIrritantComponents(['молоко'], 'Сухе молоко')).toEqual([
-				'молоко',
-			])
+			expect(findMatchingIrritantComponents(['Порошок сухе молоко'], 'сухе молоко')).toEqual(['Порошок сухе молоко'])
+			expect(findMatchingIrritantComponents(['молоко'], 'Сухе молоко')).toEqual(['молоко'])
 			expect(findMatchingIrritantComponents(['Барбарис'], 'рис')).toEqual([])
 		})
 
@@ -55,15 +44,8 @@ describe('parseProductIrritant', () => {
 		})
 
 		it('preserves comma and English and splitting', () => {
-			expect(
-				findMatchingIrritantComponents(
-					['milk', 'oats', 'and'],
-					'milk and oats',
-				),
-			).toEqual(['milk', 'oats'])
-			expect(
-				findMatchingIrritantComponents(['milk', 'oats'], 'milk, oats'),
-			).toEqual(['milk', 'oats'])
+			expect(findMatchingIrritantComponents(['milk', 'oats', 'and'], 'milk and oats')).toEqual(['milk', 'oats'])
+			expect(findMatchingIrritantComponents(['milk', 'oats'], 'milk, oats')).toEqual(['milk', 'oats'])
 		})
 	})
 
@@ -82,17 +64,13 @@ describe('parseProductIrritant', () => {
 	})
 
 	it('rejects values exceeding their field limits', () => {
-		expect(
-			parseProductIrritant(
-				'a'.repeat(IRRITANT_INGREDIENT_MAX_LENGTH + 1),
-				'Причина',
-			),
-		).toEqual({ valid: false, reason: 'too-long' })
-		expect(
-			parseProductIrritant(
-				'Інгредієнт',
-				'a'.repeat(IRRITANT_REASON_MAX_LENGTH + 1),
-			),
-		).toEqual({ valid: false, reason: 'too-long' })
+		expect(parseProductIrritant('a'.repeat(IRRITANT_INGREDIENT_MAX_LENGTH + 1), 'Причина')).toEqual({
+			valid: false,
+			reason: 'too-long',
+		})
+		expect(parseProductIrritant('Інгредієнт', 'a'.repeat(IRRITANT_REASON_MAX_LENGTH + 1))).toEqual({
+			valid: false,
+			reason: 'too-long',
+		})
 	})
 })

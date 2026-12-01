@@ -11,17 +11,11 @@ import {
 	type SleepEntry,
 	type DrinkLog,
 } from '../api/fetchHistoryData'
-import {
-	normalizeMoodPeriodSettings,
-	type MoodPeriodSettings,
-} from '../../dashboard/moodPeriods'
+import { normalizeMoodPeriodSettings, type MoodPeriodSettings } from '../../dashboard/moodPeriods'
 
 const HISTORY_CACHE_TTL_MS = 5 * 60 * 1000
 
-export function useHistoryData(
-	supabase: SupabaseClient<Database>,
-	userId: Readonly<Ref<string | null>>,
-) {
+export function useHistoryData(supabase: SupabaseClient<Database>, userId: Readonly<Ref<string | null>>) {
 	const loading = shallowRef(true)
 	const refreshing = shallowRef(false)
 	const error = shallowRef('')
@@ -31,14 +25,9 @@ export function useHistoryData(
 	const moodEntries = shallowRef<MoodEntry[]>([])
 	const sleepEntries = shallowRef<SleepEntry[]>([])
 	const reactions = shallowRef<ReactionObservation[]>([])
-	const moodPeriodSettings = shallowRef<MoodPeriodSettings>(
-		normalizeMoodPeriodSettings(null),
-	)
+	const moodPeriodSettings = shallowRef<MoodPeriodSettings>(normalizeMoodPeriodSettings(null))
 	let loadGeneration = 0
-	const historyCache = useState<Record<string, HistorySnapshot>>(
-		'history-cache',
-		() => ({}),
-	)
+	const historyCache = useState<Record<string, HistorySnapshot>>('history-cache', () => ({}))
 
 	async function onUserChanged() {
 		const id = userId.value
@@ -64,11 +53,7 @@ export function useHistoryData(
 
 		const cached = historyCache.value[id]
 		moodSettingsError.value = ''
-		if (
-			!force
-			&& cached
-			&& Date.now() - cached.cachedAt < HISTORY_CACHE_TTL_MS
-		) {
+		if (!force && cached && Date.now() - cached.cachedAt < HISTORY_CACHE_TTL_MS) {
 			if (userId.value !== id || loadGeneration !== requestGeneration) return
 			restoreSnapshot(cached)
 			loading.value = false
@@ -144,9 +129,7 @@ export function useHistoryData(
 		moodEntries.value = snapshot.moodEntries
 		sleepEntries.value = snapshot.sleepEntries ?? []
 		reactions.value = snapshot.reactions
-		moodPeriodSettings.value = normalizeMoodPeriodSettings(
-			snapshot.moodPeriodSettings,
-		)
+		moodPeriodSettings.value = normalizeMoodPeriodSettings(snapshot.moodPeriodSettings)
 	}
 
 	return {

@@ -39,20 +39,23 @@ Deno.serve(async (request) => {
 			global: { headers: { Authorization: authorization } },
 			auth: { autoRefreshToken: false, persistSession: false },
 		})
-		const { data: { user }, error: authError } = await userClient.auth.getUser()
+		const {
+			data: { user },
+			error: authError,
+		} = await userClient.auth.getUser()
 		if (authError || !user) return jsonResponse({ error: 'Unauthorized.' }, 401)
 
 		let subscription: Partial<SubscriptionPayload> | null
 		try {
-			subscription = await request.json() as Partial<SubscriptionPayload>
+			subscription = (await request.json()) as Partial<SubscriptionPayload>
 		} catch {
 			return jsonResponse({ error: 'Invalid request body.' }, 400)
 		}
 		if (
-			!subscription
-			|| typeof subscription.endpoint !== 'string'
-			|| typeof subscription.auth !== 'string'
-			|| typeof subscription.p256dh !== 'string'
+			!subscription ||
+			typeof subscription.endpoint !== 'string' ||
+			typeof subscription.auth !== 'string' ||
+			typeof subscription.p256dh !== 'string'
 		) {
 			return jsonResponse({ error: 'Invalid push subscription.' }, 400)
 		}
@@ -64,9 +67,9 @@ Deno.serve(async (request) => {
 			return jsonResponse({ error: 'Invalid push endpoint.' }, 400)
 		}
 		if (
-			!isAllowedPushEndpoint(endpoint)
-			|| !/^[A-Za-z0-9_-]+$/.test(subscription.auth)
-			|| !/^[A-Za-z0-9_-]+$/.test(subscription.p256dh)
+			!isAllowedPushEndpoint(endpoint) ||
+			!/^[A-Za-z0-9_-]+$/.test(subscription.auth) ||
+			!/^[A-Za-z0-9_-]+$/.test(subscription.p256dh)
 		) {
 			return jsonResponse({ error: 'Invalid push subscription.' }, 400)
 		}
@@ -85,9 +88,12 @@ Deno.serve(async (request) => {
 		}
 
 		if (existing && existing.user_id !== user.id) {
-			return jsonResponse({
-				error: 'This device is linked to another account. Disable reminders there first.',
-			}, 409)
+			return jsonResponse(
+				{
+					error: 'This device is linked to another account. Disable reminders there first.',
+				},
+				409,
+			)
 		}
 
 		if (existing) {

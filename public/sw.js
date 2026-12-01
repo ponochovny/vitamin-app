@@ -17,13 +17,15 @@ self.addEventListener('push', (event) => {
 		return
 	}
 
-	event.waitUntil(self.registration.showNotification(payload.title, {
-		body: payload.body,
-		icon: '/icon-192.png',
-		badge: '/notification-badge.svg',
-		tag: typeof payload.tag === 'string' ? payload.tag : 'meal-reminder',
-		data: { url: typeof payload.url === 'string' ? payload.url : '/' },
-	}))
+	event.waitUntil(
+		self.registration.showNotification(payload.title, {
+			body: payload.body,
+			icon: '/icon-192.png',
+			badge: '/notification-badge.svg',
+			tag: typeof payload.tag === 'string' ? payload.tag : 'meal-reminder',
+			data: { url: typeof payload.url === 'string' ? payload.url : '/' },
+		}),
+	)
 })
 
 self.addEventListener('notificationclick', (event) => {
@@ -31,14 +33,16 @@ self.addEventListener('notificationclick', (event) => {
 	const target = new URL(event.notification.data?.url ?? '/', self.location.origin)
 	if (target.origin !== self.location.origin) return
 
-	event.waitUntil((async () => {
-		const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-		for (const client of windows) {
-			if (client.url === target.href && 'focus' in client) {
-				await client.focus()
-				return
+	event.waitUntil(
+		(async () => {
+			const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+			for (const client of windows) {
+				if (client.url === target.href && 'focus' in client) {
+					await client.focus()
+					return
+				}
 			}
-		}
-		await self.clients.openWindow(target.href)
-	})())
+			await self.clients.openWindow(target.href)
+		})(),
+	)
 })

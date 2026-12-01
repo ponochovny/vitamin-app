@@ -12,15 +12,9 @@
 						class="absolute inset-0 rounded-full border border-white/20 border-t-secondary animate-spin"
 						aria-hidden="true"
 					/>
-					<img
-						src="/favicon-32x32.png"
-						alt=""
-						class="size-10 rounded-xl shadow-[0_8px_20px_rgba(18,52,39,0.22)]"
-					>
+					<img src="/favicon-32x32.png" alt="" class="size-10 rounded-xl shadow-[0_8px_20px_rgba(18,52,39,0.22)]" />
 				</div>
-				<p class="mt-5 text-sm font-semibold tracking-wide">
-					Перевіряємо сесію
-				</p>
+				<p class="mt-5 text-sm font-semibold tracking-wide">Перевіряємо сесію</p>
 			</div>
 		</Transition>
 
@@ -31,11 +25,9 @@
 		>
 			<AppNav />
 
-			<NuxtPage
-				:transition="{ name: 'route', mode: 'out-in' }"
-			/>
-			<Sonner />
+			<NuxtPage :transition="{ name: 'route', mode: 'out-in' }" />
 		</div>
+		<Sonner />
 	</div>
 </template>
 
@@ -67,7 +59,9 @@ function finishAuthCheck() {
 }
 
 onMounted(async () => {
-	const { data: { session } } = await supabase.auth.getSession()
+	const {
+		data: { session },
+	} = await supabase.auth.getSession()
 	sessionState.value = session
 	finishAuthCheck()
 })
@@ -79,26 +73,16 @@ onUnmounted(() => {
 
 const config = useRuntimeConfig()
 const requestUrl = useRequestURL()
-const siteUrl = computed(() =>
-	String(config.public.siteUrl || requestUrl.origin).replace(/\/+$/, ''),
-)
-const canonicalUrl = computed(
-	() => `${siteUrl.value}${route.path === '/' ? '/' : route.path}`,
-)
+const siteUrl = computed(() => String(config.public.siteUrl || requestUrl.origin).replace(/\/+$/, ''))
+const canonicalUrl = computed(() => `${siteUrl.value}${route.path === '/' ? '/' : route.path}`)
 const isPrivateRoute = computed(() =>
-	['/signin', '/account', '/history', '/products/add', '/auth/callback'].includes(
-		route.path,
-	),
+	['/signin', '/account', '/history', '/products/add', '/auth/callback'].includes(route.path),
 )
-const robotsDirective = computed(() =>
-	isPrivateRoute.value ? 'noindex, nofollow' : 'index, follow',
-)
+const robotsDirective = computed(() => (isPrivateRoute.value ? 'noindex, nofollow' : 'index, follow'))
 
 useHead({
 	titleTemplate: (titleChunk) =>
-		titleChunk
-			? `${titleChunk} | Vitamin`
-			: 'Vitamin — щоденник їжі, води та самопочуття',
+		titleChunk ? `${titleChunk} | Vitamin` : 'Vitamin — щоденник їжі, води та самопочуття',
 	link: [
 		{ rel: 'manifest', href: '/manifest.webmanifest' },
 		{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
@@ -135,8 +119,7 @@ useSeoMeta({
 	description:
 		'Vitamin — щоденник їжі, води та самопочуття. Ведіть цілі, записуйте продукти та відстежуйте прогрес дня.',
 	ogTitle: 'Vitamin — щоденник їжі, води та самопочуття',
-	ogDescription:
-		'Ведіть цілі, записуйте їжу та напої й стежте за самопочуттям у щоденнику Vitamin.',
+	ogDescription: 'Ведіть цілі, записуйте їжу та напої й стежте за самопочуттям у щоденнику Vitamin.',
 	ogType: 'website',
 	ogLocale: 'uk_UA',
 	ogUrl: canonicalUrl,

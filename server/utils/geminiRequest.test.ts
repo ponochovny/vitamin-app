@@ -3,7 +3,8 @@ import { requestGeminiWithRetry } from './geminiRequest'
 
 describe('requestGeminiWithRetry', () => {
 	it('retries temporary provider failures with bounded delays', async () => {
-		const request = vi.fn()
+		const request = vi
+			.fn()
 			.mockResolvedValueOnce(new Response('', { status: 503 }))
 			.mockResolvedValueOnce(new Response('', { status: 503 }))
 			.mockResolvedValueOnce(new Response('', { status: 200 }))

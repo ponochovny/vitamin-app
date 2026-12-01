@@ -24,20 +24,11 @@ const recordsCountLabel = computed(() => {
 </script>
 
 <template>
-	<section
-		class="overflow-hidden rounded-3xl border border-border/80 bg-card"
-		aria-labelledby="records-heading"
-	>
-		<div
-			class="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6"
-		>
+	<section class="overflow-hidden rounded-3xl border border-border/80 bg-card" aria-labelledby="records-heading">
+		<div class="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
 			<div>
-				<h2 id="records-heading" class="text-lg font-bold">
-					Що вже зроблено
-				</h2>
-				<p class="mt-0.5 text-sm text-muted-foreground">
-					{{ props.records.length }} {{ recordsCountLabel }}
-				</p>
+				<h2 id="records-heading" class="text-lg font-bold">Що вже зроблено</h2>
+				<p class="mt-0.5 text-sm text-muted-foreground">{{ props.records.length }} {{ recordsCountLabel }}</p>
 			</div>
 			<button
 				type="button"
@@ -47,18 +38,11 @@ const recordsCountLabel = computed(() => {
 				Додати
 			</button>
 		</div>
-		<p
-			v-if="!props.records.length"
-			class="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6"
-		>
+		<p v-if="!props.records.length" class="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6">
 			Ще нічого не записано. Додайте їжу, напій або активність, коли буде зручно.
 		</p>
 		<ul v-else class="divide-y divide-border/70">
-			<li
-				v-for="record in props.records"
-				:key="record.id"
-				class="px-5 py-4 sm:px-6"
-			>
+			<li v-for="record in props.records" :key="record.id" class="px-5 py-4 sm:px-6">
 				<button
 					v-if="record.kind === 'food' && record.product"
 					type="button"
@@ -76,9 +60,7 @@ const recordsCountLabel = computed(() => {
 						>Ї</span
 					>
 					<span class="min-w-0 flex-1">
-						<span class="block truncate font-semibold">{{
-							record.title
-						}}</span>
+						<span class="block truncate font-semibold">{{ record.title }}</span>
 						<span
 							v-if="record.product.irritant_ingredient"
 							class="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-950"
@@ -87,23 +69,14 @@ const recordsCountLabel = computed(() => {
 							Можливий подразник:
 							{{ record.product.irritant_ingredient }}
 						</span>
-						<span
-							class="mt-0.5 block truncate text-sm text-muted-foreground"
-							>{{ record.detail }}</span
-						>
+						<span class="mt-0.5 block truncate text-sm text-muted-foreground">{{ record.detail }}</span>
 					</span>
 					<span class="shrink-0 text-right">
-						<time
-							:datetime="record.createdAt"
-							class="block text-xs text-muted-foreground"
-							>{{ formatLocalHour(record.createdAt) }}</time
-						>
+						<time :datetime="record.createdAt" class="block text-xs text-muted-foreground">{{
+							formatLocalHour(record.createdAt)
+						}}</time>
 						<span class="mt-1 block text-sm font-bold">
-							{{
-								record.nutritionKnown
-									? `${formatNumber(record.calories)} ккал`
-									: 'Состав не указан'
-							}}
+							{{ record.nutritionKnown ? `${formatNumber(record.calories)} ккал` : 'Состав не указан' }}
 						</span>
 					</span>
 				</button>
@@ -137,14 +110,10 @@ const recordsCountLabel = computed(() => {
 						Пояснення
 					</button>
 					<div class="shrink-0 text-right">
-						<time
-							:datetime="record.createdAt"
-							class="block text-xs text-muted-foreground"
-							>{{ formatLocalHour(record.createdAt) }}</time
-						>
-						<p class="mt-1 text-sm font-bold">
-							{{ formatVolume(record.volumeMl) }} мл
-						</p>
+						<time :datetime="record.createdAt" class="block text-xs text-muted-foreground">{{
+							formatLocalHour(record.createdAt)
+						}}</time>
+						<p class="mt-1 text-sm font-bold">{{ formatVolume(record.volumeMl) }} мл</p>
 					</div>
 				</div>
 				<div v-else class="flex items-center gap-3">
@@ -159,11 +128,9 @@ const recordsCountLabel = computed(() => {
 							{{ record.detail }}
 						</p>
 					</div>
-					<time
-						:datetime="record.createdAt"
-						class="shrink-0 text-xs text-muted-foreground"
-						>{{ formatLocalHour(record.createdAt) }}</time
-					>
+					<time :datetime="record.createdAt" class="shrink-0 text-xs text-muted-foreground">{{
+						formatLocalHour(record.createdAt)
+					}}</time>
 				</div>
 			</li>
 		</ul>

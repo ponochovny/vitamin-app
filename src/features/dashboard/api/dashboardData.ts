@@ -1,30 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '~/src/shared/api/database'
 import { getRecentFoods } from '../diary'
-import {
-	normalizePackageUnit,
-	parseFoodProductChars,
-	type FoodProductInfo,
-} from '../foodProduct'
-import {
-	normalizeMoodPeriodSettings,
-	type MoodPeriodKey,
-	type MoodPeriodSettings,
-} from '../moodPeriods'
-import {
-	normalizeSleepEntryValue,
-	type SleepEntryValue,
-} from '../sleep'
-import {
-	DEFAULT_TARGETS,
-	type DailyTargets,
-	type TargetPreset,
-} from '../targets'
-import {
-	getRecentDrinkPresets,
-	type DrinkTypeProfile,
-	type RecentDrinkPreset,
-} from '../drinkType'
+import { normalizePackageUnit, parseFoodProductChars, type FoodProductInfo } from '../foodProduct'
+import { normalizeMoodPeriodSettings, type MoodPeriodKey, type MoodPeriodSettings } from '../moodPeriods'
+import { normalizeSleepEntryValue, type SleepEntryValue } from '../sleep'
+import { DEFAULT_TARGETS, type DailyTargets, type TargetPreset } from '../targets'
+import { getRecentDrinkPresets, type DrinkTypeProfile, type RecentDrinkPreset } from '../drinkType'
 
 export interface DashboardProduct extends FoodProductInfo {
 	idempotencyKey?: string
@@ -91,9 +72,7 @@ export interface DashboardSnapshot {
 	targetPreset: TargetPreset
 }
 
-export type DashboardDataResult<T> =
-	| { ok: true; data: T }
-	| { ok: false; error: string }
+export type DashboardDataResult<T> = { ok: true; data: T } | { ok: false; error: string }
 
 export interface SeedProduct {
 	name: string
@@ -232,7 +211,9 @@ export async function fetchDashboardProducts(
 ): Promise<DashboardDataResult<DashboardProduct[]>> {
 	let { data, error: requestError } = await supabase
 		.from('products')
-		.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
+		.select(
+			'id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason',
+		)
 		.eq('user_id', userId)
 		.order('name')
 	if (requestError) return failure('Не вдалося завантажити список продуктів.')
@@ -245,7 +226,9 @@ export async function fetchDashboardProducts(
 
 		const refreshed = await supabase
 			.from('products')
-			.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason')
+			.select(
+				'id, name, quantity, package_size, package_unit, chars, composition, idempotency_key, irritant_ingredient, irritant_reason',
+			)
 			.eq('user_id', userId)
 			.order('name')
 		data = refreshed.data
@@ -259,17 +242,13 @@ export async function fetchDashboardProducts(
 	for (const product of data ?? []) {
 		const chars = parseFoodProductChars(product.chars)
 		if (!chars) {
-			return failure(
-				'У списку є продукт із некоректною харчовою цінністю.',
-			)
+			return failure('У списку є продукт із некоректною харчовою цінністю.')
 		}
 		products.push({
 			id: product.id,
 			name: product.name,
 			quantity: Number(product.quantity),
-			package_size: product.package_size === null
-				? null
-				: Number(product.package_size),
+			package_size: product.package_size === null ? null : Number(product.package_size),
 			package_unit: normalizePackageUnit(product.package_unit),
 			idempotencyKey: product.idempotency_key ?? undefined,
 			irritant_ingredient: product.irritant_ingredient,
@@ -312,11 +291,7 @@ export async function fetchRecentFoods(
 				productId: entry.product_id,
 				quantity: Number(entry.quantity),
 			})),
-		).flatMap((entry) =>
-			entry.productId
-				? [{ productId: entry.productId, quantity: entry.quantity }]
-				: [],
-		),
+		).flatMap((entry) => (entry.productId ? [{ productId: entry.productId, quantity: entry.quantity }] : [])),
 	)
 }
 
@@ -348,11 +323,13 @@ export async function fetchDashboardDayEntries(
 	supabase: SupabaseClient<Database>,
 	userId: string,
 	date: string,
-): Promise<DashboardDataResult<{
-	foodLogs: DashboardFoodLog[]
-	drinkLogs: DashboardDrinkLog[]
-	activityLogs: DashboardActivityLog[]
-}>> {
+): Promise<
+	DashboardDataResult<{
+		foodLogs: DashboardFoodLog[]
+		drinkLogs: DashboardDrinkLog[]
+		activityLogs: DashboardActivityLog[]
+	}>
+> {
 	const [foods, drinks, activities] = await Promise.all([
 		supabase
 			.from('logs')
@@ -364,7 +341,9 @@ export async function fetchDashboardDayEntries(
 			.order('created_at', { ascending: false }),
 		supabase
 			.from('drinks')
-			.select('id, kind, volume_ml, created_at, drink_type_id, drink_name, drink_type:user_drink_types(id, kind, name, irritant_ingredient, irritant_reason)')
+			.select(
+				'id, kind, volume_ml, created_at, drink_type_id, drink_name, drink_type:user_drink_types(id, kind, name, irritant_ingredient, irritant_reason)',
+			)
 			.eq('user_id', userId)
 			.eq('entry_date', date)
 			.order('created_at', { ascending: false }),
@@ -391,10 +370,12 @@ export async function fetchDashboardWellbeing(
 	userId: string,
 	date: string,
 	validPeriods: readonly MoodPeriodKey[],
-): Promise<DashboardDataResult<{
-	entries: DashboardWellbeingEntry[]
-	sleepEntry: { id: string; value: SleepEntryValue } | null
-}>> {
+): Promise<
+	DashboardDataResult<{
+		entries: DashboardWellbeingEntry[]
+		sleepEntry: { id: string; value: SleepEntryValue } | null
+	}>
+> {
 	const [moods, sleep] = await Promise.all([
 		supabase
 			.from('wellbeing_entries')
@@ -424,9 +405,7 @@ export async function fetchDashboardWellbeing(
 
 	return success({
 		entries,
-		sleepEntry: sleep.data && sleepValue
-			? { id: sleep.data.id, value: sleepValue }
-			: null,
+		sleepEntry: sleep.data && sleepValue ? { id: sleep.data.id, value: sleepValue } : null,
 	})
 }
 
@@ -442,9 +421,7 @@ export async function fetchDashboardMoodEntriesForDate(
 		.eq('kind', 'mood')
 		.eq('entry_date', date)
 	if (error) {
-		return failure(
-			'Не вдалося завантажити позначку настрою за обраною датою.',
-		)
+		return failure('Не вдалося завантажити позначку настрою за обраною датою.')
 	}
 
 	return success(
@@ -497,10 +474,7 @@ function normalizeTargets(value: unknown): DailyTargets {
 	return Object.fromEntries(
 		Object.entries(DEFAULT_TARGETS).map(([key, defaultValue]) => {
 			const amount = Number(candidate[key as keyof DailyTargets])
-			return [
-				key,
-				Number.isFinite(amount) && amount > 0 ? amount : defaultValue,
-			]
+			return [key, Number.isFinite(amount) && amount > 0 ? amount : defaultValue]
 		}),
 	) as DailyTargets
 }
@@ -508,4 +482,3 @@ function normalizeTargets(value: unknown): DailyTargets {
 function isTargetPreset(value: string): value is TargetPreset {
 	return ['light', 'balanced', 'active', 'custom'].includes(value)
 }
-

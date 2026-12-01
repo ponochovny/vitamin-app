@@ -2,12 +2,8 @@
 	<main class="pb-12 pt-6 sm:pt-8">
 		<header class="mb-6 flex items-end justify-between gap-4">
 			<div>
-				<p class="text-sm font-medium text-muted-foreground">
-					Записи за всі дати
-				</p>
-				<h1 class="mt-1 text-3xl font-bold tracking-[-0.04em] sm:text-4xl">
-					Журнал
-				</h1>
+				<p class="text-sm font-medium text-muted-foreground">Записи за всі дати</p>
+				<h1 class="mt-1 text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Журнал</h1>
 			</div>
 			<Button
 				v-if="userId"
@@ -19,9 +15,7 @@
 				:title="refreshing ? 'Оновлення журналу' : 'Оновити журнал'"
 				@click="refreshHistory"
 			>
-				<span :class="{ 'animate-spin': refreshing }" aria-hidden="true"
-					>↻</span
-				>
+				<span :class="{ 'animate-spin': refreshing }" aria-hidden="true">↻</span>
 			</Button>
 		</header>
 
@@ -29,19 +23,12 @@
 			<DialogContent class="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Виправити запис</DialogTitle>
-					<DialogDescription>
-						Змініть кількість — показники їжі перерахуються за карткою
-						продукту.
-					</DialogDescription>
+					<DialogDescription> Змініть кількість — показники їжі перерахуються за карткою продукту. </DialogDescription>
 				</DialogHeader>
 				<form v-if="editingEntry" class="space-y-4" @submit.prevent="saveEntry">
 					<p class="font-semibold">{{ editingEntry.title }}</p>
 					<label class="block space-y-1.5 text-sm font-medium">
-						<span>{{
-							editingEntry.kind === 'food'
-								? `Кількість, ${editingEntry.unit}`
-								: 'Об’єм, мл'
-						}}</span>
+						<span>{{ editingEntry.kind === 'food' ? `Кількість, ${editingEntry.unit}` : 'Об’єм, мл' }}</span>
 						<Input
 							v-if="editingEntry.kind === 'food'"
 							v-model="editQuantity"
@@ -50,14 +37,7 @@
 							step="any"
 							required
 						/>
-						<Input
-							v-else
-							v-model="editVolume"
-							type="number"
-							min="1"
-							step="1"
-							required
-						/>
+						<Input v-else v-model="editVolume" type="number" min="1" step="1" required />
 					</label>
 					<p v-if="editError" role="alert" class="text-sm text-destructive">
 						{{ editError }}
@@ -73,19 +53,14 @@
 				<DialogHeader>
 					<DialogTitle>Нове спостереження</DialogTitle>
 					<DialogDescription>
-						Зафіксуйте час і необов’язкову коротку помітку. Це особисте
-						спостереження, а не доказ причини реакції.
+						Зафіксуйте час і необов’язкову коротку помітку. Це особисте спостереження, а не доказ причини реакції.
 					</DialogDescription>
 				</DialogHeader>
 				<form v-if="selectedReactionEntry" class="space-y-4" @submit.prevent="saveReaction">
 					<p class="font-semibold">{{ selectedReactionEntry.title }}</p>
 					<label class="block space-y-1.5 text-sm font-medium">
 						<span>Коли спостерігали реакцію</span>
-						<Input
-							v-model="reactionObservedAtDraft"
-							type="datetime-local"
-							required
-						/>
+						<Input v-model="reactionObservedAtDraft" type="datetime-local" required />
 					</label>
 					<label class="block space-y-1.5 text-sm font-medium">
 						<span>Коротка помітка, необов’язково</span>
@@ -151,31 +126,21 @@
 				:key="day.date"
 				class="overflow-hidden rounded-3xl border border-border/80 bg-card"
 			>
-				<header
-					class="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6"
-				>
+				<header class="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
 					<div>
 						<p class="text-xs font-medium text-muted-foreground">
 							{{ day.relativeLabel }}
 						</p>
 						<h2 class="mt-0.5 text-lg font-bold">{{ day.label }}</h2>
 					</div>
-					<span
-						class="rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground"
-						>Приклад</span
-					>
+					<span class="rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground">Приклад</span>
 				</header>
 				<div class="grid md:grid-cols-[minmax(0,1fr)_18rem] overflow-x-auto">
 					<ul class="divide-y divide-border/70">
-						<li
-							v-for="entry in day.entries"
-							:key="entry.title"
-							class="flex items-center gap-3 px-5 py-4 sm:px-6"
-						>
-							<span
-								class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-bold"
-								>{{ entry.icon }}</span
-							>
+						<li v-for="entry in day.entries" :key="entry.title" class="flex items-center gap-3 px-5 py-4 sm:px-6">
+							<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-bold">{{
+								entry.icon
+							}}</span>
 							<div class="min-w-0 flex-1">
 								<p class="truncate font-semibold">{{ entry.title }}</p>
 								<p class="mt-0.5 text-sm text-muted-foreground">
@@ -185,9 +150,7 @@
 							</div>
 						</li>
 					</ul>
-					<div
-						class="border-t border-border/70 p-5 md:border-t-0 md:border-l md:p-6"
-					>
+					<div class="border-t border-border/70 p-5 md:border-t-0 md:border-l md:p-6">
 						<p class="text-sm font-bold">Самопочуття</p>
 						<div class="mt-3 space-y-2">
 							<div
@@ -195,16 +158,10 @@
 								:key="mood.label"
 								class="flex items-center justify-between rounded-xl border border-border/80 px-3 py-2.5"
 							>
-								<span class="text-sm text-muted-foreground">{{
-									mood.period
-								}}</span>
+								<span class="text-sm text-muted-foreground">{{ mood.period }}</span>
 								<span class="flex items-center gap-2 text-sm">
 									{{ mood.emoji }} {{ mood.label }}
-									<time
-										v-if="mood.time"
-										class="text-xs text-muted-foreground"
-										>{{ mood.time }}</time
-									>
+									<time v-if="mood.time" class="text-xs text-muted-foreground">{{ mood.time }}</time>
 								</span>
 							</div>
 						</div>
@@ -212,10 +169,7 @@
 				</div>
 			</article>
 
-			<div
-				class="pointer-events-none absolute inset-0 rounded-[1.75rem] backdrop-blur-[8px]"
-				aria-hidden="true"
-			/>
+			<div class="pointer-events-none absolute inset-0 rounded-[1.75rem] backdrop-blur-sm" aria-hidden="true" />
 			<div class="absolute inset-0 z-10 flex items-center justify-center px-5">
 				<div
 					class="max-w-sm rounded-2xl border border-white/30 bg-[#20342C]/95 p-5 text-center text-primary-foreground shadow-2xl"
@@ -228,9 +182,7 @@
 						to="/signin"
 						class="mt-4 inline-flex min-h-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 					>
-						<Button
-							as="span"
-							class="h-11 rounded-full bg-secondary px-5 text-secondary-foreground hover:bg-secondary"
+						<Button as="span" class="h-11 rounded-full bg-secondary px-5 text-secondary-foreground hover:bg-secondary"
 							>Увійти до журналу</Button
 						>
 					</NuxtLink>
@@ -256,14 +208,9 @@
 
 			<WellbeingInsightsPanel :insights="wellbeingInsights" />
 
-			<div
-				v-if="!days.length"
-				class="rounded-[1.5rem] border border-border/80 bg-card px-6 py-12 text-center"
-			>
+			<div v-if="!days.length" class="rounded-3xl border border-border/80 bg-card px-6 py-12 text-center">
 				<p class="text-lg font-bold">Записів ще немає</p>
-				<p class="mt-2 text-sm text-muted-foreground">
-					Перша позначка або запис їжі з’явиться тут.
-				</p>
+				<p class="mt-2 text-sm text-muted-foreground">Перша позначка або запис їжі з’явиться тут.</p>
 				<NuxtLink
 					to="/"
 					class="mt-5 inline-flex min-h-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -272,11 +219,7 @@
 				</NuxtLink>
 			</div>
 
-			<article
-				v-for="day in days"
-				:key="day.date"
-				class="overflow-hidden rounded-[1.5rem] border border-border/80 bg-card"
-			>
+			<article v-for="day in days" :key="day.date" class="overflow-hidden rounded-3xl border border-border/80 bg-card">
 				<button
 					type="button"
 					class="flex min-h-11 w-full items-center justify-between gap-4 border-b border-border/70 px-5 py-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-6"
@@ -291,9 +234,7 @@
 						<h2 class="mt-0.5 text-lg font-bold">{{ day.label }}</h2>
 					</div>
 					<span class="flex shrink-0 items-center gap-3">
-						<span
-							class="rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground"
-						>
+						<span class="rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground">
 							{{ day.entries.length }}
 							{{ day.entries.length === 1 ? 'запис' : 'записи' }}
 						</span>
@@ -312,15 +253,8 @@
 					class="grid md:grid-cols-[minmax(0,1fr)_18rem] overflow-x-auto"
 				>
 					<ul v-if="day.entries.length" class="divide-y divide-border/70">
-						<li
-							v-for="entry in day.entries"
-							:key="entry.id"
-							class="flex items-center gap-3 px-5 py-4 sm:px-6"
-						>
-							<div
-								v-if="entry.kind === 'food' && entry.product"
-								class="min-w-0 flex-1"
-							>
+						<li v-for="entry in day.entries" :key="entry.id" class="flex items-center gap-3 px-5 py-4 sm:px-6">
+							<div v-if="entry.kind === 'food' && entry.product" class="min-w-0 flex-1">
 								<button
 									type="button"
 									class="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
@@ -337,9 +271,7 @@
 										>Ї</span
 									>
 									<span class="min-w-0 flex-1">
-										<span class="block truncate font-semibold">{{
-											entry.title
-										}}</span>
+										<span class="block truncate font-semibold">{{ entry.title }}</span>
 										<span
 											v-if="entry.product.irritant_ingredient"
 											class="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-950"
@@ -348,8 +280,7 @@
 											Можливий подразник:
 											{{ entry.product.irritant_ingredient }}
 										</span>
-										<span
-											class="mt-0.5 block truncate text-sm text-muted-foreground"
+										<span class="mt-0.5 block truncate text-sm text-muted-foreground"
 											>{{ entry.detail }} · {{ entry.amount }}</span
 										>
 									</span>
@@ -358,7 +289,8 @@
 									v-if="entry.reaction"
 									class="ml-12 mt-1 inline-flex rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-950"
 								>
-									Спостереження: {{ formatReactionTime(entry.reaction.observed_at, day.date) }}
+									Спостереження:
+									{{ formatReactionTime(entry.reaction.observed_at, day.date) }}
 									<span v-if="entry.reaction.note"> · {{ entry.reaction.note }}</span>
 								</p>
 							</div>
@@ -378,23 +310,20 @@
 										Можливий подразник:
 										{{ entry.drinkType.irritant_ingredient }}
 									</span>
-									<p class="mt-0.5 truncate text-sm text-muted-foreground">
-										{{ entry.detail }} · {{ entry.amount }}
-									</p>
+									<p class="mt-0.5 truncate text-sm text-muted-foreground">{{ entry.detail }} · {{ entry.amount }}</p>
 									<p
 										v-if="entry.reaction"
 										class="mt-1 rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-950"
 									>
-										Спостереження: {{ formatReactionTime(entry.reaction.observed_at, day.date) }}
+										Спостереження:
+										{{ formatReactionTime(entry.reaction.observed_at, day.date) }}
 										<span v-if="entry.reaction.note"> · {{ entry.reaction.note }}</span>
 									</p>
 								</div>
 							</div>
 							<div class="shrink-0 text-right">
 								<p class="text-sm font-bold">
-									<time :datetime="entry.createdAt">{{
-										formatLocalTime(entry.createdAt)
-									}}</time>
+									<time :datetime="entry.createdAt">{{ formatLocalTime(entry.createdAt) }}</time>
 								</p>
 								<div class="mt-1 flex justify-end gap-3">
 									<button
@@ -406,10 +335,7 @@
 										{{ entry.reaction ? 'Змінити реакцію' : 'Реакція' }}
 									</button>
 									<button
-										v-if="
-											entry.kind === 'drink'
-											&& isMarkableDrinkKind(entry.drinkKind ?? '')
-										"
+										v-if="entry.kind === 'drink' && isMarkableDrinkKind(entry.drinkKind ?? '')"
 										type="button"
 										class="min-h-11 rounded-sm px-2 text-xs font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 										:disabled="entryPending"
@@ -443,13 +369,9 @@
 							</div>
 						</li>
 					</ul>
-					<div v-else class="px-5 py-7 text-sm text-muted-foreground sm:px-6">
-						Записів їжі або води немає.
-					</div>
+					<div v-else class="px-5 py-7 text-sm text-muted-foreground sm:px-6">Записів їжі або води немає.</div>
 
-					<div
-						class="border-t border-border/70 p-5 md:border-t-0 md:border-l md:p-6"
-					>
+					<div class="border-t border-border/70 p-5 md:border-t-0 md:border-l md:p-6">
 						<p class="text-sm font-bold">Самопочуття</p>
 						<div class="mt-3 space-y-2">
 							<div
@@ -458,8 +380,8 @@
 							>
 								<span class="text-sm text-muted-foreground">Сон</span>
 								<span class="text-sm font-bold">
-									{{ day.sleep.value.bedtime }}–{{ day.sleep.value.wakeTime }}
-									· {{ day.sleep.value.label }}
+									{{ day.sleep.value.bedtime }}–{{ day.sleep.value.wakeTime }} ·
+									{{ day.sleep.value.label }}
 								</span>
 							</div>
 							<div
@@ -467,26 +389,17 @@
 								:key="period.key"
 								class="flex items-center justify-between rounded-xl border px-3 py-2.5"
 								:class="
-									day.moods[period.key]
-										? 'border-border/80 bg-white'
-										: 'border-dashed border-border/80 bg-muted/40'
+									day.moods[period.key] ? 'border-border/80 bg-white' : 'border-dashed border-border/80 bg-muted/40'
 								"
 							>
 								<span class="text-sm text-muted-foreground">
 									{{ period.label }}
 								</span>
-								<span
-									v-if="day.moods[period.key]"
-									class="flex items-center gap-2 text-sm font-bold"
-								>
-									<span class="text-lg">{{
-										day.moods[period.key]!.emoji
-									}}</span>
+								<span v-if="day.moods[period.key]" class="flex items-center gap-2 text-sm font-bold">
+									<span class="text-lg">{{ day.moods[period.key]!.emoji }}</span>
 									{{ day.moods[period.key]!.label }}
 								</span>
-								<span v-else class="text-xs text-muted-foreground"
-									>Не позначено</span
-								>
+								<span v-else class="text-xs text-muted-foreground">Не позначено</span>
 							</div>
 						</div>
 					</div>
@@ -502,40 +415,18 @@ import { toast } from 'vue-sonner'
 import { formatNumber } from '~/src/shared/numbers'
 import { formatLocalTime } from '~/src/shared/date'
 import { scaleNutrition } from '~/src/features/dashboard/targets'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from '~/src/shared/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/src/shared/ui/dialog'
 import ProductInfoDialog from '~/src/features/dashboard/ProductInfoDialog.vue'
 import DrinkIrritantDialog from '~/src/features/dashboard/DrinkIrritantDialog.vue'
 import WellbeingInsightsPanel from '~/src/features/history/WellbeingInsightsPanel.vue'
-import type {
-	FoodProductInfo,
-	LoggedFoodInfo,
-} from '~/src/features/dashboard/foodProduct'
-import {
-	isMarkableDrinkKind,
-	normalizeDrinkTypeName,
-} from '~/src/features/dashboard/drinkType'
-import type {
-	DrinkTypeDetails,
-	DrinkTypeProfile,
-} from '~/src/features/dashboard/drinkType'
+import type { FoodProductInfo, LoggedFoodInfo } from '~/src/features/dashboard/foodProduct'
+import { isMarkableDrinkKind, normalizeDrinkTypeName } from '~/src/features/dashboard/drinkType'
+import type { DrinkTypeDetails, DrinkTypeProfile } from '~/src/features/dashboard/drinkType'
 import type { ProductIrritant } from '~/src/entities/product/irritant'
 import type { MoodPeriodKey } from '~/src/features/dashboard/moodPeriods'
-import {
-	normalizeSleepEntryValue,
-	type SleepEntryValue,
-} from '~/src/features/dashboard/sleep'
+import { normalizeSleepEntryValue, type SleepEntryValue } from '~/src/features/dashboard/sleep'
 import { buildWellbeingInsights } from '~/src/features/dashboard/wellbeingInsights'
-import {
-	REACTION_NOTE_MAX_LENGTH,
-	parseReactionDraft,
-	toLocalDatetimeInput,
-} from '~/src/features/dashboard/reaction'
+import { REACTION_NOTE_MAX_LENGTH, parseReactionDraft, toLocalDatetimeInput } from '~/src/features/dashboard/reaction'
 import type { ReactionObservation } from '~/src/features/history/api/fetchHistoryData'
 import { useHistoryData } from '~/src/features/history/composables/useHistoryData'
 
@@ -572,9 +463,7 @@ interface HistoryDay {
 	label: string
 	relativeLabel: string
 	entries: HistoryEntry[]
-	moods: Partial<
-		Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>
-	>
+	moods: Partial<Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>>
 	sleep: { value: SleepEntryValue } | null
 }
 
@@ -617,16 +506,13 @@ const editQuantity = shallowRef<number | ''>('')
 const editVolume = shallowRef<number | ''>('')
 const editError = shallowRef('')
 const expandedDates = shallowRef<Set<string>>(new Set())
-const dashboardCache = useState<Record<string, unknown>>(
-	'dashboard-cache',
-	() => ({}),
-)
+const dashboardCache = useState<Record<string, unknown>>('dashboard-cache', () => ({}))
 
 const moodPeriods = computed(() =>
 	(['morning', 'day', 'evening'] as const).map((key) => ({
 		key,
 		label: moodPeriodSettings.value[key].label,
-	}))
+	})),
 )
 
 const moodEmojis: Record<number, string> = {
@@ -670,10 +556,7 @@ const days = computed<HistoryDay[]>(() => {
 	const foodReactions = new Map<string, ReactionObservation>()
 	const drinkReactions = new Map<string, ReactionObservation>()
 	for (const reaction of reactions.value) {
-		if (
-			reaction.food_log_id !== null &&
-			!foodReactions.has(reaction.food_log_id)
-		) {
+		if (reaction.food_log_id !== null && !foodReactions.has(reaction.food_log_id)) {
 			foodReactions.set(reaction.food_log_id, reaction)
 		}
 		if (reaction.drink_id !== null && !drinkReactions.has(reaction.drink_id)) {
@@ -688,12 +571,7 @@ const days = computed<HistoryDay[]>(() => {
 		const entries = grouped.get(date) ?? []
 		const quantity = formatNumber(Number(log.quantity))
 		const reaction = foodReactions.get(log.id) ?? null
-		const unit =
-			log.products?.chars?.unit === 'ml'
-				? 'мл'
-				: log.products?.chars?.unit === 'piece'
-					? 'шт.'
-					: 'г'
+		const unit = log.products?.chars?.unit === 'ml' ? 'мл' : log.products?.chars?.unit === 'piece' ? 'шт.' : 'г'
 		const nutritionKnown = log.products?.chars?.nutritionKnown !== false
 		entries.push({
 			id: log.id,
@@ -702,9 +580,7 @@ const days = computed<HistoryDay[]>(() => {
 			detail: nutritionKnown
 				? `${quantity} ${unit} · ${formatNumber(Number(log.proteins))} г білка`
 				: `${quantity} ${unit} · Харчова цінність не вказана`,
-			amount: nutritionKnown
-				? `${formatNumber(Number(log.calories))} ккал`
-				: 'Склад не вказано',
+			amount: nutritionKnown ? `${formatNumber(Number(log.calories))} ккал` : 'Склад не вказано',
 			createdAt: log.created_at,
 			editable: Boolean(log.product_id && log.products),
 			unit,
@@ -749,9 +625,7 @@ const days = computed<HistoryDay[]>(() => {
 
 	const moodGrouped = new Map<
 		string,
-		Partial<
-			Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>
-		>
+		Partial<Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>>
 	>()
 	for (const entry of moodEntries.value) {
 		const value = entry.value
@@ -783,9 +657,7 @@ const days = computed<HistoryDay[]>(() => {
 			date,
 			label: formatDayLabel(date),
 			relativeLabel: relativeDayLabel(date),
-			entries: (grouped.get(date) ?? []).sort((a, b) =>
-				b.createdAt.localeCompare(a.createdAt),
-			),
+			entries: (grouped.get(date) ?? []).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 			moods: moodGrouped.get(date) ?? {},
 			sleep: sleepGrouped.get(date) ?? null,
 		}))
@@ -799,10 +671,7 @@ const wellbeingInsights = computed(() =>
 			sleep: day.sleep,
 			calories: day.entries
 				.filter((entry) => entry.kind === 'food')
-				.reduce(
-					(sum, entry) => sum + (entry.logged?.nutrition.calories ?? 0),
-					0,
-				),
+				.reduce((sum, entry) => sum + (entry.logged?.nutrition.calories ?? 0), 0),
 		})),
 	),
 )
@@ -878,10 +747,7 @@ async function saveReaction() {
 	entryPending.value = true
 	reactionError.value = ''
 	const existingReaction = entry.reaction
-	type SavedReaction = Pick<
-		ReactionObservation,
-		'id' | 'food_log_id' | 'drink_id' | 'observed_at' | 'note'
-	>
+	type SavedReaction = Pick<ReactionObservation, 'id' | 'food_log_id' | 'drink_id' | 'observed_at' | 'note'>
 	let savedReaction: SavedReaction | null = null
 	let saveError: string | null = null
 	if (existingReaction) {
@@ -929,8 +795,7 @@ async function saveReaction() {
 	entryPending.value = false
 
 	if (saveError) {
-		reactionError.value =
-			'Не вдалося зберегти спостереження. Перевірте з’єднання та спробуйте ще раз.'
+		reactionError.value = 'Не вдалося зберегти спостереження. Перевірте з’єднання та спробуйте ще раз.'
 		return
 	}
 	if (existingReaction && !savedReaction) {
@@ -991,16 +856,15 @@ function openDrinkEditor(entry: HistoryEntry) {
 	if (entry.kind !== 'drink' || !kind || !isMarkableDrinkKind(kind)) return
 	error.value = ''
 	const pendingLink = pendingDrinkLinks.get(entry.id)
-	const pendingType = pendingLink && pendingLink.userId === userId.value
-		? pendingLink.type
-		: null
+	const pendingType = pendingLink && pendingLink.userId === userId.value ? pendingLink.type : null
 	selectedDrinkEntry.value = pendingType ? { ...entry, drinkType: pendingType } : entry
-	selectedDrinkTypeInfo.value = pendingType ?? entry.drinkType ?? {
-		kind,
-		name: entry.drinkName ?? drinkKindLabel(kind),
-		irritant_ingredient: null,
-		irritant_reason: null,
-	}
+	selectedDrinkTypeInfo.value = pendingType ??
+		entry.drinkType ?? {
+			kind,
+			name: entry.drinkName ?? drinkKindLabel(kind),
+			irritant_ingredient: null,
+			irritant_reason: null,
+		}
 	drinkInfoOpen.value = true
 }
 
@@ -1008,21 +872,11 @@ async function saveDrinkIrritant(annotation: ProductIrritant | null) {
 	const id = userId.value
 	const entry = selectedDrinkEntry.value
 	const kind = entry?.drinkKind
-	if (
-		!id
-		|| !entry
-		|| !kind
-		|| !isMarkableDrinkKind(kind)
-		|| entryPending.value
-	) {
+	if (!id || !entry || !kind || !isMarkableDrinkKind(kind) || entryPending.value) {
 		return
 	}
 
-	if (
-		!annotation
-		&& !entry.drinkTypeId
-		&& !selectedDrinkTypeInfo.value?.id
-	) {
+	if (!annotation && !entry.drinkTypeId && !selectedDrinkTypeInfo.value?.id) {
 		drinkInfoOpen.value = false
 		selectedDrinkEntry.value = null
 		selectedDrinkTypeInfo.value = null
@@ -1053,9 +907,7 @@ async function saveDrinkIrritant(annotation: ProductIrritant | null) {
 		}
 		savedType = data as DrinkTypeProfile
 	} else {
-		const normalizedName = normalizeDrinkTypeName(
-			drinkName ?? drinkKindLabel(kind),
-		)
+		const normalizedName = normalizeDrinkTypeName(drinkName ?? drinkKindLabel(kind))
 		const { data: existingType, error: lookupError } = await supabase
 			.from('user_drink_types')
 			.select('id, kind, name, irritant_ingredient, irritant_reason')
@@ -1115,24 +967,61 @@ async function saveDrinkIrritant(annotation: ProductIrritant | null) {
 		selectedDrinkEntry.value = { ...entry, drinkType: savedType }
 		selectedDrinkTypeInfo.value = savedType
 
-		let unlinkedDrinks = supabase
-			.from('drinks')
-			.update({ drink_type_id: savedType.id, drink_name: savedType.name })
-			.eq('user_id', id)
-			.eq('kind', kind)
-			.is('drink_type_id', null)
+		let linkFailed = false
 		if (drinkName) {
-			unlinkedDrinks = unlinkedDrinks.eq('drink_name', drinkName)
+			const drinkNameKey = normalizeDrinkTypeName(drinkName).nameKey
+			const drinkIds: string[] = []
+			let offset = 0
+			const batchSize = 500
+			while (true) {
+				const { data: unlinkedDrinks, error: lookupError } = await supabase
+					.from('drinks')
+					.select('id, drink_name')
+					.eq('user_id', id)
+					.eq('kind', kind)
+					.is('drink_type_id', null)
+					.order('id', { ascending: true })
+					.range(offset, offset + batchSize - 1)
+				if (lookupError) {
+					linkFailed = true
+					break
+				}
+				drinkIds.push(
+					...unlinkedDrinks
+						.filter(
+							(drink) => drink.drink_name !== null && normalizeDrinkTypeName(drink.drink_name).nameKey === drinkNameKey,
+						)
+						.map((drink) => drink.id),
+				)
+				offset += unlinkedDrinks.length
+				if (unlinkedDrinks.length < batchSize) break
+			}
+
+			for (let index = 0; !linkFailed && index < drinkIds.length; index += batchSize) {
+				const { error: updateError } = await supabase
+					.from('drinks')
+					.update({ drink_type_id: savedType.id, drink_name: savedType.name })
+					.eq('user_id', id)
+					.eq('kind', kind)
+					.is('drink_type_id', null)
+					.in('id', drinkIds.slice(index, index + batchSize))
+				if (updateError) linkFailed = true
+			}
 		} else {
-			unlinkedDrinks = unlinkedDrinks.is('drink_name', null)
+			const { error: updateError } = await supabase
+				.from('drinks')
+				.update({ drink_type_id: savedType.id, drink_name: savedType.name })
+				.eq('user_id', id)
+				.eq('kind', kind)
+				.is('drink_type_id', null)
+				.is('drink_name', null)
+			linkFailed = Boolean(updateError)
 		}
-		const { error: linkError } = await unlinkedDrinks
-		if (linkError) {
+		if (linkFailed) {
 			pendingDrinkLinks.set(entry.id, { userId: id, type: savedType })
 			invalidateDashboardCache(id)
 			entryPending.value = false
-			error.value =
-				'Помітку збережено, але записи напою не вдалося пов’язати з нею. Спробуйте ще раз.'
+			error.value = 'Помітку збережено, але записи напою не вдалося пов’язати з нею. Спробуйте ще раз.'
 			return
 		}
 		pendingDrinkLinks.delete(entry.id)
@@ -1146,25 +1035,21 @@ async function saveDrinkIrritant(annotation: ProductIrritant | null) {
 	if (userId.value !== id) return
 	await loadHistory(id, true)
 	if (userId.value !== id) return
-	toast.success(
-		annotation ? 'Помітку напою збережено.' : 'Помітку напою видалено.',
-	)
+	toast.success(annotation ? 'Помітку напою збережено.' : 'Помітку напою видалено.')
 }
 
 function updateProductInfo(updatedProduct: FoodProductInfo) {
-	updateFoodLogs((logs) => logs.map((log) =>
-		log.products?.id === updatedProduct.id
-			? {
-					...log,
-					...scaleNutrition(
-						updatedProduct.chars,
-						Number(log.quantity),
-						updatedProduct.quantity,
-					),
-					products: updatedProduct,
-				}
-			: log,
-	))
+	updateFoodLogs((logs) =>
+		logs.map((log) =>
+			log.products?.id === updatedProduct.id
+				? {
+						...log,
+						...scaleNutrition(updatedProduct.chars, Number(log.quantity), updatedProduct.quantity),
+						products: updatedProduct,
+					}
+				: log,
+		),
+	)
 	if (selectedFoodEntry.value?.product?.id === updatedProduct.id) {
 		const selected = selectedFoodEntry.value
 		selectedFoodEntry.value = {
@@ -1173,11 +1058,7 @@ function updateProductInfo(updatedProduct: FoodProductInfo) {
 			logged: selected.logged
 				? {
 						...selected.logged,
-						nutrition: scaleNutrition(
-							updatedProduct.chars,
-							selected.logged.quantity,
-							updatedProduct.quantity,
-						),
+						nutrition: scaleNutrition(updatedProduct.chars, selected.logged.quantity, updatedProduct.quantity),
 					}
 				: null,
 		}
@@ -1203,11 +1084,7 @@ async function saveEntry() {
 			entryPending.value = false
 			return
 		}
-		const nutrition = scaleNutrition(
-			product.chars,
-			quantity,
-			Number(product.quantity),
-		)
+		const nutrition = scaleNutrition(product.chars, quantity, Number(product.quantity))
 		const vitamins = Object.fromEntries(
 			Object.entries(product.chars.vitamins ?? {}).map(([name, value]) => [
 				name,
@@ -1227,11 +1104,7 @@ async function saveEntry() {
 			entryPending.value = false
 			return
 		}
-		const result = await supabase
-			.from('drinks')
-			.update({ volume_ml: volume })
-			.eq('id', entry.id)
-			.eq('user_id', id)
+		const result = await supabase.from('drinks').update({ volume_ml: volume }).eq('id', entry.id).eq('user_id', id)
 		saveError = result.error
 	}
 
@@ -1256,21 +1129,12 @@ async function saveEntry() {
 async function deleteEntry(entry: HistoryEntry) {
 	const id = userId.value
 	if (!id || entryPending.value) return
-	if (
-		!window.confirm(
-			`Видалити запис «${entry.title}»? Цю дію не можна скасувати.`,
-		)
-	)
-		return
+	if (!window.confirm(`Видалити запис «${entry.title}»? Цю дію не можна скасувати.`)) return
 
 	entryPending.value = true
 	error.value = ''
 	const table = entry.kind === 'food' ? 'logs' : 'drinks'
-	const { error: deleteError } = await supabase
-		.from(table)
-		.delete()
-		.eq('id', entry.id)
-		.eq('user_id', id)
+	const { error: deleteError } = await supabase.from(table).delete().eq('id', entry.id).eq('user_id', id)
 	entryPending.value = false
 
 	if (deleteError) {
@@ -1290,9 +1154,7 @@ async function deleteEntry(entry: HistoryEntry) {
 
 function invalidateDashboardCache(id: string) {
 	dashboardCache.value = Object.fromEntries(
-		Object.entries(dashboardCache.value).filter(
-			([key]) => !key.startsWith(`${id}:`),
-		),
+		Object.entries(dashboardCache.value).filter(([key]) => !key.startsWith(`${id}:`)),
 	)
 	invalidateHistoryCache(id)
 }
@@ -1307,18 +1169,14 @@ function localDateFromTimestamp(timestamp: string) {
 		month: '2-digit',
 		day: '2-digit',
 	}).formatToParts(date)
-	const values = Object.fromEntries(
-		parts.map((part) => [part.type, part.value]),
-	)
+	const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
 	return `${values.year}-${values.month}-${values.day}`
 }
 
 function formatReactionTime(timestamp: string, entryDate: string) {
 	const observationDate = localDateFromTimestamp(timestamp)
 	const time = formatLocalTime(timestamp)
-	return observationDate && observationDate !== entryDate
-		? `${formatDayLabel(observationDate)} · ${time}`
-		: time
+	return observationDate && observationDate !== entryDate ? `${formatDayLabel(observationDate)} · ${time}` : time
 }
 
 function formatDayLabel(date: string) {
@@ -1336,9 +1194,7 @@ function relativeDayLabel(date: string) {
 	if (!today) return ''
 	const todayDate = new Date(`${today}T12:00:00+02:00`)
 	const targetDate = new Date(`${date}T12:00:00+02:00`)
-	const difference = Math.round(
-		(todayDate.getTime() - targetDate.getTime()) / 86400000,
-	)
+	const difference = Math.round((todayDate.getTime() - targetDate.getTime()) / 86400000)
 	return difference === 1 ? 'Вчора' : ''
 }
 
@@ -1351,14 +1207,11 @@ function drinkKindLabel(kind: string) {
 			milk: 'Молоко',
 			alcohol: 'Алкоголь',
 			other: 'Напій',
-		}[kind] ??
-		'Напій'
+		}[kind] ?? 'Напій'
 	)
 }
 
 function formatVolume(value: number) {
-	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 }).format(
-		value,
-	)
+	return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 }).format(value)
 }
 </script>

@@ -20,9 +20,7 @@ export default defineConfig({
 		},
 	],
 	webServer: {
-		command: process.env.CI
-			? 'npm run build:visual && npm run preview:visual'
-			: 'npm run dev:visual',
+		command: process.env.CI ? 'npm run build:visual && npm run preview:visual' : 'npm run dev:visual',
 		url: `http://127.0.0.1:${port}/account`,
 		reuseExistingServer: !process.env.CI,
 		timeout: 120_000,

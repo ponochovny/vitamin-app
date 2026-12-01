@@ -9,31 +9,24 @@ export interface ProductIrritant {
 }
 
 export type ProductIrritantParseResult =
-	| { valid: true; value: ProductIrritant | null }
-	| { valid: false; reason: 'incomplete' | 'too-long' }
+	{ valid: true; value: ProductIrritant | null } | { valid: false; reason: 'incomplete' | 'too-long' }
 
-export function parseProductIrritant(
-	ingredientInput: string,
-	reasonInput: string,
-): ProductIrritantParseResult {
+export function parseProductIrritant(ingredientInput: string, reasonInput: string): ProductIrritantParseResult {
 	const ingredient = ingredientInput.trim()
 	const reason = reasonInput.trim()
 
 	if (!ingredient && !reason) return { valid: true, value: null }
 	if (!ingredient || !reason) return { valid: false, reason: 'incomplete' }
-	if (
-		ingredient.length > IRRITANT_INGREDIENT_MAX_LENGTH
-		|| reason.length > IRRITANT_REASON_MAX_LENGTH
-	) {
+	if (ingredient.length > IRRITANT_INGREDIENT_MAX_LENGTH || reason.length > IRRITANT_REASON_MAX_LENGTH) {
 		return { valid: false, reason: 'too-long' }
 	}
 
 	return { valid: true, value: { ingredient, reason } }
 }
 
-export function parseProductComposition(input: string):
-	| { valid: true; value: string[] }
-	| { valid: false; reason: 'too-long' | 'too-many' } {
+export function parseProductComposition(
+	input: string,
+): { valid: true; value: string[] } | { valid: false; reason: 'too-long' | 'too-many' } {
 	const value = input
 		.split(/[,;\n]/)
 		.map((item) => item.trim())
@@ -50,12 +43,7 @@ export function parseProductComposition(input: string):
 }
 
 function normalizeComponent(value: string) {
-	return value
-		.normalize('NFKC')
-		.toLocaleLowerCase('uk-UA')
-		.replace(/[()]/g, ' ')
-		.replace(/\s+/g, ' ')
-		.trim()
+	return value.normalize('NFKC').toLocaleLowerCase('uk-UA').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 function containsNormalizedPhrase(text: string, phrase: string) {
@@ -75,9 +63,9 @@ export function findMatchingIrritantComponents(
 
 	return composition.filter((component) => {
 		const normalizedComponent = normalizeComponent(component)
-		return irritantTerms.some((term) =>
-			containsNormalizedPhrase(normalizedComponent, term)
-			|| containsNormalizedPhrase(term, normalizedComponent),
+		return irritantTerms.some(
+			(term) =>
+				containsNormalizedPhrase(normalizedComponent, term) || containsNormalizedPhrase(term, normalizedComponent),
 		)
 	})
 }

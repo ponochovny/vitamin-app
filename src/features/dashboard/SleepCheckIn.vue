@@ -10,13 +10,7 @@ import {
 } from './sleep'
 import { ArrowRight, CalendarDays, MoonStar, Sun, Timer } from '@lucide/vue'
 import { getLocalDate } from '~/src/shared/date'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from '~/src/shared/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/src/shared/ui/dialog'
 
 const props = defineProps<{
 	userId: string
@@ -36,15 +30,10 @@ const bedtime = shallowRef(props.entry?.value.bedtime ?? '23:00')
 const wakeTime = shallowRef(props.entry?.value.wakeTime ?? '07:00')
 const quality = shallowRef<SleepQuality>(props.entry?.value.quality ?? 3)
 
-const duration = computed(() =>
-	calculateSleepDurationMinutes(bedtime.value, wakeTime.value),
-)
+const duration = computed(() => calculateSleepDurationMinutes(bedtime.value, wakeTime.value))
 const savedDuration = computed(() => {
 	if (!props.entry) return null
-	return calculateSleepDurationMinutes(
-		props.entry.value.bedtime,
-		props.entry.value.wakeTime,
-	)
+	return calculateSleepDurationMinutes(props.entry.value.bedtime, props.entry.value.wakeTime)
 })
 
 function openDialog() {
@@ -104,11 +93,7 @@ async function save() {
 					.eq('user_id', props.userId)
 					.select('id, value')
 					.single()
-			: supabase
-					.from('wellbeing_entries')
-					.insert(payload)
-					.select('id, value')
-					.single()
+			: supabase.from('wellbeing_entries').insert(payload).select('id, value').single()
 		const { data, error: saveError } = await request
 		if (saveError || !data) {
 			error.value = 'Не вдалося зберегти сон. Спробуйте ще раз.'
@@ -136,7 +121,10 @@ async function save() {
 		@click="openDialog"
 	>
 		<span class="flex min-w-0 items-center gap-3">
-			<span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#DFDFF1] text-[#535B91]" aria-hidden="true">
+			<span
+				class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#DFDFF1] text-[#535B91]"
+				aria-hidden="true"
+			>
 				<MoonStar :size="21" :stroke-width="1.8" />
 			</span>
 			<span class="min-w-0">
@@ -144,9 +132,7 @@ async function save() {
 				<span v-if="entry" class="mt-0.5 block truncate text-xs text-[#5B617B]">
 					{{ entry.value.bedtime }} — {{ entry.value.wakeTime }} · {{ entry.value.label }}
 				</span>
-				<span v-else class="mt-0.5 block text-xs text-[#5B617B]">
-					Запиши тривалість і якість відпочинку
-				</span>
+				<span v-else class="mt-0.5 block text-xs text-[#5B617B]"> Запиши тривалість і якість відпочинку </span>
 			</span>
 		</span>
 		<span class="flex shrink-0 items-center gap-2">
@@ -165,16 +151,19 @@ async function save() {
 	</button>
 
 	<Dialog v-model:open="open">
-		<DialogContent class="max-h-[90dvh] overflow-y-auto rounded-[1.5rem] border-[#E5E7EF] bg-white p-5 text-[#26342E] shadow-[0_24px_80px_rgba(27,39,57,0.22)] sm:max-w-md sm:p-6">
+		<DialogContent
+			class="max-h-[90dvh] overflow-y-auto rounded-[1.5rem] border-[#E5E7EF] bg-white p-5 text-[#26342E] shadow-[0_24px_80px_rgba(27,39,57,0.22)] sm:max-w-md sm:p-6"
+		>
 			<DialogHeader class="pr-8">
 				<div class="flex items-start gap-3">
-					<span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#ECEBFA] text-[#535B91]" aria-hidden="true">
+					<span
+						class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#ECEBFA] text-[#535B91]"
+						aria-hidden="true"
+					>
 						<MoonStar :size="21" :stroke-width="1.8" />
 					</span>
 					<div class="space-y-1">
-						<DialogTitle class="text-xl font-bold tracking-[-0.02em] text-[#26342E]">
-							Як минула ніч?
-						</DialogTitle>
+						<DialogTitle class="text-xl font-bold tracking-[-0.02em] text-[#26342E]"> Як минула ніч? </DialogTitle>
 						<DialogDescription class="text-sm leading-5 text-[#66736C]">
 							Час пробудження визначає дату запису.
 						</DialogDescription>
@@ -246,7 +235,11 @@ async function save() {
 							:disabled="pending"
 							:aria-label="`Якість сну: ${option.label}`"
 							class="flex min-h-[4.5rem] min-w-0 flex-col items-center justify-center gap-1 rounded-xl border text-center text-[#465248] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#535B91] disabled:cursor-not-allowed disabled:opacity-60"
-							:class="quality === option.quality ? 'border-[#535B91] bg-[#535B91] text-white shadow-sm' : 'border-[#E0E4DF] bg-[#FAFBF9] hover:border-[#A9ADC9]'"
+							:class="
+								quality === option.quality
+									? 'border-[#535B91] bg-[#535B91] text-white shadow-sm'
+									: 'border-[#E0E4DF] bg-[#FAFBF9] hover:border-[#A9ADC9]'
+							"
 							@click="quality = option.quality"
 						>
 							<span class="text-xl leading-none" aria-hidden="true">{{ option.emoji }}</span>
@@ -254,7 +247,11 @@ async function save() {
 						</button>
 					</div>
 				</fieldset>
-				<p v-if="error" role="alert" class="rounded-xl border border-[#F0D8D5] bg-[#FFF4F2] px-3 py-2.5 text-sm leading-5 text-[#973B34]">
+				<p
+					v-if="error"
+					role="alert"
+					class="rounded-xl border border-[#F0D8D5] bg-[#FFF4F2] px-3 py-2.5 text-sm leading-5 text-[#973B34]"
+				>
 					{{ error }}
 				</p>
 				<Button

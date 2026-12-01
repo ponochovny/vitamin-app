@@ -34,12 +34,14 @@ This reference covers the core reactivity decisions for local state, external da
 ### Always use `shallowRef()` instead of `ref()` for primitive values (string, number, boolean, null, etc.) for better performance.
 
 **Incorrect:**
+
 ```ts
 import { ref } from 'vue'
 const count = ref(0)
 ```
 
 **Correct:**
+
 ```ts
 import { shallowRef } from 'vue'
 const count = shallowRef(0)
@@ -61,8 +63,8 @@ Use `reactive()` when you mainly **mutate properties** and full replacement is u
 import { reactive } from 'vue'
 
 const state = reactive({
-  count: 0,
-  user: { name: 'Alice', age: 30 }
+	count: 0,
+	user: { name: 'Alice', age: 30 },
 })
 
 state.count++ // ✅ reactive
@@ -94,8 +96,8 @@ Use `shallowReactive()` when you want **only top-level properties** reactive; ne
 import { shallowReactive } from 'vue'
 
 const state = shallowReactive({
-  count: 0,
-  user: { name: 'Alice', age: 30 }
+	count: 0,
+	user: { name: 'Alice', age: 30 },
 })
 
 state.count++ // ✅ reactive
@@ -127,7 +129,9 @@ import { reactive, watch } from 'vue'
 const state = reactive({ count: 0 })
 
 // ❌ watch expects a getter, ref, reactive object, or array of these
-watch(state.count, () => { /* ... */ })
+watch(state.count, () => {
+	/* ... */
+})
 ```
 
 **GOOD:**
@@ -140,8 +144,15 @@ import { reactive, toRefs, watch } from 'vue'
 const state = reactive({ count: 0 })
 const { count } = toRefs(state) // ✅ count is a ref
 
-watch(count, () => { /* ... */ }) // ✅
-watch(() => state.count, () => { /* ... */ }) // ✅
+watch(count, () => {
+	/* ... */
+}) // ✅
+watch(
+	() => state.count,
+	() => {
+		/* ... */
+	},
+) // ✅
 ```
 
 ## Best practices for `computed`
@@ -149,6 +160,7 @@ watch(() => state.count, () => { /* ... */ }) // ✅
 ### Prefer `computed` over watcher-assigned derived refs
 
 **BAD:**
+
 ```ts
 import { ref, watchEffect } from 'vue'
 
@@ -156,105 +168,106 @@ const items = ref([{ price: 10 }, { price: 20 }])
 const total = ref(0)
 
 watchEffect(() => {
-  total.value = items.value.reduce((sum, item) => sum + item.price, 0)
+	total.value = items.value.reduce((sum, item) => sum + item.price, 0)
 })
 ```
 
 **GOOD:**
+
 ```ts
 import { ref, computed } from 'vue'
 
 const items = ref([{ price: 10 }, { price: 20 }])
-const total = computed(() =>
-  items.value.reduce((sum, item) => sum + item.price, 0)
-)
+const total = computed(() => items.value.reduce((sum, item) => sum + item.price, 0))
 ```
 
 ### Keep filtered/sorted derivations out of templates
 
 **BAD:**
+
 ```vue
 <script setup>
 import { ref } from 'vue'
 
 const items = ref([
-  { id: 1, name: 'B', active: true },
-  { id: 2, name: 'A', active: false }
+	{ id: 1, name: 'B', active: true },
+	{ id: 2, name: 'A', active: false },
 ])
 
 function getSortedItems() {
-  return [...items.value].sort((a, b) => a.name.localeCompare(b.name))
+	return [...items.value].sort((a, b) => a.name.localeCompare(b.name))
 }
 </script>
 
 <template>
-  <li v-for="item in items.filter(item => item.active)" :key="item.id">
-    {{ item.name }}
-  </li>
+	<li v-for="item in items.filter((item) => item.active)" :key="item.id">
+		{{ item.name }}
+	</li>
 
-  <li v-for="item in getSortedItems()" :key="item.id">
-    {{ item.name }}
-  </li>
+	<li v-for="item in getSortedItems()" :key="item.id">
+		{{ item.name }}
+	</li>
 </template>
 ```
 
 **GOOD:**
+
 ```vue
 <script setup>
 import { ref, computed } from 'vue'
 
 const items = ref([
-  { id: 1, name: 'B', active: true },
-  { id: 2, name: 'A', active: false }
+	{ id: 1, name: 'B', active: true },
+	{ id: 2, name: 'A', active: false },
 ])
 
 const visibleItems = computed(() =>
-  items.value
-    .filter(item => item.active)
-    .sort((a, b) => a.name.localeCompare(b.name))
+	items.value.filter((item) => item.active).sort((a, b) => a.name.localeCompare(b.name)),
 )
 </script>
 
 <template>
-  <li v-for="item in visibleItems" :key="item.id">
-    {{ item.name }}
-  </li>
+	<li v-for="item in visibleItems" :key="item.id">
+		{{ item.name }}
+	</li>
 </template>
 ```
 
 ### Use `computed` for reusable class/style logic
 
 **BAD:**
+
 ```vue
 <template>
-  <button :class="{ btn: true, 'btn-primary': type === 'primary' && !disabled, 'btn-disabled': disabled }">
-    {{ label }}
-  </button>
+	<button :class="{ btn: true, 'btn-primary': type === 'primary' && !disabled, 'btn-disabled': disabled }">
+		{{ label }}
+	</button>
 </template>
 ```
 
 **GOOD:**
+
 ```vue
 <script setup>
 import { computed } from 'vue'
 
 const props = defineProps({
-  type: { type: String, default: 'primary' },
-  disabled: Boolean,
-  label: String
+	type: { type: String, default: 'primary' },
+	disabled: Boolean,
+	label: String,
 })
 
 const buttonClasses = computed(() => ({
-  btn: true,
-  [`btn-${props.type}`]: !props.disabled,
-  'btn-disabled': props.disabled
+	btn: true,
+	[`btn-${props.type}`]: !props.disabled,
+	'btn-disabled': props.disabled,
 }))
 </script>
 
 <template>
-  <button :class="buttonClasses">
-    {{ label }}
-  </button>
+	<button :class="buttonClasses">
+		{{ label }}
+	</button>
 </template>
 ```
 
@@ -271,9 +284,9 @@ side effects inside computed
 const count = ref(0)
 
 const doubled = computed(() => {
-  // ❌ side effect
-  if (count.value > 10) console.warn('Too big!')
-  return count.value * 2
+	// ❌ side effect
+	if (count.value > 10) console.warn('Too big!')
+	return count.value * 2
 })
 ```
 
@@ -286,7 +299,7 @@ const count = ref(0)
 const doubled = computed(() => count.value * 2)
 
 watch(count, (value) => {
-  if (value > 10) console.warn('Too big!')
+	if (value > 10) console.warn('Too big!')
 })
 ```
 
@@ -295,13 +308,14 @@ watch(count, (value) => {
 ### Use `immediate: true` instead of duplicate initial calls
 
 **BAD:**
+
 ```ts
 import { ref, watch, onMounted } from 'vue'
 
 const userId = ref(1)
 
 function loadUser(id) {
-  // ...
+	// ...
 }
 
 onMounted(() => loadUser(userId.value))
@@ -309,16 +323,13 @@ watch(userId, (id) => loadUser(id))
 ```
 
 **GOOD:**
+
 ```ts
 import { ref, watch } from 'vue'
 
 const userId = ref(1)
 
-watch(
-  userId,
-  (id) => loadUser(id),
-  { immediate: true }
-)
+watch(userId, (id) => loadUser(id), { immediate: true })
 ```
 
 ### Clean up async effects for watchers
@@ -332,13 +343,13 @@ const query = ref('')
 const results = ref<string[]>([])
 
 watch(query, async (q, _prev, onCleanup) => {
-  const controller = new AbortController()
-  onCleanup(() => controller.abort())
+	const controller = new AbortController()
+	onCleanup(() => controller.abort())
 
-  const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
-    signal: controller.signal,
-  })
+	const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+		signal: controller.signal,
+	})
 
-  results.value = await res.json()
+	results.value = await res.json()
 })
 ```

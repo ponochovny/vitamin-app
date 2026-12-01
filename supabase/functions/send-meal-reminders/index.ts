@@ -50,10 +50,9 @@ Deno.serve(async (request) => {
 	}
 
 	try {
-		const vapidKeys = await webpush.importVapidKeys(
-			JSON.parse(serializedVapidKeys) as ExportedVapidKeys,
-			{ extractable: false },
-		)
+		const vapidKeys = await webpush.importVapidKeys(JSON.parse(serializedVapidKeys) as ExportedVapidKeys, {
+			extractable: false,
+		})
 		const applicationServer = await webpush.ApplicationServer.new({
 			contactInformation: vapidContact,
 			vapidKeys,
@@ -106,19 +105,14 @@ Deno.serve(async (request) => {
 							p256dh: subscription.p256dh,
 						},
 					})
-					await subscriber.pushTextMessage(
-						JSON.stringify(createNotification(reminder)),
-						{
-							urgency: webpush.Urgency.High,
-							ttl: 3600,
-							topic: `${reminder.reminder_date.replace(/-/g, '')}-${reminder.period}`,
-						},
-					)
+					await subscriber.pushTextMessage(JSON.stringify(createNotification(reminder)), {
+						urgency: webpush.Urgency.High,
+						ttl: 3600,
+						topic: `${reminder.reminder_date.replace(/-/g, '')}-${reminder.period}`,
+					})
 					delivered += 1
 				} catch (cause) {
-					const status = cause instanceof webpush.PushMessageError
-						? cause.response.status
-						: undefined
+					const status = cause instanceof webpush.PushMessageError ? cause.response.status : undefined
 					lastError = status ? `Push service returned ${status}.` : 'Push service request failed.'
 					console.error('Meal reminder push failed:', {
 						period: reminder.period,
@@ -139,18 +133,19 @@ Deno.serve(async (request) => {
 				}
 			}
 
-			const deliveryUpdate = delivered > 0
-				? {
-					status: 'sent',
-					sent_at: new Date().toISOString(),
-					locked_until: new Date().toISOString(),
-					last_error: null,
-				}
-				: {
-					status: 'pending',
-					locked_until: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-					last_error: lastError,
-				}
+			const deliveryUpdate =
+				delivered > 0
+					? {
+							status: 'sent',
+							sent_at: new Date().toISOString(),
+							locked_until: new Date().toISOString(),
+							last_error: null,
+						}
+					: {
+							status: 'pending',
+							locked_until: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+							last_error: lastError,
+						}
 			const { error: updateError } = await supabase
 				.from('meal_reminder_deliveries')
 				.update(deliveryUpdate)
@@ -177,10 +172,9 @@ Deno.serve(async (request) => {
 
 function createNotification(reminder: ReminderRow) {
 	const period = periodLabels[reminder.period]
-	const requestedTasks = [
-		reminder.missing_food ? 'прийом їжі' : null,
-		reminder.missing_mood ? 'настрій' : null,
-	].filter((task): task is string => task !== null)
+	const requestedTasks = [reminder.missing_food ? 'прийом їжі' : null, reminder.missing_mood ? 'настрій' : null].filter(
+		(task): task is string => task !== null,
+	)
 
 	return {
 		title: `Vitamin · ${period}`,

@@ -7,8 +7,7 @@ export default defineNuxtConfig({
 	css: ['~/src/app/assets/css/tailwind.css'],
 	runtimeConfig: {
 		googleGeminiApiKey: process.env.NUXT_GOOGLE_GEMINI_API_KEY || '',
-		googleGeminiModel:
-			process.env.NUXT_GOOGLE_GEMINI_MODEL || 'gemini-3.5-flash-lite',
+		googleGeminiModel: process.env.NUXT_GOOGLE_GEMINI_MODEL || 'gemini-3.5-flash-lite',
 		public: {
 			supabase: {
 				url: process.env.NUXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '',
@@ -39,10 +38,7 @@ export default defineNuxtConfig({
 		assets: './src/app/assets',
 		pages: './src/pages',
 	},
-	components: [
-		{ path: '~/src/shared/ui', pattern: '**/*.vue' },
-		'~/components',
-	],
+	components: [{ path: '~/src/shared/ui', pattern: '**/*.vue' }, '~/components'],
 
 	modules: ['@nuxtjs/supabase', '@nuxt/fonts', '@nuxtjs/color-mode', '@nuxt/eslint'],
 
@@ -53,14 +49,7 @@ export default defineNuxtConfig({
 			login: '/signin',
 			callback: '/auth/callback',
 			include: ['/account', '/products/**'],
-			exclude: [
-				'/',
-				'/signin',
-				'/auth/callback',
-				'/history',
-				'/about',
-				'/preview',
-			],
+			exclude: ['/', '/signin', '/auth/callback', '/history', '/about', '/preview'],
 			cookieRedirect: false,
 		},
 	},

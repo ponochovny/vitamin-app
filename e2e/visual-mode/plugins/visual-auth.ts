@@ -34,8 +34,8 @@ export default defineNuxtPlugin({
 	setup(nuxtApp) {
 		const isVisualGuest = import.meta.server
 			? useRequestHeader('cookie')
-				?.split(';')
-				.some((cookie) => cookie.trim() === 'vitamin-visual-guest=true')
+					?.split(';')
+					.some((cookie) => cookie.trim() === 'vitamin-visual-guest=true')
 			: useCookie('vitamin-visual-guest').value === 'true'
 		if (isVisualGuest) return
 

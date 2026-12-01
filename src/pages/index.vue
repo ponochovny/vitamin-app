@@ -21,9 +21,7 @@
 					:title="refreshing ? 'Оновлення щоденника' : 'Оновити щоденник'"
 					@click="refreshDashboard"
 				>
-					<span :class="{ 'animate-spin': refreshing }" aria-hidden="true"
-						>↻</span
-					>
+					<span :class="{ 'animate-spin': refreshing }" aria-hidden="true">↻</span>
 				</Button>
 			</div>
 		</header>
@@ -32,9 +30,7 @@
 			<DialogContent class="max-h-[85dvh] overflow-x-hidden overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Додати запис</DialogTitle>
-					<DialogDescription
-						>Оберіть їжу, напій або активність для щоденника.</DialogDescription
-					>
+					<DialogDescription>Оберіть їжу, напій або активність для щоденника.</DialogDescription>
 				</DialogHeader>
 				<QuickLogForm
 					v-if="userId"
@@ -57,10 +53,7 @@
 			<DialogContent class="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Мої цілі</DialogTitle>
-					<DialogDescription
-						>Оберіть готовий пресет або задайте значення
-						вручну.</DialogDescription
-					>
+					<DialogDescription>Оберіть готовий пресет або задайте значення вручну.</DialogDescription>
 				</DialogHeader>
 				<DailyTargetSettings
 					v-if="userId"
@@ -78,39 +71,23 @@
 			@update:open="productInfoOpen = $event"
 			@saved="updateProductInfo"
 		/>
-		<DrinkIrritantDialog
-			:open="drinkInfoOpen"
-			:drink="selectedDrinkTypeInfo"
-			@update:open="drinkInfoOpen = $event"
-		/>
+		<DrinkIrritantDialog :open="drinkInfoOpen" :drink="selectedDrinkTypeInfo" @update:open="drinkInfoOpen = $event" />
 		<Dialog v-model:open="moodDialogOpen">
 			<DialogContent class="max-h-[85dvh] overflow-y-auto sm:max-w-md">
 				<DialogHeader v-if="selectedWellbeingPeriod">
 					<DialogTitle>{{ selectedWellbeingPeriod.question }}</DialogTitle>
 					<DialogDescription>
-						Обери настрій за період «{{
-							selectedWellbeingPeriod.label.toLowerCase()
-						}}». Вибір можна змінити пізніше.
+						Обери настрій за період «{{ selectedWellbeingPeriod.label.toLowerCase() }}». Вибір можна змінити пізніше.
 					</DialogDescription>
 				</DialogHeader>
 				<label v-if="selectedWellbeingPeriod" class="block space-y-1 text-sm font-medium">
 					<span>Дата позначки</span>
-					<Input
-						v-model="moodEntryDateDraft"
-						type="date"
-						required
-						:max="getLocalDate()"
-					/>
+					<Input v-model="moodEntryDateDraft" type="date" required :max="getLocalDate()" />
 				</label>
 				<p v-if="moodDateLookupPending" role="status" class="text-sm text-muted-foreground">
 					Завантажуємо позначки за обрану дату…
 				</p>
-				<div
-					v-if="selectedWellbeingPeriod"
-					class="grid grid-cols-5 gap-2"
-					role="group"
-					aria-label="Варіанти настрою"
-				>
+				<div v-if="selectedWellbeingPeriod" class="grid grid-cols-5 gap-2" role="group" aria-label="Варіанти настрою">
 					<button
 						v-for="option in moodOptions"
 						:key="option.mood"
@@ -141,24 +118,14 @@
 			Завантажую щоденник...
 		</section>
 
-		<section
-			v-else-if="!userId"
-			class="space-y-5"
-			aria-label="Представлення головного екрану для гостя"
-		>
+		<section v-else-if="!userId" class="space-y-5" aria-label="Представлення головного екрану для гостя">
 			<div
 				class="relative overflow-hidden rounded-[1.75rem] border border-primary/10 bg-primary p-5 text-primary-foreground shadow-[0_18px_50px_rgba(36,107,79,0.16)] sm:p-7"
 			>
 				<div class="flex items-start justify-between gap-4">
 					<div>
-						<p class="text-sm font-medium text-white/85">
-							Сьогодні, 21 листопада
-						</p>
-						<h1
-							class="mt-1 text-2xl font-bold tracking-[-0.03em] sm:text-[2rem]"
-						>
-							Мета на сьогодні
-						</h1>
+						<p class="text-sm font-medium text-white/85">Сьогодні, 21 листопада</p>
+						<h1 class="mt-1 text-2xl font-bold tracking-[-0.03em] sm:text-[2rem]">Мета на сьогодні</h1>
 					</div>
 					<span
 						class="flex h-11 items-center rounded-full bg-secondary px-4 text-sm font-bold text-secondary-foreground"
@@ -167,37 +134,24 @@
 				</div>
 
 				<div class="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-					<div
-						v-for="preview in guestGoalPreview"
-						:key="preview.label"
-						class="rounded-2xl bg-white/10 p-3.5 sm:p-4"
-					>
+					<div v-for="preview in guestGoalPreview" :key="preview.label" class="rounded-2xl bg-white/10 p-3.5 sm:p-4">
 						<div class="flex items-center justify-between gap-2">
 							<p class="text-xs font-medium text-white/95">
 								{{ preview.label }}
 							</p>
-							<p class="text-xs font-bold text-secondary">
-								{{ preview.percent }}%
-							</p>
+							<p class="text-xs font-bold text-secondary">{{ preview.percent }}%</p>
 						</div>
 						<p class="mt-2 text-lg font-bold leading-none">
 							{{ preview.value }}
 						</p>
 						<div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15">
-							<div
-								class="h-full rounded-full bg-secondary"
-								:style="{ width: `${preview.percent}%` }"
-							/>
+							<div class="h-full rounded-full bg-secondary" :style="{ width: `${preview.percent}%` }" />
 						</div>
 					</div>
 				</div>
 
-				<div
-					class="absolute inset-0 flex items-center justify-center bg-primary/35 px-5 backdrop-blur-[7px]"
-				>
-					<div
-						class="max-w-sm rounded-2xl border border-white/20 bg-[#20342C]/95 p-5 text-center shadow-2xl"
-					>
+				<div class="absolute inset-0 flex items-center justify-center bg-primary/35 px-5 backdrop-blur-[7px]">
+					<div class="max-w-sm rounded-2xl border border-white/20 bg-[#20342C]/95 p-5 text-center shadow-2xl">
 						<p class="text-lg font-bold">Перегляньте свої показники</p>
 						<p class="mt-2 text-sm leading-6 text-white/75">
 							Увійдіть, щоб побачити реальні цілі та прогрес вашого дня.
@@ -206,9 +160,7 @@
 							to="/signin"
 							class="mt-4 inline-flex min-h-11 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 						>
-							<Button
-								as="span"
-								class="h-11 rounded-full bg-secondary px-5 text-secondary-foreground hover:bg-secondary"
+							<Button as="span" class="h-11 rounded-full bg-secondary px-5 text-secondary-foreground hover:bg-secondary"
 								>Увійти</Button
 							>
 						</NuxtLink>
@@ -225,10 +177,7 @@
 				<div class="flex items-start justify-between gap-4">
 					<div>
 						<p class="text-sm font-medium text-white/85">{{ todayLabel }}</p>
-						<h1
-							id="goal-heading"
-							class="mt-1 text-2xl font-bold tracking-[-0.03em] sm:text-[2rem]"
-						>
+						<h1 id="goal-heading" class="mt-1 text-2xl font-bold tracking-[-0.03em] sm:text-[2rem]">
 							Мета на сьогодні
 						</h1>
 					</div>
@@ -241,27 +190,16 @@
 					</button>
 				</div>
 
-				<div
-					class="mt-6 grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
-					aria-label="Калорії та нутрієнти"
-				>
-					<article
-						class="goal-tile goal-tile--nutrition flex items-center gap-4 rounded-2xl bg-white/[0.08] p-4 sm:p-5"
-					>
+				<div class="mt-6 grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" aria-label="Калорії та нутрієнти">
+					<article class="goal-tile goal-tile--nutrition flex items-center gap-4 rounded-2xl bg-white/8 p-4 sm:p-5">
 						<div
 							class="goal-ring goal-ring--large"
-							:style="
-								ringStyle(progress(nutrition.calories, targets.calories))
-							"
+							:style="ringStyle(progress(nutrition.calories, targets.calories))"
 							role="progressbar"
-							:aria-valuenow="
-								Math.round(progress(nutrition.calories, targets.calories))
-							"
+							:aria-valuenow="Math.round(progress(nutrition.calories, targets.calories))"
 							aria-valuemin="0"
 							aria-valuemax="100"
-							:aria-describedby="
-								previewNutrition ? 'food-preview-summary' : undefined
-							"
+							:aria-describedby="previewNutrition ? 'food-preview-summary' : undefined"
 							:aria-label="
 								nutrition.nutritionUnknown
 									? `Часткова сума калорій: ${formatNumber(nutrition.calories)} ккал. Є записи без харчової цінності.`
@@ -271,13 +209,7 @@
 							<span
 								v-if="previewNutrition"
 								class="goal-ring__preview"
-								:style="
-									ringPreviewStyle(
-										nutrition.calories,
-										targets.calories,
-										previewNutrition.calories,
-									)
-								"
+								:style="ringPreviewStyle(nutrition.calories, targets.calories, previewNutrition.calories)"
 								aria-hidden="true"
 							/>
 							<span class="goal-ring__content">
@@ -288,32 +220,22 @@
 						<div>
 							<p class="text-sm font-semibold text-white/95">Калорії</p>
 							<p class="mt-2 text-base font-bold leading-tight">
-								{{
-									nutrition.nutritionUnknown
-										? 'Часткова сума'
-										: `з ${formatNumber(targets.calories)} ккал`
-								}}
+								{{ nutrition.nutritionUnknown ? 'Часткова сума' : `з ${formatNumber(targets.calories)} ккал` }}
 							</p>
 							<p class="mt-1 text-xs text-white/95">
-								<span v-if="nutrition.nutritionUnknown">
-									Є записи без даних
-								</span>
+								<span v-if="nutrition.nutritionUnknown"> Є записи без даних </span>
 								<template v-if="!nutrition.nutritionUnknown && previewNutrition">
 									<span class="block">
-										Зараз {{ Math.round(progress(nutrition.calories, targets.calories)) }}%
+										Зараз
+										{{ Math.round(progress(nutrition.calories, targets.calories)) }}%
 									</span>
 									<span class="block font-bold text-white">
-										Буде {{ Math.round(progress(previewNutrition.calories, targets.calories)) }}%
+										Буде
+										{{ Math.round(progress(previewNutrition.calories, targets.calories)) }}%
 									</span>
 								</template>
 								<template v-else-if="!nutrition.nutritionUnknown">
-									<span
-										:class="
-											nutrition.calories >= targets.calories
-												? 'font-semibold text-secondary'
-												: ''
-										"
-									>
+									<span :class="nutrition.calories >= targets.calories ? 'font-semibold text-secondary' : ''">
 										{{
 											nutrition.calories >= targets.calories
 												? 'Ціль досягнута'
@@ -326,7 +248,7 @@
 					</article>
 
 					<div
-						class="grid grid-cols-3 divide-x divide-white/15 rounded-2xl bg-white/[0.045] px-1 py-2"
+						class="grid grid-cols-3 divide-x divide-white/15 rounded-2xl bg-white/4.5 px-1 py-2"
 						role="group"
 						aria-label="Білки, жири та вуглеводи"
 					>
@@ -336,35 +258,19 @@
 							class="goal-tile goal-tile--nutrition flex min-w-0 flex-col items-center justify-center px-1.5 py-2 text-center sm:px-3"
 						>
 							<div class="mb-2 flex items-center gap-1.5">
-								<span
-									class="size-1.5 rounded-full"
-									:style="{ backgroundColor: macro.accent }"
-									aria-hidden="true"
-								/>
+								<span class="size-1.5 rounded-full" :style="{ backgroundColor: macro.accent }" aria-hidden="true" />
 								<p class="truncate text-[11px] font-semibold text-white/85 sm:text-xs">
 									{{ macro.label }}
 								</p>
 							</div>
 							<div
 								class="goal-ring goal-ring--small"
-								:style="
-									ringStyle(
-										progress(nutrition[macro.key], targets[macro.key]),
-										undefined,
-										macro.accent,
-									)
-								"
+								:style="ringStyle(progress(nutrition[macro.key], targets[macro.key]), undefined, macro.accent)"
 								role="progressbar"
-								:aria-valuenow="
-									Math.round(
-										progress(nutrition[macro.key], targets[macro.key]),
-									)
-								"
+								:aria-valuenow="Math.round(progress(nutrition[macro.key], targets[macro.key]))"
 								aria-valuemin="0"
 								aria-valuemax="100"
-								:aria-describedby="
-									previewNutrition ? 'food-preview-summary' : undefined
-								"
+								:aria-describedby="previewNutrition ? 'food-preview-summary' : undefined"
 								:aria-label="
 									nutrition.nutritionUnknown
 										? `${macro.label}: часткова сума ${formatNumber(nutrition[macro.key])} із ${formatNumber(targets[macro.key])} грамів; є записи без харчової цінності`
@@ -374,13 +280,7 @@
 								<span
 									v-if="previewNutrition"
 									class="goal-ring__preview"
-									:style="
-										ringPreviewStyle(
-											nutrition[macro.key],
-											targets[macro.key],
-											previewNutrition[macro.key],
-										)
-									"
+									:style="ringPreviewStyle(nutrition[macro.key], targets[macro.key], previewNutrition[macro.key])"
 									aria-hidden="true"
 								/>
 								<span class="goal-ring__content">
@@ -388,22 +288,16 @@
 									<small>г</small>
 								</span>
 							</div>
-							<p class="mt-2 text-[11px] font-medium text-white/70">
-								з {{ formatNumber(targets[macro.key]) }} г
-							</p>
+							<p class="mt-2 text-[11px] font-medium text-white/70">з {{ formatNumber(targets[macro.key]) }} г</p>
 							<p
 								class="mt-1 min-h-4 text-[10px] leading-4 text-white/85 sm:text-[11px]"
 								:class="
-									!nutrition.nutritionUnknown &&
-									!previewNutrition &&
-									nutrition[macro.key] >= targets[macro.key]
+									!nutrition.nutritionUnknown && !previewNutrition && nutrition[macro.key] >= targets[macro.key]
 										? 'font-semibold text-secondary'
 										: ''
 								"
 							>
-								<template v-if="nutrition.nutritionUnknown">
-									Частково
-								</template>
+								<template v-if="nutrition.nutritionUnknown"> Частково </template>
 								<template v-else-if="previewNutrition">
 									<span class="block">
 										Зараз
@@ -430,20 +324,13 @@
 					v-if="selectedFoodSuggestion && previewNutrition"
 					class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2"
 				>
-					<p
-						id="food-preview-summary"
-						role="status"
-						class="text-sm text-white/95"
-					>
+					<p id="food-preview-summary" role="status" class="text-sm text-white/95">
 						Після
 						{{ formatNumber(selectedFoodSuggestion.product.quantity) }}
-						{{ foodUnitLabel(selectedFoodSuggestion.product.chars.unit) }}:
-						{{ selectedFoodSuggestion.product.name }} —
-						{{ formatNumber(previewNutrition.calories) }} ккал,
-						Б {{ formatNumber(previewNutrition.proteins) }} г,
-						Ж {{ formatNumber(previewNutrition.fats) }} г,
-						В {{ formatNumber(previewNutrition.carbs) }} г.
-						Перегляд не збережено.
+						{{ foodUnitLabel(selectedFoodSuggestion.product.chars.unit) }}: {{ selectedFoodSuggestion.product.name }} —
+						{{ formatNumber(previewNutrition.calories) }} ккал, Б {{ formatNumber(previewNutrition.proteins) }} г, Ж
+						{{ formatNumber(previewNutrition.fats) }} г, В {{ formatNumber(previewNutrition.carbs) }} г. Перегляд не
+						збережено.
 					</p>
 					<button
 						type="button"
@@ -461,9 +348,7 @@
 						<div
 							class="shrink-0"
 							role="progressbar"
-							:aria-valuenow="
-								Math.round(progress(pureWater, targets.beveragesMl))
-							"
+							:aria-valuenow="Math.round(progress(pureWater, targets.beveragesMl))"
 							aria-valuemin="0"
 							aria-valuemax="100"
 							:aria-label="`Вода: ${formatVolume(pureWater)} з ${formatVolume(targets.beveragesMl)} мілілітрів`"
@@ -471,19 +356,12 @@
 							<svg viewBox="0 0 80 96" class="h-24 w-20" aria-hidden="true">
 								<defs>
 									<clipPath id="water-drop-mask">
-										<path
-											d="M40 4C34 15 12 38 12 57c0 16 12.5 29 28 29s28-13 28-29C68 38 46 15 40 4Z"
-										/>
+										<path d="M40 4C34 15 12 38 12 57c0 16 12.5 29 28 29s28-13 28-29C68 38 46 15 40 4Z" />
 									</clipPath>
 								</defs>
+								<path d="M40 4C34 15 12 38 12 57c0 16 12.5 29 28 29s28-13 28-29C68 38 46 15 40 4Z" fill="#C4E1E2" />
 								<path
-									d="M40 4C34 15 12 38 12 57c0 16 12.5 29 28 29s28-13 28-29C68 38 46 15 40 4Z"
-									fill="#C4E1E2"
-								/>
-								<path
-									:d="
-										waterSurfacePath(progress(pureWater, targets.beveragesMl))
-									"
+									:d="waterSurfacePath(progress(pureWater, targets.beveragesMl))"
 									clip-path="url(#water-drop-mask)"
 									fill="#3D858D"
 								/>
@@ -511,17 +389,13 @@
 								</strong>
 								<span class="text-sm font-semibold text-[#52777B]">мл</span>
 							</p>
-							<p class="mt-2 text-xs text-[#52777B]">
-								Ціль {{ formatVolume(targets.beveragesMl) }} мл
-							</p>
+							<p class="mt-2 text-xs text-[#52777B]">Ціль {{ formatVolume(targets.beveragesMl) }} мл</p>
 							<p class="mt-1 text-xs font-bold text-[#2F6F7A]">
 								<template v-if="pureWater >= targets.beveragesMl">
-									Ціль виконана · +{{ formatVolume(pureWater - targets.beveragesMl) }} мл
+									Ціль виконана · +{{ formatVolume(pureWater - targets.beveragesMl) }}
+									мл
 								</template>
-								<template v-else>
-									{{ Math.round(progress(pureWater, targets.beveragesMl)) }}%
-									виконано
-								</template>
+								<template v-else> {{ Math.round(progress(pureWater, targets.beveragesMl)) }}% виконано </template>
 							</p>
 						</div>
 					</article>
@@ -529,9 +403,7 @@
 					<article class="goal-tile rounded-2xl bg-white/10 p-4">
 						<div class="flex items-start justify-between gap-3">
 							<div>
-								<p class="text-sm font-semibold text-white/95">
-									Самопочуття протягом дня
-								</p>
+								<p class="text-sm font-semibold text-white/95">Самопочуття протягом дня</p>
 								<p class="mt-1 text-lg font-bold">Як ти почуваєшся?</p>
 							</div>
 							<span
@@ -546,11 +418,7 @@
 								v-for="step in 3"
 								:key="step"
 								class="h-1 flex-1 rounded-full"
-								:class="
-									step <= completedWellbeingCount
-										? 'bg-secondary'
-										: 'bg-white/20'
-								"
+								:class="step <= completedWellbeingCount ? 'bg-secondary' : 'bg-white/20'"
 							/>
 						</div>
 						<div class="mt-3 grid grid-cols-3 gap-2">
@@ -559,11 +427,7 @@
 								:key="checkIn.key"
 								type="button"
 								class="mood-checkin flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary disabled:cursor-wait disabled:opacity-60"
-								:class="
-									checkIn.mood
-										? 'mood-checkin--done'
-										: 'mood-checkin--empty'
-								"
+								:class="checkIn.mood ? 'mood-checkin--done' : 'mood-checkin--empty'"
 								:aria-label="`${checkIn.label}: ${checkIn.mood?.label ?? 'не позначено'}. Обрати або змінити настрій`"
 								:aria-pressed="Boolean(checkIn.mood)"
 								:disabled="wellbeingPending"
@@ -577,14 +441,7 @@
 									{{ checkIn.mood?.emoji ?? '+' }}
 								</span>
 								<span class="text-xs font-bold">{{ checkIn.label }}</span>
-								<span
-									class="max-w-full truncate text-[11px]"
-									:class="
-										checkIn.mood
-											? 'text-[#246B4F]'
-											: 'text-white'
-									"
-								>
+								<span class="max-w-full truncate text-[11px]" :class="checkIn.mood ? 'text-[#246B4F]' : 'text-white'">
 									{{ checkIn.mood?.label ?? 'Позначити' }}
 								</span>
 							</button>
@@ -668,11 +525,7 @@ import {
 	getFoodSuggestions,
 	matchesFoodProductDraft,
 } from '~/src/features/dashboard/diary'
-import {
-	normalizePackageUnit,
-	parseFoodProductChars,
-	type FoodProductInfo,
-} from '~/src/features/dashboard/foodProduct'
+import { normalizePackageUnit, parseFoodProductChars, type FoodProductInfo } from '~/src/features/dashboard/foodProduct'
 import type { DiaryRecord } from '~/src/features/dashboard/diaryRecord'
 import {
 	type DrinkLogSubmission,
@@ -687,13 +540,7 @@ import {
 	type MoodPeriodKey,
 	type MoodPeriodSettings,
 } from '~/src/features/dashboard/moodPeriods'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from '~/src/shared/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/src/shared/ui/dialog'
 import {
 	DEFAULT_TARGETS,
 	getProgressPercent,
@@ -709,11 +556,9 @@ definePageMeta({
 
 useSeoMeta({
 	title: 'Щоденник їжі, води та самопочуття',
-	description:
-		'Записуйте їжу та напої, задавайте добові цілі й відстежуйте самопочуття у щоденнику Vitamin.',
+	description: 'Записуйте їжу та напої, задавайте добові цілі й відстежуйте самопочуття у щоденнику Vitamin.',
 	ogTitle: 'Vitamin — ваш щоденник їжі та самопочуття',
-	ogDescription:
-		'Цілі на день, записи їжі й напоїв, настрій та самопочуття в одному застосунку.',
+	ogDescription: 'Цілі на день, записи їжі й напоїв, настрій та самопочуття в одному застосунку.',
 })
 
 type WellbeingPeriodKey = MoodPeriodKey
@@ -785,10 +630,7 @@ let dashboardLoadGeneration = 0
 let drinkTypesLoadGeneration = 0
 let drinkTypeMutationGeneration = 0
 let wellbeingLoadGeneration = 0
-const historyCache = useState<Record<string, unknown>>(
-	'history-cache',
-	() => ({}),
-)
+const historyCache = useState<Record<string, unknown>>('history-cache', () => ({}))
 
 watch(
 	quickLogOpen,
@@ -838,7 +680,7 @@ const wellbeingPeriods = computed(() =>
 		key,
 		label: moodPeriodSettings.value[key].label,
 		question: moodPeriodSettings.value[key].question,
-	}))
+	})),
 )
 
 const guestGoalPreview = [
@@ -850,21 +692,12 @@ const guestGoalPreview = [
 	{ label: 'Настрій', value: '2 з 3 позначено', percent: 67 },
 ] as const
 
-const nutrition = computed(() =>
-	summarizeFoodNutrition(foodLogs.value),
-)
-const hasRemainingMacroGoals = computed(() =>
-	FOOD_MACRO_KEYS.some((key) => targets.value[key] > nutrition.value[key])
-)
-const foodSuggestions = computed(() =>
-	getFoodSuggestions(products.value, nutrition.value, targets.value)
-)
+const nutrition = computed(() => summarizeFoodNutrition(foodLogs.value))
+const hasRemainingMacroGoals = computed(() => FOOD_MACRO_KEYS.some((key) => targets.value[key] > nutrition.value[key]))
+const foodSuggestions = computed(() => getFoodSuggestions(products.value, nutrition.value, targets.value))
 const selectedFoodSuggestion = computed(() => {
 	if (nutrition.value.nutritionUnknown) return undefined
-	return foodSuggestions.value.find(
-		(suggestion) =>
-			suggestion.product.id === selectedFoodSuggestionId.value,
-	)
+	return foodSuggestions.value.find((suggestion) => suggestion.product.id === selectedFoodSuggestionId.value)
 })
 const previewNutrition = computed(() => {
 	const product = selectedFoodSuggestion.value?.product
@@ -922,19 +755,16 @@ const records = computed<DiaryRecord[]>(() =>
 		})),
 		...activityLogs.value.map((activity) => {
 			const duration =
-				typeof activity.details === 'object'
-				&& activity.details !== null
-				&& 'durationMinutes' in activity.details
+				typeof activity.details === 'object' && activity.details !== null && 'durationMinutes' in activity.details
 					? Number(activity.details.durationMinutes)
 					: 0
 			return {
 				id: activity.id,
 				kind: 'activity' as const,
 				title: activityKindLabel(activity.kind),
-				detail: [
-					duration > 0 ? `${formatNumber(duration)} хв` : null,
-					`Навантаження ${activity.level ?? 3}/5`,
-				].filter(Boolean).join(' · '),
+				detail: [duration > 0 ? `${formatNumber(duration)} хв` : null, `Навантаження ${activity.level ?? 3}/5`]
+					.filter(Boolean)
+					.join(' · '),
 				calories: 0,
 				volumeMl: 0,
 				nutritionKnown: true,
@@ -948,15 +778,14 @@ const records = computed<DiaryRecord[]>(() =>
 )
 const completedWellbeingCount = computed(
 	() =>
-		wellbeingEntries.value.filter((entry) =>
-			wellbeingPeriods.value.some((period) => period.key === entry.value.period),
-		).length,
+		wellbeingEntries.value.filter((entry) => wellbeingPeriods.value.some((period) => period.key === entry.value.period))
+			.length,
 )
 const wellbeingByPeriod = computed(
 	() =>
-		Object.fromEntries(
-			wellbeingEntries.value.map((entry) => [entry.value.period, entry]),
-		) as Partial<Record<'morning' | 'day' | 'evening', WellbeingEntry>>,
+		Object.fromEntries(wellbeingEntries.value.map((entry) => [entry.value.period, entry])) as Partial<
+			Record<'morning' | 'day' | 'evening', WellbeingEntry>
+		>,
 )
 const wellbeingCheckIns = computed(() =>
 	wellbeingPeriods.value.map((period) => {
@@ -990,17 +819,13 @@ watch(
 		if (!open || !id || !date || date >= getLocalDate()) return
 
 		moodDateLookupPending.value = true
-		const result = await fetchDashboardMoodEntriesForDate(
-			supabase,
-			id,
-			date,
-		)
+		const result = await fetchDashboardMoodEntriesForDate(supabase, id, date)
 
 		if (
-			userId.value !== id
-			|| generation !== moodDateLookupGeneration
-			|| !moodDialogOpen.value
-			|| moodEntryDateDraft.value !== date
+			userId.value !== id ||
+			generation !== moodDateLookupGeneration ||
+			!moodDialogOpen.value ||
+			moodEntryDateDraft.value !== date
 		) {
 			return
 		}
@@ -1031,8 +856,7 @@ function openQuickLog() {
 }
 
 function toggleFoodSuggestion(productId: string) {
-	selectedFoodSuggestionId.value =
-		selectedFoodSuggestionId.value === productId ? null : productId
+	selectedFoodSuggestionId.value = selectedFoodSuggestionId.value === productId ? null : productId
 }
 
 function openTargets() {
@@ -1084,11 +908,7 @@ function updateProductInfo(updatedProduct: FoodProductInfo) {
 		log.products?.id === updatedProduct.id
 			? {
 					...log,
-					...scaleNutrition(
-						updatedProduct.chars,
-						Number(log.quantity),
-						updatedProduct.quantity,
-					),
+					...scaleNutrition(updatedProduct.chars, Number(log.quantity), updatedProduct.quantity),
 					products: updatedProduct,
 				}
 			: log,
@@ -1101,11 +921,7 @@ function updateProductInfo(updatedProduct: FoodProductInfo) {
 			logged: selected.logged
 				? {
 						...selected.logged,
-						nutrition: scaleNutrition(
-							updatedProduct.chars,
-							selected.logged.quantity,
-							updatedProduct.quantity,
-						),
+						nutrition: scaleNutrition(updatedProduct.chars, selected.logged.quantity, updatedProduct.quantity),
 					}
 				: null,
 		}
@@ -1243,20 +1059,13 @@ async function loadDrinkTypes(id: string): Promise<string | null> {
 	return null
 }
 
-async function loadRecentFoods(
-	id: string,
-	generation: number,
-): Promise<string | null> {
+async function loadRecentFoods(id: string, generation: number): Promise<string | null> {
 	const activeAccountId = userId.value
 	if (activeAccountId !== id) return null
 
 	const result = await fetchRecentFoods(supabase, id)
 	if (!result.ok) return result.error
-	if (
-		activeAccountId !== userId.value ||
-		activeAccountId !== id ||
-		generation !== dashboardLoadGeneration
-	) {
+	if (activeAccountId !== userId.value || activeAccountId !== id || generation !== dashboardLoadGeneration) {
 		return null
 	}
 
@@ -1264,20 +1073,13 @@ async function loadRecentFoods(
 	return null
 }
 
-async function loadRecentDrinks(
-	id: string,
-	generation: number,
-): Promise<string | null> {
+async function loadRecentDrinks(id: string, generation: number): Promise<string | null> {
 	const activeAccountId = userId.value
 	if (activeAccountId !== id) return null
 
 	const result = await fetchRecentDrinks(supabase, id)
 	if (!result.ok) return result.error
-	if (
-		activeAccountId !== userId.value ||
-		activeAccountId !== id ||
-		generation !== dashboardLoadGeneration
-	) {
+	if (activeAccountId !== userId.value || activeAccountId !== id || generation !== dashboardLoadGeneration) {
 		return null
 	}
 
@@ -1285,10 +1087,7 @@ async function loadRecentDrinks(
 	return null
 }
 
-async function loadDayEntries(
-	id: string,
-	generation: number,
-): Promise<string | null> {
+async function loadDayEntries(id: string, generation: number): Promise<string | null> {
 	const typeMutationGeneration = drinkTypeMutationGeneration
 	const result = await fetchDashboardDayEntries(supabase, id, getLocalDate())
 	if (
@@ -1305,10 +1104,7 @@ async function loadDayEntries(
 	return null
 }
 
-async function loadWellbeing(
-	id: string,
-	generation = ++wellbeingLoadGeneration,
-): Promise<string | null> {
+async function loadWellbeing(id: string, generation = ++wellbeingLoadGeneration): Promise<string | null> {
 	if (userId.value !== id || generation !== wellbeingLoadGeneration) return null
 	const result = await fetchDashboardWellbeing(
 		supabase,
@@ -1340,17 +1136,10 @@ async function logFood(entry: { productId: string; quantity: number }) {
 	savePending.value = true
 	error.value = ''
 	notice.value = ''
-	const result = await insertFoodLog(
-		supabase,
-		id,
-		product,
-		entry.quantity,
-		getLocalDate(),
-	)
+	const result = await insertFoodLog(supabase, id, product, entry.quantity, getLocalDate())
 	savePending.value = false
 	if (!result.ok) {
-		error.value =
-			'Не вдалося записати їжу. Перевір з’єднання та спробуй ще раз.'
+		error.value = 'Не вдалося записати їжу. Перевір з’єднання та спробуй ще раз.'
 		return
 	}
 
@@ -1366,8 +1155,7 @@ async function createAndLogFood(entry: NewFoodEntry) {
 		await saveNewFood(entry)
 	} catch (cause) {
 		console.error('Не вдалося створити продукт і записати порцію.', cause)
-		error.value =
-			'Не вдалося завершити збереження страви та порції. Перевірте з’єднання та спробуйте ще раз.'
+		error.value = 'Не вдалося завершити збереження страви та порції. Перевірте з’єднання та спробуйте ще раз.'
 	} finally {
 		if (!alreadyPending) savePending.value = false
 		quickLogRequestError.value = error.value
@@ -1389,15 +1177,10 @@ async function saveNewFood(entry: NewFoodEntry) {
 
 	const normalizedName = entry.name.trim().toLocaleLowerCase('uk-UA')
 	const existingProduct = products.value.find(
-		(product) =>
-			product.name.trim().toLocaleLowerCase('uk-UA') === normalizedName,
+		(product) => product.name.trim().toLocaleLowerCase('uk-UA') === normalizedName,
 	)
-	if (
-		existingProduct &&
-		existingProduct.idempotencyKey !== entry.idempotencyKey
-	) {
-		error.value =
-			'Продукт із такою назвою вже є у списку. Знайдіть його та виберіть для запису.'
+	if (existingProduct && existingProduct.idempotencyKey !== entry.idempotencyKey) {
+		error.value = 'Продукт із такою назвою вже є у списку. Знайдіть його та виберіть для запису.'
 		return
 	}
 
@@ -1406,9 +1189,9 @@ async function saveNewFood(entry: NewFoodEntry) {
 	notice.value = ''
 	const pendingSubmission = pendingNewFoodSubmission
 	const retrySubmission =
-		pendingSubmission
-		&& pendingSubmission.userId === id
-		&& pendingSubmission.entry.idempotencyKey === entry.idempotencyKey
+		pendingSubmission &&
+		pendingSubmission.userId === id &&
+		pendingSubmission.entry.idempotencyKey === entry.idempotencyKey
 			? pendingSubmission
 			: null
 	const pendingEntry = retrySubmission?.entry ?? null
@@ -1420,21 +1203,16 @@ async function saveNewFood(entry: NewFoodEntry) {
 	const submissionDate = retrySubmission?.date ?? startedDate
 	let logSubmission = retrySubmission?.logEntry ?? submission
 
-	const productResult = await persistFoodProduct(
-		supabase,
-		id,
-		submission,
-		Boolean(pendingEntry),
-	)
+	const productResult = await persistFoodProduct(supabase, id, submission, Boolean(pendingEntry))
 	if (!productResult.ok) {
 		savePending.value = false
-		error.value = productResult.reason === 'pending-recovery'
-			? 'Не вдалося відновити збережену страву для повторної спроби. Перевірте з’єднання та спробуйте ще раз.'
-			: 'Не вдалося зберегти страву у списку. Перевірте з’єднання та спробуйте ще раз.'
+		error.value =
+			productResult.reason === 'pending-recovery'
+				? 'Не вдалося відновити збережену страву для повторної спроби. Перевірте з’єднання та спробуйте ще раз.'
+				: 'Не вдалося зберегти страву у списку. Перевірте з’єднання та спробуйте ще раз.'
 		return
 	}
-	const { product: createdProduct, recovered: recoveredProduct } =
-		productResult.data
+	const { product: createdProduct, recovered: recoveredProduct } = productResult.data
 
 	const createdChars = parseFoodProductChars(createdProduct.chars)
 	if (!createdChars) {
@@ -1447,26 +1225,20 @@ async function saveNewFood(entry: NewFoodEntry) {
 		id: createdProduct.id,
 		name: createdProduct.name,
 		quantity: Number(createdProduct.quantity),
-		package_size: createdProduct.package_size === null
-			? null
-			: Number(createdProduct.package_size),
+		package_size: createdProduct.package_size === null ? null : Number(createdProduct.package_size),
 		package_unit: normalizePackageUnit(createdProduct.package_unit),
 		idempotencyKey: createdProduct.idempotency_key ?? submission.idempotencyKey,
 		chars: createdChars,
 		composition: createdProduct.composition ?? [],
 	}
-	products.value = [
-		...products.value.filter((item) => item.id !== product.id),
-		product,
-	].sort((a, b) => a.name.localeCompare(b.name, 'uk-UA'))
+	products.value = [...products.value.filter((item) => item.id !== product.id), product].sort((a, b) =>
+		a.name.localeCompare(b.name, 'uk-UA'),
+	)
 	invalidateDashboardCache(id)
 
 	if (
-		recoveredProduct
-		&& (
-			!matchesFoodProductDraft(product, entry)
-			|| (pendingEntry && !matchesFoodProductDraft(product, pendingEntry))
-		)
+		recoveredProduct &&
+		(!matchesFoodProductDraft(product, entry) || (pendingEntry && !matchesFoodProductDraft(product, pendingEntry)))
 	) {
 		pendingNewFoodSubmission = null
 		savePending.value = false
@@ -1483,15 +1255,10 @@ async function saveNewFood(entry: NewFoodEntry) {
 	}
 
 	if (entry.quantity !== logSubmission.quantity) {
-		const originalLog = await findFoodLogByIdempotencyKey(
-			supabase,
-			id,
-			logSubmission.idempotencyKey,
-		)
+		const originalLog = await findFoodLogByIdempotencyKey(supabase, id, logSubmission.idempotencyKey)
 		if (!originalLog.ok) {
 			savePending.value = false
-			error.value =
-				'Не вдалося перевірити попередній запис. Перевірте з’єднання та спробуйте ще раз.'
+			error.value = 'Не вдалося перевірити попередній запис. Перевірте з’єднання та спробуйте ще раз.'
 			return
 		}
 
@@ -1500,8 +1267,7 @@ async function saveNewFood(entry: NewFoodEntry) {
 			nutrition: entry.nutrition ? { ...entry.nutrition } : null,
 			idempotencyKey: originalLog.data
 				? logSubmission.idempotencyKey
-				: globalThis.crypto?.randomUUID?.()
-					?? `${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+				: (globalThis.crypto?.randomUUID?.() ?? `${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`),
 		}
 		pendingNewFoodSubmission = {
 			userId: id,
@@ -1511,35 +1277,24 @@ async function saveNewFood(entry: NewFoodEntry) {
 		}
 	}
 
-	const logResult = await upsertFoodLog(
-		supabase,
-		id,
-		product.id,
-		logSubmission,
-		submissionDate,
-	)
+	const logResult = await upsertFoodLog(supabase, id, product.id, logSubmission, submissionDate)
 	savePending.value = false
 	if (!logResult.ok) {
-		error.value =
-			'Страву збережено у списку, але порцію не записано. Знайдіть страву у списку та повторіть спробу.'
+		error.value = 'Страву збережено у списку, але порцію не записано. Знайдіть страву у списку та повторіть спробу.'
 		return
 	}
 
 	const completedSubmission = pendingNewFoodSubmission
 	if (
-		completedSubmission
-		&& completedSubmission.userId === id
-		&& completedSubmission.entry.idempotencyKey === submission.idempotencyKey
+		completedSubmission &&
+		completedSubmission.userId === id &&
+		completedSubmission.entry.idempotencyKey === submission.idempotencyKey
 	) {
 		pendingNewFoodSubmission = null
 	}
 	invalidateHistoryCache(id)
 	notice.value = `${formatFoodQuantity(logSubmission.quantity, logSubmission.unit)} «${product.name}» записано до щоденника.`
-	if (
-		quickLogOpen.value
-		&& userId.value === id
-		&& quickLogFormSessionId === submittedFormSessionId
-	) {
+	if (quickLogOpen.value && userId.value === id && quickLogFormSessionId === submittedFormSessionId) {
 		quickLogFormVersion.value += 1
 	}
 	await refreshDay(id)
@@ -1551,16 +1306,15 @@ async function logActivity(entry: ActivitySubmission) {
 	const submittedFormSessionId = quickLogFormSessionId
 	const pending = pendingActivitySubmission
 	const retryingSameSubmission =
-		pending?.userId === id
-		&& pending.formSessionId === submittedFormSessionId
-		&& pending.entry.kind === entry.kind
-		&& pending.entry.level === entry.level
-		&& pending.entry.durationMinutes === entry.durationMinutes
-		&& pending.entry.entryDate === entry.entryDate
+		pending?.userId === id &&
+		pending.formSessionId === submittedFormSessionId &&
+		pending.entry.kind === entry.kind &&
+		pending.entry.level === entry.level &&
+		pending.entry.durationMinutes === entry.durationMinutes &&
+		pending.entry.entryDate === entry.entryDate
 	const idempotencyKey = retryingSameSubmission
 		? pending.idempotencyKey
-		: globalThis.crypto?.randomUUID?.()
-			?? `${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+		: (globalThis.crypto?.randomUUID?.() ?? `${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`)
 	pendingActivitySubmission = {
 		userId: id,
 		formSessionId: submittedFormSessionId,
@@ -1570,9 +1324,10 @@ async function logActivity(entry: ActivitySubmission) {
 	savePending.value = true
 	error.value = ''
 	notice.value = ''
-	const recordedAt = entry.entryDate === getLocalDate()
-		? new Date().toISOString()
-		: new Date(`${entry.entryDate}T12:00:00+02:00`).toISOString()
+	const recordedAt =
+		entry.entryDate === getLocalDate()
+			? new Date().toISOString()
+			: new Date(`${entry.entryDate}T12:00:00+02:00`).toISOString()
 	const result = await insertActivityLog(supabase, id, {
 		...entry,
 		recordedAt,
@@ -1583,10 +1338,7 @@ async function logActivity(entry: ActivitySubmission) {
 		error.value = 'Не вдалося записати активність. Перевірте з’єднання та спробуйте ще раз.'
 		return
 	}
-	if (
-		pendingActivitySubmission?.userId === id
-		&& pendingActivitySubmission.idempotencyKey === idempotencyKey
-	) {
+	if (pendingActivitySubmission?.userId === id && pendingActivitySubmission.idempotencyKey === idempotencyKey) {
 		pendingActivitySubmission = null
 	}
 	invalidateHistoryCache(id)
@@ -1598,10 +1350,7 @@ async function logActivity(entry: ActivitySubmission) {
 	}
 }
 
-async function logDrink(
-	entry: DrinkLogSubmission,
-	onTypeSaved?: (id: string) => void,
-) {
+async function logDrink(entry: DrinkLogSubmission, onTypeSaved?: (id: string) => void) {
 	const id = userId.value
 	if (!id || savePending.value) return
 
@@ -1625,10 +1374,7 @@ async function logDrink(
 		}
 	} else {
 		const normalizedName = normalizeDrinkTypeName(entry.name ?? '')
-		const annotation = parseProductIrritant(
-			entry.irritant?.ingredient ?? '',
-			entry.irritant?.reason ?? '',
-		)
+		const annotation = parseProductIrritant(entry.irritant?.ingredient ?? '', entry.irritant?.reason ?? '')
 		if (!normalizedName.name || !annotation.valid) {
 			savePending.value = false
 			error.value = 'Перевірте назву напою та особисту помітку.'
@@ -1640,13 +1386,10 @@ async function logDrink(
 		} else {
 			let savedType: DrinkTypeProfile
 			if (entry.drinkTypeId) {
-				const selectedType = drinkTypes.value.find(
-					(type) => type.id === entry.drinkTypeId && type.kind === entry.kind,
-				)
+				const selectedType = drinkTypes.value.find((type) => type.id === entry.drinkTypeId && type.kind === entry.kind)
 				if (!selectedType) {
 					savePending.value = false
-					error.value =
-						'Цей вид напою вже недоступний. Оновіть сторінку та спробуйте ще раз.'
+					error.value = 'Цей вид напою вже недоступний. Оновіть сторінку та спробуйте ще раз.'
 					return
 				}
 				const result = await persistDrinkType(supabase, id, {
@@ -1662,12 +1405,7 @@ async function logDrink(
 				}
 				savedType = result.data
 			} else {
-				if (
-					drinkTypes.value.some(
-						(type) =>
-							normalizeDrinkTypeName(type.name).nameKey === normalizedName.nameKey,
-					)
-				) {
+				if (drinkTypes.value.some((type) => normalizeDrinkTypeName(type.name).nameKey === normalizedName.nameKey)) {
 					savePending.value = false
 					error.value = 'Цей вид уже є у списку. Оберіть його та змініть помітку.'
 					return
@@ -1693,14 +1431,9 @@ async function logDrink(
 
 			drinkTypesLoadGeneration += 1
 			drinkTypeMutationGeneration += 1
-			drinkTypes.value = [
-				...drinkTypes.value.filter((type) => type.id !== savedType.id),
-				savedType,
-			]
+			drinkTypes.value = [...drinkTypes.value.filter((type) => type.id !== savedType.id), savedType]
 			drinkLogs.value = drinkLogs.value.map((drink) =>
-				drink.drink_type_id === savedType.id
-					? { ...drink, drink_type: savedType }
-					: drink,
+				drink.drink_type_id === savedType.id ? { ...drink, drink_type: savedType } : drink,
 			)
 			drinkTypeId = savedType.id
 			drinkName = savedType.name
@@ -1742,10 +1475,7 @@ async function logDrink(
 	await refreshDay(id)
 }
 
-async function saveMood(
-	period: 'morning' | 'day' | 'evening',
-	option: (typeof moodOptions)[number],
-) {
+async function saveMood(period: 'morning' | 'day' | 'evening', option: (typeof moodOptions)[number]) {
 	const id = userId.value
 	if (!id || wellbeingPending.value) return
 	const entryDate = moodEntryDateDraft.value
@@ -1768,19 +1498,15 @@ async function saveMood(
 
 	if (userId.value !== id) return
 	if (!result.ok) {
-		error.value = result.reason === 'lookup'
-			? 'Не вдалося перевірити позначку за цією датою.'
-			: 'Не вдалося зберегти самопочуття. Спробуйте ще раз.'
+		error.value =
+			result.reason === 'lookup'
+				? 'Не вдалося перевірити позначку за цією датою.'
+				: 'Не вдалося зберегти самопочуття. Спробуйте ще раз.'
 		return
 	}
 	const savedMood = result.data
 	if (entryDate === getLocalDate()) {
-		wellbeingEntries.value = [
-			...wellbeingEntries.value.filter(
-				(entry) => entry.value.period !== period,
-			),
-			savedMood,
-		]
+		wellbeingEntries.value = [...wellbeingEntries.value.filter((entry) => entry.value.period !== period), savedMood]
 	}
 	invalidateHistoryCache(id)
 	moodDialogOpen.value = false
@@ -1798,22 +1524,14 @@ async function saveMood(
 	notice.value = `${wellbeingPeriods.value.find((item) => item.key === period)?.label}: обрано «${option.label}».`
 }
 
-async function saveTargets(payload: {
-	targets: DailyTargets
-	preset: TargetPreset
-}) {
+async function saveTargets(payload: { targets: DailyTargets; preset: TargetPreset }) {
 	const id = userId.value
 	if (!id || targetPending.value) return
 
 	targetPending.value = true
 	error.value = ''
 	notice.value = ''
-	const result = await saveDailyTargets(
-		supabase,
-		id,
-		payload.targets,
-		payload.preset,
-	)
+	const result = await saveDailyTargets(supabase, id, payload.targets, payload.preset)
 	targetPending.value = false
 	if (!result.ok) {
 		error.value = 'Не вдалося зберегти ціль. Спробуй ще раз.'
@@ -1830,10 +1548,7 @@ async function refreshDay(id: string) {
 	if (userId.value !== id) return
 	const generation = ++dashboardLoadGeneration
 
-	const results = await Promise.all([
-		loadDayEntries(id, generation),
-		loadRecentFoods(id, generation),
-	])
+	const results = await Promise.all([loadDayEntries(id, generation), loadRecentFoods(id, generation)])
 	if (userId.value !== id || generation !== dashboardLoadGeneration) return
 
 	const loadError = results.find((result) => result)
@@ -1854,21 +1569,13 @@ function progress(value: number, target: number) {
 	return getProgressPercent(value, target)
 }
 
-function ringStyle(
-	value: number,
-	track = 'rgba(255, 255, 255, 0.18)',
-	fill = '#D7F26A',
-) {
+function ringStyle(value: number, track = 'rgba(255, 255, 255, 0.18)', fill = '#D7F26A') {
 	return {
 		background: `conic-gradient(${fill} ${value}%, ${track} ${value}% 100%)`,
 	}
 }
 
-function ringPreviewStyle(
-	current: number,
-	target: number,
-	projected: number,
-) {
+function ringPreviewStyle(current: number, target: number, projected: number) {
 	const currentPercent = progress(current, target)
 	const projectedPercent = progress(projected, target)
 	return {
@@ -1890,8 +1597,7 @@ function drinkKindLabel(kind: string) {
 			milk: 'Молоко',
 			alcohol: 'Алкоголь',
 			other: 'Напій',
-		}[kind] ??
-		'Напій'
+		}[kind] ?? 'Напій'
 	)
 }
 
@@ -1903,15 +1609,13 @@ function activityKindLabel(kind: string) {
 			strength: 'Силове тренування',
 			yoga: 'Йога',
 			other: 'Активність',
-		}[kind] ??
-		'Активність'
+		}[kind] ?? 'Активність'
 	)
 }
 
 function formatFoodQuantity(quantity: number, unit: 'g' | 'ml' | 'piece') {
 	return `${formatNumber(quantity)} ${{ g: 'г', ml: 'мл', piece: 'шт.' }[unit]}`
 }
-
 </script>
 
 <style scoped>
@@ -1947,12 +1651,7 @@ function formatFoodQuantity(quantity: number, unit: 'g' | 'ml' | 'piece') {
 	inset: 0;
 	padding: 1px;
 	border-radius: inherit;
-	background: linear-gradient(
-		135deg,
-		rgb(255 255 255 / 62%),
-		rgb(255 255 255 / 12%) 48%,
-		rgb(12 56 41 / 38%)
-	);
+	background: linear-gradient(135deg, rgb(255 255 255 / 62%), rgb(255 255 255 / 12%) 48%, rgb(12 56 41 / 38%));
 	content: '';
 	pointer-events: none;
 	-webkit-mask:
@@ -1970,12 +1669,7 @@ function formatFoodQuantity(quantity: number, unit: 'g' | 'ml' | 'piece') {
 }
 
 .goal-tile--water::before {
-	background: linear-gradient(
-		135deg,
-		rgb(255 255 255 / 94%),
-		rgb(255 255 255 / 28%) 48%,
-		rgb(61 133 141 / 48%)
-	);
+	background: linear-gradient(135deg, rgb(255 255 255 / 94%), rgb(255 255 255 / 28%) 48%, rgb(61 133 141 / 48%));
 }
 
 .goal-ring {
@@ -2000,29 +1694,13 @@ function formatFoodQuantity(quantity: number, unit: 'g' | 'ml' | 'piece') {
 	z-index: 0;
 	border-radius: inherit;
 	pointer-events: none;
-	-webkit-mask: radial-gradient(
-		farthest-side,
-		transparent calc(100% - 10px),
-		#000 calc(100% - 10px)
-	);
-	mask: radial-gradient(
-		farthest-side,
-		transparent calc(100% - 10px),
-		#000 calc(100% - 10px)
-	);
+	-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 10px));
+	mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 10px));
 }
 
 .goal-ring--small .goal-ring__preview {
-	-webkit-mask: radial-gradient(
-		farthest-side,
-		transparent calc(100% - 8px),
-		#000 calc(100% - 8px)
-	);
-	mask: radial-gradient(
-		farthest-side,
-		transparent calc(100% - 8px),
-		#000 calc(100% - 8px)
-	);
+	-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 8px));
+	mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 8px));
 }
 
 .goal-ring__content {

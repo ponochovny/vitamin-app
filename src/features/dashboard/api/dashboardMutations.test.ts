@@ -50,19 +50,20 @@ function createSupabase(fetcher: typeof fetch) {
 
 describe('persistFoodProduct', () => {
 	it('recovers a product after an idempotent upsert returns no row', async () => {
-		const fetcher = vi.fn<typeof fetch>()
-			.mockResolvedValueOnce(jsonResponse({
-				code: 'PGRST116',
-				message: 'The result contains 0 rows',
-			}, 406))
+		const fetcher = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(
+				jsonResponse(
+					{
+						code: 'PGRST116',
+						message: 'The result contains 0 rows',
+					},
+					406,
+				),
+			)
 			.mockResolvedValueOnce(jsonResponse(product))
 
-		const result = await persistFoodProduct(
-			createSupabase(fetcher),
-			'user-1',
-			submission,
-			false,
-		)
+		const result = await persistFoodProduct(createSupabase(fetcher), 'user-1', submission, false)
 
 		expect(result).toEqual({
 			ok: true,
@@ -72,18 +73,17 @@ describe('persistFoodProduct', () => {
 	})
 
 	it('reports a distinct error when a pending product cannot be recovered', async () => {
-		const fetcher = vi.fn<typeof fetch>()
-			.mockResolvedValueOnce(jsonResponse({
-				code: 'PGRST116',
-				message: 'The result contains 0 rows',
-			}, 406))
-
-		const result = await persistFoodProduct(
-			createSupabase(fetcher),
-			'user-1',
-			submission,
-			true,
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(
+			jsonResponse(
+				{
+					code: 'PGRST116',
+					message: 'The result contains 0 rows',
+				},
+				406,
+			),
 		)
+
+		const result = await persistFoodProduct(createSupabase(fetcher), 'user-1', submission, true)
 
 		expect(result).toEqual({ ok: false, reason: 'pending-recovery' })
 		expect(fetcher).toHaveBeenCalledTimes(1)
@@ -92,39 +92,30 @@ describe('persistFoodProduct', () => {
 
 describe('findFoodLogByIdempotencyKey', () => {
 	it('reports whether the original log exists', async () => {
-		const existingLogFetch = vi.fn<typeof fetch>()
-			.mockResolvedValueOnce(jsonResponse({ id: 'log-1' }))
-		const missingLogFetch = vi.fn<typeof fetch>()
-			.mockResolvedValueOnce(jsonResponse([]))
+		const existingLogFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ id: 'log-1' }))
+		const missingLogFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse([]))
 
-		await expect(findFoodLogByIdempotencyKey(
-			createSupabase(existingLogFetch),
-			'user-1',
-			'submission-1',
-		)).resolves.toEqual({ ok: true, data: true })
-		await expect(findFoodLogByIdempotencyKey(
-			createSupabase(missingLogFetch),
-			'user-1',
-			'submission-1',
-		)).resolves.toEqual({ ok: true, data: false })
+		await expect(
+			findFoodLogByIdempotencyKey(createSupabase(existingLogFetch), 'user-1', 'submission-1'),
+		).resolves.toEqual({ ok: true, data: true })
+		await expect(
+			findFoodLogByIdempotencyKey(createSupabase(missingLogFetch), 'user-1', 'submission-1'),
+		).resolves.toEqual({ ok: true, data: false })
 	})
 
 	it('reports lookup errors instead of assuming the log is missing', async () => {
-		const fetcher = vi.fn<typeof fetch>()
-			.mockResolvedValueOnce(jsonResponse({ message: 'Unavailable' }, 500))
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ message: 'Unavailable' }, 500))
 
-		await expect(findFoodLogByIdempotencyKey(
-			createSupabase(fetcher),
-			'user-1',
-			'submission-1',
-		)).resolves.toEqual({ ok: false, reason: 'lookup' })
+		await expect(findFoodLogByIdempotencyKey(createSupabase(fetcher), 'user-1', 'submission-1')).resolves.toEqual({
+			ok: false,
+			reason: 'lookup',
+		})
 	})
 })
 
 describe('insertActivityLog', () => {
 	it('uses the idempotency key supplied by the logical submission', async () => {
-		const fetcher = vi.fn<typeof fetch>()
-			.mockResolvedValueOnce(new Response(null, { status: 204 }))
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 204 }))
 
 		const result = await insertActivityLog(createSupabase(fetcher), 'user-1', {
 			kind: 'walk',

@@ -23,14 +23,12 @@ npm install -D v8-to-istanbul istanbul-lib-coverage nyc tsx
 
 ```typescript
 // playwright.config.ts
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
-  projects: [
-    { name: "coverage", use: { ...devices["Desktop Chrome"] } },
-  ],
-  use: { baseURL: "http://localhost:3000" },
-});
+	projects: [{ name: 'coverage', use: { ...devices['Desktop Chrome'] } }],
+	use: { baseURL: 'http://localhost:3000' },
+})
 ```
 
 ### V8 Coverage Fixture
@@ -39,28 +37,25 @@ Collect from the same `page` that the test uses, not an unused page in a separat
 
 ```typescript
 // fixtures/coverage.ts
-import { test as base } from "@playwright/test";
-import fs from "node:fs/promises";
+import { test as base } from '@playwright/test'
+import fs from 'node:fs/promises'
 
 export const test = base.extend<{ collectCoverage: void }>({
-  collectCoverage: [
-    async ({ page }, use, testInfo) => {
-      await page.coverage.startJSCoverage({ resetOnNavigation: false });
-      await page.coverage.startCSSCoverage({ resetOnNavigation: false });
-      await use();
-      const [js, css] = await Promise.all([
-        page.coverage.stopJSCoverage(),
-        page.coverage.stopCSSCoverage(),
-      ]);
-      // outputPath creates the test output directory.
-      await fs.writeFile(testInfo.outputPath("js-coverage.json"), JSON.stringify(js));
-      await fs.writeFile(testInfo.outputPath("css-coverage.json"), JSON.stringify(css));
-    },
-    { auto: true },
-  ],
-});
+	collectCoverage: [
+		async ({ page }, use, testInfo) => {
+			await page.coverage.startJSCoverage({ resetOnNavigation: false })
+			await page.coverage.startCSSCoverage({ resetOnNavigation: false })
+			await use()
+			const [js, css] = await Promise.all([page.coverage.stopJSCoverage(), page.coverage.stopCSSCoverage()])
+			// outputPath creates the test output directory.
+			await fs.writeFile(testInfo.outputPath('js-coverage.json'), JSON.stringify(js))
+			await fs.writeFile(testInfo.outputPath('css-coverage.json'), JSON.stringify(css))
+		},
+		{ auto: true },
+	],
+})
 
-export { expect } from "@playwright/test";
+export { expect } from '@playwright/test'
 ```
 
 ## Collecting Coverage
@@ -70,17 +65,17 @@ export { expect } from "@playwright/test";
 For manual collection, do not also enable the automatic fixture on the same page:
 
 ```typescript
-import { test, expect } from "@playwright/test";
+import { test, expect } from '@playwright/test'
 
-test("collect JavaScript coverage", async ({ page }) => {
-  await page.coverage.startJSCoverage({ resetOnNavigation: false });
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByText("Success")).toBeVisible();
-  const coverage = await page.coverage.stopJSCoverage();
-  const appCoverage = coverage.filter((entry) => entry.url.includes("/src/"));
-  console.log(`Covered ${appCoverage.length} source files`);
-});
+test('collect JavaScript coverage', async ({ page }) => {
+	await page.coverage.startJSCoverage({ resetOnNavigation: false })
+	await page.goto('/app')
+	await page.getByRole('button', { name: 'Submit' }).click()
+	await expect(page.getByText('Success')).toBeVisible()
+	const coverage = await page.coverage.stopJSCoverage()
+	const appCoverage = coverage.filter((entry) => entry.url.includes('/src/'))
+	console.log(`Covered ${appCoverage.length} source files`)
+})
 ```
 
 ### Coverage for Specific Files
@@ -92,17 +87,17 @@ Select the intended module by its served URL. For JavaScript byte/line percentag
 CSS ranges can be used directly for a stylesheet's used-byte estimate:
 
 ```typescript
-test("collect CSS coverage", async ({ page }) => {
-  await page.coverage.startCSSCoverage();
-  await page.goto("/app");
-  await page.getByRole("button").hover();
-  const cssCoverage = await page.coverage.stopCSSCoverage();
-  for (const entry of cssCoverage) {
-    const usedBytes = entry.ranges.reduce((sum, r) => sum + r.end - r.start, 0);
-    const percentage = entry.text.length === 0 ? 0 : usedBytes / entry.text.length * 100;
-    console.log(`${entry.url}: ${percentage.toFixed(1)}% CSS used`);
-  }
-});
+test('collect CSS coverage', async ({ page }) => {
+	await page.coverage.startCSSCoverage()
+	await page.goto('/app')
+	await page.getByRole('button').hover()
+	const cssCoverage = await page.coverage.stopCSSCoverage()
+	for (const entry of cssCoverage) {
+		const usedBytes = entry.ranges.reduce((sum, r) => sum + r.end - r.start, 0)
+		const percentage = entry.text.length === 0 ? 0 : (usedBytes / entry.text.length) * 100
+		console.log(`${entry.url}: ${percentage.toFixed(1)}% CSS used`)
+	}
+})
 ```
 
 ## Coverage Reports
@@ -113,33 +108,33 @@ This script consumes only JavaScript files from the fixture. Supply the captured
 
 ```typescript
 // scripts/convert-coverage.ts
-import fs from "node:fs/promises";
-import path from "node:path";
-import v8ToIstanbul from "v8-to-istanbul";
-import istanbulCoverage from "istanbul-lib-coverage";
-import type { Page } from "@playwright/test";
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import v8ToIstanbul from 'v8-to-istanbul'
+import istanbulCoverage from 'istanbul-lib-coverage'
+import type { Page } from '@playwright/test'
 
-type JSCoverage = Awaited<ReturnType<Page["coverage"]["stopJSCoverage"]>>;
-const map = istanbulCoverage.createCoverageMap({});
+type JSCoverage = Awaited<ReturnType<Page['coverage']['stopJSCoverage']>>
+const map = istanbulCoverage.createCoverageMap({})
 
 // Optional arguments allow processing downloaded shard output directories.
-const roots = process.argv.slice(2);
-if (roots.length === 0) roots.push("test-results");
+const roots = process.argv.slice(2)
+if (roots.length === 0) roots.push('test-results')
 for (const root of roots) {
-  const files = await fs.readdir(root, { recursive: true });
-  for (const file of files.filter((f) => f.endsWith("js-coverage.json"))) {
-    const entries: JSCoverage = JSON.parse(await fs.readFile(path.join(root, file), "utf8"));
-    for (const entry of entries) {
-      if (!entry.url.includes("/src/") || entry.source === undefined) continue;
-      const converter = v8ToIstanbul(entry.url, 0, { source: entry.source });
-      await converter.load();
-      converter.applyCoverage(entry.functions);
-      map.merge(converter.toIstanbul());
-    }
-  }
+	const files = await fs.readdir(root, { recursive: true })
+	for (const file of files.filter((f) => f.endsWith('js-coverage.json'))) {
+		const entries: JSCoverage = JSON.parse(await fs.readFile(path.join(root, file), 'utf8'))
+		for (const entry of entries) {
+			if (!entry.url.includes('/src/') || entry.source === undefined) continue
+			const converter = v8ToIstanbul(entry.url, 0, { source: entry.source })
+			await converter.load()
+			converter.applyCoverage(entry.functions)
+			map.merge(converter.toIstanbul())
+		}
+	}
 }
-await fs.mkdir(".nyc_output", { recursive: true });
-await fs.writeFile(".nyc_output/coverage.json", JSON.stringify(map.toJSON()));
+await fs.mkdir('.nyc_output', { recursive: true })
+await fs.writeFile('.nyc_output/coverage.json', JSON.stringify(map.toJSON()))
 ```
 
 Run the script as an ES module (for example, set `"type": "module"` in the test project's `package.json`):
@@ -215,13 +210,13 @@ Compare changed source paths with the source-mapped Istanbul report, not browser
 
 ## Anti-Patterns to Avoid
 
-| Anti-Pattern | Problem | Solution |
-| --- | --- | --- |
-| Coverage for coverage's sake | Gaming metrics | Focus on critical paths |
-| 100% coverage target | Diminishing returns | Set realistic thresholds |
-| Ignoring coverage drops | Technical debt | Enforce thresholds in CI |
-| No source map support | Wrong source locations | Enable source maps in build |
-| Collecting on an unused page | Misses test activity | Use the test's page fixture |
+| Anti-Pattern                       | Problem                         | Solution                       |
+| ---------------------------------- | ------------------------------- | ------------------------------ |
+| Coverage for coverage's sake       | Gaming metrics                  | Focus on critical paths        |
+| 100% coverage target               | Diminishing returns             | Set realistic thresholds       |
+| Ignoring coverage drops            | Technical debt                  | Enforce thresholds in CI       |
+| No source map support              | Wrong source locations          | Enable source maps in build    |
+| Collecting on an unused page       | Misses test activity            | Use the test's page fixture    |
 | Mixing JS and CSS coverage schemas | Invalid calculations/conversion | Process each format separately |
 
 ## Related References

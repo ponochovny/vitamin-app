@@ -26,25 +26,17 @@ export interface SavedProductRow {
 	idempotency_key: string | null
 }
 
-export type MutationResult<T, Reason extends string> =
-	| { ok: true; data: T }
-	| { ok: false; reason: Reason }
+export type MutationResult<T, Reason extends string> = { ok: true; data: T } | { ok: false; reason: Reason }
 
 function success<T>(data: T): MutationResult<T, never> {
 	return { ok: true, data }
 }
 
-function failure<Reason extends string>(
-	reason: Reason,
-): MutationResult<never, Reason> {
+function failure<Reason extends string>(reason: Reason): MutationResult<never, Reason> {
 	return { ok: false, reason }
 }
 
-async function findProductByIdempotencyKey(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-	idempotencyKey: string,
-) {
+async function findProductByIdempotencyKey(supabase: SupabaseClient<Database>, userId: string, idempotencyKey: string) {
 	return supabase
 		.from('products')
 		.select('id, name, quantity, package_size, package_unit, chars, composition, idempotency_key')
@@ -58,21 +50,12 @@ export async function persistFoodProduct(
 	userId: string,
 	submission: NewFoodEntry,
 	recoverPendingProduct: boolean,
-): Promise<
-	MutationResult<
-		{ product: SavedProductRow; recovered: boolean },
-		'pending-recovery' | 'product-save'
-	>
-> {
+): Promise<MutationResult<{ product: SavedProductRow; recovered: boolean }, 'pending-recovery' | 'product-save'>> {
 	let product: SavedProductRow
 	let recovered = recoverPendingProduct
 
 	if (recoverPendingProduct) {
-		const result = await findProductByIdempotencyKey(
-			supabase,
-			userId,
-			submission.idempotencyKey,
-		)
+		const result = await findProductByIdempotencyKey(supabase, userId, submission.idempotencyKey)
 		if (result.error || !result.data) return failure('pending-recovery')
 		product = result.data
 	} else {
@@ -105,11 +88,7 @@ export async function persistFoodProduct(
 			.single()
 
 		if (error || !data) {
-			const result = await findProductByIdempotencyKey(
-				supabase,
-				userId,
-				submission.idempotencyKey,
-			)
+			const result = await findProductByIdempotencyKey(supabase, userId, submission.idempotencyKey)
 			if (result.error || !result.data) return failure('product-save')
 			product = result.data
 			recovered = true
@@ -145,8 +124,7 @@ export async function insertFoodLog(
 		fats: values.fats,
 		carbs: values.carbs,
 		vitamins,
-		idempotency_key:
-			globalThis.crypto?.randomUUID?.() ?? `${userId}-${Date.now()}`,
+		idempotency_key: globalThis.crypto?.randomUUID?.() ?? `${userId}-${Date.now()}`,
 	})
 	return error ? failure('save') : success(null)
 }
@@ -159,11 +137,7 @@ export async function upsertFoodLog(
 	date: string,
 ): Promise<MutationResult<null, 'save'>> {
 	const values: FoodNutrition = submission.nutrition
-		? scaleNutrition(
-				submission.nutrition,
-				submission.quantity,
-				submission.referenceQuantity,
-			)
+		? scaleNutrition(submission.nutrition, submission.quantity, submission.referenceQuantity)
 		: { calories: 0, proteins: 0, fats: 0, carbs: 0 }
 	const { error } = await supabase.from('logs').upsert(
 		{
@@ -271,17 +245,20 @@ export async function insertActivityLog(
 		idempotencyKey: string
 	},
 ): Promise<MutationResult<null, 'save'>> {
-	const { error } = await supabase.from('activities').upsert({
-		user_id: userId,
-		kind: input.kind,
-		level: input.level,
-		details: {
-			durationMinutes: input.durationMinutes,
+	const { error } = await supabase.from('activities').upsert(
+		{
+			user_id: userId,
+			kind: input.kind,
+			level: input.level,
+			details: {
+				durationMinutes: input.durationMinutes,
+			},
+			recorded_at: input.recordedAt,
+			entry_date: input.entryDate,
+			idempotency_key: input.idempotencyKey,
 		},
-		recorded_at: input.recordedAt,
-		entry_date: input.entryDate,
-		idempotency_key: input.idempotencyKey,
-	}, { onConflict: 'idempotency_key' })
+		{ onConflict: 'idempotency_key' },
+	)
 	return error ? failure('save') : success(null)
 }
 
@@ -296,10 +273,7 @@ export async function saveMoodEntry(
 		recordedAt: string
 	},
 ): Promise<
-	MutationResult<
-		{ id: string; value: { period: MoodPeriodKey; mood: number; label: string } },
-		'lookup' | 'save'
-	>
+	MutationResult<{ id: string; value: { period: MoodPeriodKey; mood: number; label: string } }, 'lookup' | 'save'>
 > {
 	const { data: existing, error: lookupError } = await supabase
 		.from('wellbeing_entries')
@@ -330,11 +304,7 @@ export async function saveMoodEntry(
 				.eq('user_id', userId)
 				.select('id, value')
 				.single()
-		: supabase
-				.from('wellbeing_entries')
-				.insert(payload)
-				.select('id, value')
-				.single()
+		: supabase.from('wellbeing_entries').insert(payload).select('id, value').single()
 	const { data, error } = await request
 	if (error || !data) return failure('save')
 	return success({

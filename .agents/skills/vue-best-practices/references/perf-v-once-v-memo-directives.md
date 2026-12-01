@@ -22,23 +22,25 @@ Use `v-once` for content that uses runtime data but never needs updating, and `v
 ## v-once: Render Once, Never Update
 
 **BAD:**
+
 ```vue
 <template>
-  <!-- BAD: VNodes are re-created on every re-render of this component -->
-  <div class="terms-content">
-    <h1>Terms of Service</h1>
-    <p>Version: {{ termsVersion }}</p>
-    <div v-html="termsContent"></div>
-  </div>
+	<!-- BAD: VNodes are re-created on every re-render of this component -->
+	<div class="terms-content">
+		<h1>Terms of Service</h1>
+		<p>Version: {{ termsVersion }}</p>
+		<div v-html="termsContent"></div>
+	</div>
 
-  <!-- This content NEVER changes, but its VNodes are re-created every render -->
-  <footer>
-    <p>Copyright {{ copyrightYear }} {{ companyName }}</p>
-  </footer>
+	<!-- This content NEVER changes, but its VNodes are re-created every render -->
+	<footer>
+		<p>Copyright {{ copyrightYear }} {{ companyName }}</p>
+	</footer>
 </template>
 ```
 
 **GOOD:**
+
 ```vue
 <script setup>
 // These values are set once at component creation
@@ -49,17 +51,17 @@ const companyName = 'Acme Corp'
 </script>
 
 <template>
-  <!-- GOOD: Rendered once, skipped on all future updates -->
-  <div class="terms-content" v-once>
-    <h1>Terms of Service</h1>
-    <p>Version: {{ termsVersion }}</p>
-    <div v-html="termsContent"></div>
-  </div>
+	<!-- GOOD: Rendered once, skipped on all future updates -->
+	<div class="terms-content" v-once>
+		<h1>Terms of Service</h1>
+		<p>Version: {{ termsVersion }}</p>
+		<div v-html="termsContent"></div>
+	</div>
 
-  <!-- v-once tells Vue this never needs to update -->
-  <footer v-once>
-    <p>Copyright {{ copyrightYear }} {{ companyName }}</p>
-  </footer>
+	<!-- v-once tells Vue this never needs to update -->
+	<footer v-once>
+		<p>Copyright {{ copyrightYear }} {{ companyName }}</p>
+	</footer>
 </template>
 ```
 
@@ -68,13 +70,14 @@ const companyName = 'Acme Corp'
 When list rendering is a measured bottleneck, memoization can skip row VNode creation and diffing. Without it, selection changes re-create every row's VNodes even though `ExpensiveComponent` skips parent-triggered updates with unchanged props.
 
 **BAD:**
+
 ```vue
 <template>
-  <div v-for="item in list" :key="item.id">
-    <div :class="{ selected: item.id === selectedId }">
-      <ExpensiveComponent :data="item" />
-    </div>
-  </div>
+	<div v-for="item in list" :key="item.id">
+		<div :class="{ selected: item.id === selectedId }">
+			<ExpensiveComponent :data="item" />
+		</div>
+	</div>
 </template>
 ```
 
@@ -85,6 +88,7 @@ Preserve references for unchanged items to improve cache reuse. Recreating every
 In-place mutations do not invalidate the `item` dependency, but `ExpensiveComponent` still updates if its render reads the mutated reactive field. For this example, selection-only dependencies are sufficient when items are never replaced.
 
 **GOOD:**
+
 ```vue
 <script setup>
 import { ref } from 'vue'
@@ -94,16 +98,12 @@ const selectedId = ref(null)
 </script>
 
 <template>
-  <!-- Include item so replacements refresh the child prop even when selection is unchanged. -->
-  <div
-    v-for="item in list"
-    :key="item.id"
-    v-memo="[item, item.id === selectedId]"
-  >
-    <div :class="{ selected: item.id === selectedId }">
-      <ExpensiveComponent :data="item" />
-    </div>
-  </div>
+	<!-- Include item so replacements refresh the child prop even when selection is unchanged. -->
+	<div v-for="item in list" :key="item.id" v-memo="[item, item.id === selectedId]">
+		<div :class="{ selected: item.id === selectedId }">
+			<ExpensiveComponent :data="item" />
+		</div>
+	</div>
 </template>
 ```
 
@@ -117,18 +117,10 @@ const items = ref([/* ... */])
 </script>
 
 <template>
-  <!-- Rows update only when the item, its selection, or its editing state changes -->
-  <div
-    v-for="item in items"
-    :key="item.id"
-    v-memo="[item, item.id === selectedId, item.id === editingId]"
-  >
-    <ItemCard
-      :item="item"
-      :selected="item.id === selectedId"
-      :editing="item.id === editingId"
-    />
-  </div>
+	<!-- Rows update only when the item, its selection, or its editing state changes -->
+	<div v-for="item in items" :key="item.id" v-memo="[item, item.id === selectedId, item.id === editingId]">
+		<ItemCard :item="item" :selected="item.id === selectedId" :editing="item.id === editingId" />
+	</div>
 </template>
 ```
 
@@ -136,10 +128,10 @@ const items = ref([/* ... */])
 
 ```vue
 <template>
-  <!-- v-memo="[]" is equivalent to v-once -->
-  <div v-for="item in staticList" :key="item.id" v-memo="[]">
-    {{ item.name }}
-  </div>
+	<!-- v-memo="[]" is equivalent to v-once -->
+	<div v-for="item in staticList" :key="item.id" v-memo="[]">
+		{{ item.name }}
+	</div>
 </template>
 ```
 
@@ -147,28 +139,31 @@ const items = ref([/* ... */])
 
 ```vue
 <template>
-  <!-- DON'T: Content that DOES need to update -->
-  <div v-once>
-    <span>Count: {{ count }}</span>  <!-- count won't update! -->
-  </div>
+	<!-- DON'T: Content that DOES need to update -->
+	<div v-once>
+		<span>Count: {{ count }}</span>
+		<!-- count won't update! -->
+	</div>
 
-  <!-- DON'T: Omit values the subtree passes to child components -->
-  <div v-memo="[selected]">
-    <InputField v-model="item.name" />  <!-- modelValue stays stale until selected changes -->
-  </div>
+	<!-- DON'T: Omit values the subtree passes to child components -->
+	<div v-memo="[selected]">
+		<InputField v-model="item.name" />
+		<!-- modelValue stays stale until selected changes -->
+	</div>
 
-  <!-- DON'T: When the memoization benefit is minimal -->
-  <span v-once>{{ simpleText }}</span>  <!-- Negligible gain -->
+	<!-- DON'T: When the memoization benefit is minimal -->
+	<span v-once>{{ simpleText }}</span>
+	<!-- Negligible gain -->
 </template>
 ```
 
 ## Performance Comparison
 
-| Scenario | Without Directive | With v-once/v-memo |
-|----------|-------------------|-------------------|
-| Runtime-bound content that never changes, component re-renders 100x | VNodes re-created 100x | VNodes created once |
-| 1000 items, selection changes | 1000 rows' VNodes re-created and diffed | At most 2 rows re-created; remaining rows reused, assuming unchanged items |
-| Parent re-render with stable child props and slots | Not re-rendered | Not re-rendered |
+| Scenario                                                            | Without Directive                       | With v-once/v-memo                                                         |
+| ------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------- |
+| Runtime-bound content that never changes, component re-renders 100x | VNodes re-created 100x                  | VNodes created once                                                        |
+| 1000 items, selection changes                                       | 1000 rows' VNodes re-created and diffed | At most 2 rows re-created; remaining rows reused, assuming unchanged items |
+| Parent re-render with stable child props and slots                  | Not re-rendered                         | Not re-rendered                                                            |
 
 ## Debugging Memoized Components
 
@@ -181,7 +176,7 @@ import { onUpdated } from 'vue'
 // even when every memo hits. If the child shows stale data and this doesn't fire,
 // a dependency may be missing from the v-memo dependency array.
 onUpdated(() => {
-  console.log('Component updated')
+	console.log('Component updated')
 })
 </script>
 ```

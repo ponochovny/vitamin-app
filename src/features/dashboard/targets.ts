@@ -55,9 +55,7 @@ export function getProgressPercent(value: number, target: number): number {
 	return Math.min(100, Math.max(0, (value / target) * 100))
 }
 
-export function summarizeFoodNutrition(
-	logs: readonly FoodNutritionLog[],
-): DailyNutritionSummary {
+export function summarizeFoodNutrition(logs: readonly FoodNutritionLog[]): DailyNutritionSummary {
 	return logs.reduce<DailyNutritionSummary>(
 		(total, entry) => {
 			return {
@@ -65,9 +63,7 @@ export function summarizeFoodNutrition(
 				proteins: total.proteins + Number(entry.proteins || 0),
 				fats: total.fats + Number(entry.fats || 0),
 				carbs: total.carbs + Number(entry.carbs || 0),
-				nutritionUnknown:
-					total.nutritionUnknown ||
-					entry.products?.chars.nutritionKnown === false,
+				nutritionUnknown: total.nutritionUnknown || entry.products?.chars.nutritionKnown === false,
 			}
 		},
 		{
@@ -83,14 +79,9 @@ export function summarizeFoodNutrition(
 export function scaleNutrition(
 	chars: Omit<DailyTargets, 'beveragesMl'>,
 	quantity: number,
-	referenceQuantity: number
+	referenceQuantity: number,
 ): Omit<DailyTargets, 'beveragesMl'> {
-	if (
-		!Number.isFinite(quantity)
-		|| quantity <= 0
-		|| !Number.isFinite(referenceQuantity)
-		|| referenceQuantity <= 0
-	) {
+	if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(referenceQuantity) || referenceQuantity <= 0) {
 		return { calories: 0, proteins: 0, fats: 0, carbs: 0 }
 	}
 	const factor = quantity / referenceQuantity

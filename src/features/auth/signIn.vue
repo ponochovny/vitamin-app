@@ -3,7 +3,9 @@
 		<section
 			class="auth-layout overflow-hidden rounded-[1.75rem] border border-border/80 bg-white shadow-[0_24px_70px_rgba(32,52,44,0.10)]"
 		>
-			<aside class="auth-story relative hidden flex-col justify-between overflow-hidden bg-primary p-8 text-primary-foreground md:flex lg:p-10">
+			<aside
+				class="auth-story relative hidden flex-col justify-between overflow-hidden bg-primary p-8 text-primary-foreground md:flex lg:p-10"
+			>
 				<div class="auth-story__glow" aria-hidden="true" />
 				<div class="relative z-10">
 					<NuxtLink
@@ -11,11 +13,7 @@
 						class="inline-flex items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-secondary"
 						aria-label="Vitamin — на головну"
 					>
-						<img
-							src="/favicon-32x32.png"
-							alt=""
-							class="size-9 rounded-xl bg-white p-1"
-						>
+						<img src="/favicon-32x32.png" alt="" class="size-9 rounded-xl bg-white p-1" />
 						<span class="text-lg font-bold tracking-[-0.03em]">Vitamin</span>
 					</NuxtLink>
 
@@ -51,14 +49,12 @@
 					</div>
 				</div>
 
-				<p class="relative z-10 mt-10 text-xs text-white/55">
-					Ритм, який підходить саме тобі.
-				</p>
+				<p class="relative z-10 mt-10 text-xs text-white/55">Ритм, який підходить саме тобі.</p>
 			</aside>
 
 			<div class="auth-form-panel p-5 sm:p-8 lg:p-10">
 				<div class="mb-8 flex items-center gap-2 md:hidden">
-					<img src="/favicon-32x32.png" alt="" class="size-8 rounded-lg" >
+					<img src="/favicon-32x32.png" alt="" class="size-8 rounded-lg" />
 					<span class="font-bold tracking-[-0.03em]">Vitamin</span>
 				</div>
 
@@ -66,20 +62,13 @@
 					<span class="auth-confirm-icon" aria-hidden="true">
 						<MailCheck :size="26" />
 					</span>
-					<h2 class="mt-6 text-2xl font-bold tracking-[-0.035em]">
-						Перевір пошту
-					</h2>
+					<h2 class="mt-6 text-2xl font-bold tracking-[-0.035em]">Перевір пошту</h2>
 					<p class="mt-3 text-sm leading-6 text-muted-foreground">
 						Ми надіслали лист для підтвердження на
-						<strong class="break-all text-foreground">{{ email }}</strong>.
-						Перейди за посиланням у листі, щоб завершити реєстрацію.
+						<strong class="break-all text-foreground">{{ email }}</strong>. Перейди за посиланням у листі, щоб завершити
+						реєстрацію.
 					</p>
-					<Button
-						type="button"
-						variant="outline"
-						class="mt-7 h-12 w-full rounded-xl"
-						@click="returnToSignIn"
-					>
+					<Button type="button" variant="outline" class="mt-7 h-12 w-full rounded-xl" @click="returnToSignIn">
 						Повернутися до входу
 					</Button>
 				</div>
@@ -177,11 +166,7 @@
 							</span>
 						</label>
 
-						<label
-							v-if="isSignUp"
-							for="auth-password-confirm"
-							class="block space-y-1.5 text-sm font-semibold"
-						>
+						<label v-if="isSignUp" for="auth-password-confirm" class="block space-y-1.5 text-sm font-semibold">
 							<span>Повтори пароль</span>
 							<Input
 								id="auth-password-confirm"
@@ -202,15 +187,7 @@
 							:disabled="loading"
 						>
 							<LoaderCircle v-if="loading" :size="18" class="mr-2 animate-spin" aria-hidden="true" />
-							{{
-								loading
-									? isSignUp
-										? 'Створюємо акаунт…'
-										: 'Входимо…'
-									: isSignUp
-										? 'Створити акаунт'
-										: 'Увійти'
-							}}
+							{{ loading ? (isSignUp ? 'Створюємо акаунт…' : 'Входимо…') : isSignUp ? 'Створити акаунт' : 'Увійти' }}
 						</Button>
 					</form>
 
@@ -227,15 +204,27 @@
 						:disabled="loading"
 						@click="signInGoogle"
 					>
-						<svg
-							viewBox="0 0 48 48"
-							class="size-[18px] shrink-0"
-							aria-hidden="true"
-						>
-							<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" transform="translate(0 4)" />
-							<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.63 5.91c4.45-4.11 7.13-10.17 7.13-17.56Z" transform="translate(0 0)" />
-							<path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.9 23.9 0 0 0 0 21.56l7.98-6.19Z" transform="translate(0 4)" />
-							<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.63-5.91c-2.12 1.42-4.84 2.26-8.27 2.26-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" transform="translate(0 0)" />
+						<svg viewBox="0 0 48 48" class="size-[18px] shrink-0" aria-hidden="true">
+							<path
+								fill="#EA4335"
+								d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"
+								transform="translate(0 4)"
+							/>
+							<path
+								fill="#4285F4"
+								d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.63 5.91c4.45-4.11 7.13-10.17 7.13-17.56Z"
+								transform="translate(0 0)"
+							/>
+							<path
+								fill="#FBBC05"
+								d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.9 23.9 0 0 0 0 21.56l7.98-6.19Z"
+								transform="translate(0 4)"
+							/>
+							<path
+								fill="#34A853"
+								d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.63-5.91c-2.12 1.42-4.84 2.26-8.27 2.26-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"
+								transform="translate(0 0)"
+							/>
 						</svg>
 						Продовжити через Google
 					</Button>
@@ -253,21 +242,12 @@
 				</template>
 			</div>
 		</section>
-
 	</main>
 </template>
 
 <script setup lang="ts">
 import { shallowRef } from 'vue'
-import {
-	Droplets,
-	Eye,
-	EyeOff,
-	LoaderCircle,
-	MailCheck,
-	Smile,
-	Utensils,
-} from '@lucide/vue'
+import { Droplets, Eye, EyeOff, LoaderCircle, MailCheck, Smile, Utensils } from '@lucide/vue'
 import type { AuthError } from '@supabase/supabase-js'
 
 type AuthMode = 'signin' | 'signup'

@@ -9,15 +9,17 @@ describe('food product data', () => {
 	})
 
 	it('parses valid nutrition JSON and rejects malformed data', () => {
-		expect(parseFoodProductChars({
-			calories: 100,
-			proteins: 5,
-			fats: 2,
-			carbs: 10,
-			unit: 'g',
-			nutritionKnown: true,
-			vitamins: { c: 4 },
-		})).toEqual({
+		expect(
+			parseFoodProductChars({
+				calories: 100,
+				proteins: 5,
+				fats: 2,
+				carbs: 10,
+				unit: 'g',
+				nutritionKnown: true,
+				vitamins: { c: 4 },
+			}),
+		).toEqual({
 			calories: 100,
 			proteins: 5,
 			fats: 2,
@@ -27,12 +29,14 @@ describe('food product data', () => {
 			vitamins: { c: 4 },
 		})
 		expect(parseFoodProductChars({ calories: '100' })).toBeNull()
-		expect(parseFoodProductChars({
-			calories: 100,
-			proteins: 5,
-			fats: 2,
-			carbs: 10,
-			vitamins: { c: '4' },
-		})).toBeNull()
+		expect(
+			parseFoodProductChars({
+				calories: 100,
+				proteins: 5,
+				fats: 2,
+				carbs: 10,
+				vitamins: { c: '4' },
+			}),
+		).toBeNull()
 	})
 })

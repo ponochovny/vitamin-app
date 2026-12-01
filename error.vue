@@ -22,7 +22,7 @@ const props = defineProps<{
 }>()
 
 useSeoMeta({
-	title: () => props.error.statusCode === 404 ? 'Сторінку не знайдено' : 'Сталася помилка',
+	title: () => (props.error.statusCode === 404 ? 'Сторінку не знайдено' : 'Сталася помилка'),
 	robots: 'noindex,nofollow',
 })
 </script>

@@ -20,9 +20,7 @@ export function requestNutritionSuggestion(input: NutritionSuggestionInput) {
 	})
 }
 
-export function getNutritionSuggestionNotice(
-	confidence: NutritionSuggestion['confidence'],
-) {
+export function getNutritionSuggestionNotice(confidence: NutritionSuggestion['confidence']) {
 	if (confidence === 'high') {
 		return 'ШІ запропонував оцінку з високою впевненістю. Перевірте та за потреби змініть значення.'
 	}

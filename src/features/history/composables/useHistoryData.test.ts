@@ -18,10 +18,7 @@ vi.mock('../api/fetchHistoryData', () => ({
 
 let historyCache = shallowRef<Record<string, HistorySnapshot>>({})
 
-const supabase = createClient<Database>(
-	'https://example.test',
-	'test-key',
-)
+const supabase = createClient<Database>('https://example.test', 'test-key')
 
 beforeEach(() => {
 	historyCache = shallowRef({})
@@ -55,11 +52,12 @@ describe('useHistoryData', () => {
 		const history = useHistoryData(supabase, userId)
 		let resolveFirst!: (result: HistoryDataResult) => void
 		let resolveSecond!: (result: HistoryDataResult) => void
-		vi.mocked(fetchHistoryData).mockImplementation((_client, id) =>
-			new Promise((resolve) => {
-				if (id === 'user-1') resolveFirst = resolve
-				else resolveSecond = resolve
-			}),
+		vi.mocked(fetchHistoryData).mockImplementation(
+			(_client, id) =>
+				new Promise((resolve) => {
+					if (id === 'user-1') resolveFirst = resolve
+					else resolveSecond = resolve
+				}),
 		)
 
 		const firstRequest = history.onUserChanged()

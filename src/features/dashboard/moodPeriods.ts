@@ -36,9 +36,7 @@ function normalizePeriod(
 	fallback: MoodPeriodSetting,
 ): MoodPeriodSetting {
 	const anchor =
-		value?.anchor === 'wake' || value?.anchor === 'midday' || value?.anchor === 'sleep'
-			? value.anchor
-			: fallback.anchor
+		value?.anchor === 'wake' || value?.anchor === 'midday' || value?.anchor === 'sleep' ? value.anchor : fallback.anchor
 	return {
 		label: normalizeLabel(value?.label, fallback.label),
 		question: normalizeLabel(value?.question, fallback.question),
@@ -47,7 +45,5 @@ function normalizePeriod(
 }
 
 function normalizeLabel(value: unknown, fallback: string) {
-	return typeof value === 'string' && value.trim()
-		? value.trim().slice(0, 40)
-		: fallback
+	return typeof value === 'string' && value.trim() ? value.trim().slice(0, 40) : fallback
 }

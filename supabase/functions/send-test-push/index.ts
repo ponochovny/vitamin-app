@@ -47,7 +47,10 @@ Deno.serve(async (request) => {
 			global: { headers: { Authorization: authorization } },
 			auth: { autoRefreshToken: false, persistSession: false },
 		})
-		const { data: { user }, error: authError } = await userClient.auth.getUser()
+		const {
+			data: { user },
+			error: authError,
+		} = await userClient.auth.getUser()
 		if (authError || !user) return jsonResponse({ error: 'Unauthorized.' }, 401)
 
 		const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -65,10 +68,9 @@ Deno.serve(async (request) => {
 			return jsonResponse({ error: 'Enable notifications on a device before sending a test.' }, 409)
 		}
 
-		const vapidKeys = await webpush.importVapidKeys(
-			JSON.parse(serializedVapidKeys) as ExportedVapidKeys,
-			{ extractable: false },
-		)
+		const vapidKeys = await webpush.importVapidKeys(JSON.parse(serializedVapidKeys) as ExportedVapidKeys, {
+			extractable: false,
+		})
 		const applicationServer = await webpush.ApplicationServer.new({
 			contactInformation: vapidContact,
 			vapidKeys,
@@ -113,9 +115,7 @@ Deno.serve(async (request) => {
 				sent += 1
 			} catch (cause) {
 				failed += 1
-				const status = cause instanceof webpush.PushMessageError
-					? cause.response.status
-					: undefined
+				const status = cause instanceof webpush.PushMessageError ? cause.response.status : undefined
 				console.error('Test push failed:', {
 					status,
 					message: cause instanceof Error ? cause.message : String(cause),

@@ -28,9 +28,9 @@ push-уведомления. Она работает на стороне Supabas
 
 Сгенерируйте эту пару один раз на своём компьютере, из корня проекта:
 
-   ```sh
-   npx --yes deno run --allow-net=jsr.io scripts/generate-vapid-keys.ts
-   ```
+```sh
+npx --yes deno run --allow-net=jsr.io scripts/generate-vapid-keys.ts
+```
 
 Скрипт ничего не загружает в Supabase и напечатает две строки:
 
@@ -59,9 +59,9 @@ push-уведомления. Она работает на стороне Supabas
 
 Создайте случайный пароль локально:
 
-   ```sh
-   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-   ```
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
 
 Скопируйте результат в `MEAL_REMINDER_CRON_SECRET` в Supabase Secrets и
 сохраните его временно: такое же значение понадобится для настройки расписания

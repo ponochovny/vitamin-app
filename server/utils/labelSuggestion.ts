@@ -18,31 +18,22 @@ export function normalizeLabelSuggestion(value: unknown) {
 	const result = suggestionSchema.safeParse(value)
 	if (!result.success) return null
 
-	const {
-		packageQuantity,
-		packageUnit,
-		nutritionKnown,
-		nutritionUnit,
-		calories,
-		proteins,
-		fats,
-		carbs,
-		...fields
-	} = result.data
+	const { packageQuantity, packageUnit, nutritionKnown, nutritionUnit, calories, proteins, fats, carbs, ...fields } =
+		result.data
 	return {
 		...fields,
 		composition: [...new Set(fields.composition)],
-		packageSize: packageQuantity > 0 && packageUnit !== 'unknown'
-			? { quantity: packageQuantity, unit: packageUnit }
-			: null,
-		nutrition: nutritionKnown && nutritionUnit !== 'unknown'
-			? {
-					calories,
-					proteins,
-					fats,
-					carbs,
-				}
-			: null,
+		packageSize:
+			packageQuantity > 0 && packageUnit !== 'unknown' ? { quantity: packageQuantity, unit: packageUnit } : null,
+		nutrition:
+			nutritionKnown && nutritionUnit !== 'unknown'
+				? {
+						calories,
+						proteins,
+						fats,
+						carbs,
+					}
+				: null,
 		nutritionUnit: nutritionUnit === 'unknown' ? null : nutritionUnit,
 	}
 }

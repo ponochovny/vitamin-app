@@ -52,20 +52,16 @@ export function foodUnitLabel(unit: 'g' | 'ml' | 'piece' | undefined) {
 }
 
 export function matchesFoodProductDraft(
-	product: Pick<
-		FoodSuggestionProduct,
-		'name' | 'quantity' | 'chars' | 'composition' | 'package_size' | 'package_unit'
-	>,
+	product: Pick<FoodSuggestionProduct, 'name' | 'quantity' | 'chars' | 'composition' | 'package_size' | 'package_unit'>,
 	draft: FoodProductDraft,
 ) {
 	if (
-		product.name !== draft.name.trim()
-		|| product.quantity !== draft.referenceQuantity
-		|| product.chars.unit !== draft.unit
-		|| (draft.composition ?? []).join('\u0000')
-			!== (product.composition ?? []).join('\u0000')
-		|| (draft.packageSize ?? null) !== (product.package_size ?? null)
-		|| (draft.packageUnit ?? null) !== (product.package_unit ?? null)
+		product.name !== draft.name.trim() ||
+		product.quantity !== draft.referenceQuantity ||
+		product.chars.unit !== draft.unit ||
+		(draft.composition ?? []).join('\u0000') !== (product.composition ?? []).join('\u0000') ||
+		(draft.packageSize ?? null) !== (product.package_size ?? null) ||
+		(draft.packageUnit ?? null) !== (product.package_unit ?? null)
 	) {
 		return false
 	}
@@ -74,10 +70,10 @@ export function matchesFoodProductDraft(
 	if (product.chars.nutritionKnown === false) return false
 
 	return (
-		product.chars.calories === draft.nutrition.calories
-		&& product.chars.proteins === draft.nutrition.proteins
-		&& product.chars.fats === draft.nutrition.fats
-		&& product.chars.carbs === draft.nutrition.carbs
+		product.chars.calories === draft.nutrition.calories &&
+		product.chars.proteins === draft.nutrition.proteins &&
+		product.chars.fats === draft.nutrition.fats &&
+		product.chars.carbs === draft.nutrition.carbs
 	)
 }
 
@@ -92,20 +88,18 @@ export function getFoodSuggestions(
 		const current = Number(consumed[key])
 		const amount = target - current
 		if (!Number.isFinite(target) || !Number.isFinite(current) || amount <= 0) return []
-		return [{
-			key,
-			amount,
-			label: { proteins: 'Білки', fats: 'Жири', carbs: 'Вуглеводи' }[key],
-		}]
+		return [
+			{
+				key,
+				amount,
+				label: { proteins: 'Білки', fats: 'Жири', carbs: 'Вуглеводи' }[key],
+			},
+		]
 	})
 	if (!remaining.length || !Number.isFinite(limit) || limit <= 0) return []
 
 	const ranked = products.flatMap((product) => {
-		if (
-			product.chars.nutritionKnown === false
-			|| !Number.isFinite(product.quantity)
-			|| product.quantity <= 0
-		) {
+		if (product.chars.nutritionKnown === false || !Number.isFinite(product.quantity) || product.quantity <= 0) {
 			return []
 		}
 
@@ -117,42 +111,33 @@ export function getFoodSuggestions(
 		})
 		if (!matches.length) return []
 
-		return [{
-			suggestion: {
-				product,
-				matches: matches.map(({ key, amount, label }) => ({ key, amount, label })),
+		return [
+			{
+				suggestion: {
+					product,
+					matches: matches.map(({ key, amount, label }) => ({ key, amount, label })),
+				},
+				score: matches.reduce((total, match) => total + match.score, 0),
 			},
-			score: matches.reduce((total, match) => total + match.score, 0),
-		}]
+		]
 	})
 
 	return ranked
-		.sort((a, b) =>
-			b.score - a.score
-			|| a.suggestion.product.name.localeCompare(b.suggestion.product.name, 'uk-UA')
-		)
+		.sort((a, b) => b.score - a.score || a.suggestion.product.name.localeCompare(b.suggestion.product.name, 'uk-UA'))
 		.slice(0, Math.floor(limit))
 		.map(({ suggestion }) => suggestion)
 }
 
-export function getApproximatePortionQuantities(
-	referenceQuantity: number,
-	unit: 'g' | 'ml' | 'piece',
-): number[] {
+export function getApproximatePortionQuantities(referenceQuantity: number, unit: 'g' | 'ml' | 'piece'): number[] {
 	if (unit === 'piece') return [1, 2, 3, 4]
 	if (!Number.isFinite(referenceQuantity) || referenceQuantity <= 0) return []
-	return [0.5, 1, 1.5, 2, 3, 4].map(
-		(factor) => referenceQuantity * factor,
-	)
+	return [0.5, 1, 1.5, 2, 3, 4].map((factor) => referenceQuantity * factor)
 }
 
 export type OptionalNutritionResult =
-	| { valid: true; nutrition: FoodNutrition | null }
-	| { valid: false; reason: 'partial' | 'invalid' }
+	{ valid: true; nutrition: FoodNutrition | null } | { valid: false; reason: 'partial' | 'invalid' }
 
-export function parseOptionalNutrition(
-	values: Record<keyof FoodNutrition, string | number>,
-): OptionalNutritionResult {
+export function parseOptionalNutrition(values: Record<keyof FoodNutrition, string | number>): OptionalNutritionResult {
 	const entries = Object.values(values)
 	if (entries.every((value) => value === '')) {
 		return { valid: true, nutrition: null }
@@ -173,32 +158,21 @@ export function parseOptionalNutrition(
 	return { valid: true, nutrition }
 }
 
-export function getRecentFoods(
-	entries: readonly RecentFoodEntry[],
-	limit = 5,
-): RecentFoodEntry[] {
+export function getRecentFoods(entries: readonly RecentFoodEntry[], limit = 5): RecentFoodEntry[] {
 	const seen = new Set<string>()
-	return entries.flatMap((entry) => {
-		if (
-			!entry.productId
-			|| seen.has(entry.productId)
-			|| !Number.isFinite(entry.quantity)
-			|| entry.quantity <= 0
-		) {
-			return []
-		}
-		seen.add(entry.productId)
-		return [entry]
-	}).slice(0, Math.max(0, limit))
+	return entries
+		.flatMap((entry) => {
+			if (!entry.productId || seen.has(entry.productId) || !Number.isFinite(entry.quantity) || entry.quantity <= 0) {
+				return []
+			}
+			seen.add(entry.productId)
+			return [entry]
+		})
+		.slice(0, Math.max(0, limit))
 }
 
-export function filterProducts<T extends { name: string }>(
-	products: readonly T[],
-	query: string,
-): T[] {
+export function filterProducts<T extends { name: string }>(products: readonly T[], query: string): T[] {
 	const normalizedQuery = query.trim().toLocaleLowerCase('uk-UA')
 	if (!normalizedQuery) return [...products]
-	return products.filter((product) =>
-		product.name.toLocaleLowerCase('uk-UA').includes(normalizedQuery)
-	)
+	return products.filter((product) => product.name.toLocaleLowerCase('uk-UA').includes(normalizedQuery))
 }

@@ -66,12 +66,11 @@ export default defineEventHandler(async (event) => {
 		'Поверни JSON: {"name":string,"composition":string[],"packageQuantity":number,"packageUnit":"g|ml|unknown","nutritionKnown":boolean,"nutritionUnit":"g|ml|unknown","calories":number,"proteins":number,"fats":number,"carbs":number,"confidence":"low|medium|high"}',
 	].join('\n')
 	const requestBody = JSON.stringify({
-		contents: [{
-			parts: [
-				{ text: prompt },
-				{ inlineData: { mimeType, data: base64 } },
-			],
-		}],
+		contents: [
+			{
+				parts: [{ text: prompt }, { inlineData: { mimeType, data: base64 } }],
+			},
+		],
 		generationConfig: { responseMimeType: 'application/json' },
 	})
 	const request = (modelName: string) =>
@@ -89,12 +88,15 @@ export default defineEventHandler(async (event) => {
 	}
 	if (!response.ok) {
 		console.error('[label-suggestion] Gemini request failed', { httpStatus: response.status })
-		throw createError({ statusCode: 502, statusMessage: 'Не вдалося розпізнати етикетку. Спробуйте інше фото або ручний ввід.' })
+		throw createError({
+			statusCode: 502,
+			statusMessage: 'Не вдалося розпізнати етикетку. Спробуйте інше фото або ручний ввід.',
+		})
 	}
 
 	let payload: GeminiResponse
 	try {
-		payload = await response.json() as GeminiResponse
+		payload = (await response.json()) as GeminiResponse
 	} catch {
 		throw createError({ statusCode: 502, statusMessage: 'ШІ повернув незрозумілу відповідь.' })
 	}
@@ -103,7 +105,10 @@ export default defineEventHandler(async (event) => {
 		throw createError({ statusCode: 502, statusMessage: 'ШІ не повернув розпізнаних даних.' })
 	}
 	try {
-		const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+		const cleaned = text
+			.trim()
+			.replace(/^```(?:json)?\s*/i, '')
+			.replace(/\s*```$/, '')
 		const suggestion = normalizeLabelSuggestion(JSON.parse(cleaned))
 		if (!suggestion) throw new Error('Invalid label suggestion')
 		return suggestion

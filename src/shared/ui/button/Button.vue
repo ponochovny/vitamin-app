@@ -5,11 +5,11 @@ import { Primitive } from 'reka-ui'
 import { type ButtonVariants, buttonVariants } from '.'
 
 interface Props {
-  as?: string | Component
-  asChild?: boolean
-  variant?: ButtonVariants['variant']
-  size?: ButtonVariants['size']
-  class?: HTMLAttributes['class']
+	as?: string | Component
+	asChild?: boolean
+	variant?: ButtonVariants['variant']
+	size?: ButtonVariants['size']
+	class?: HTMLAttributes['class']
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -21,11 +21,7 @@ const props = withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-  <Primitive
-    :as="as"
-    :as-child="asChild"
-    :class="cn(buttonVariants({ variant, size }), props.class)"
-  >
-    <slot />
-  </Primitive>
+	<Primitive :as="as" :as-child="asChild" :class="cn(buttonVariants({ variant, size }), props.class)">
+		<slot />
+	</Primitive>
 </template>
