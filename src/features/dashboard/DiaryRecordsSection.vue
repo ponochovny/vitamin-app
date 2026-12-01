@@ -51,7 +51,7 @@ const recordsCountLabel = computed(() => {
 			v-if="!props.records.length"
 			class="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6"
 		>
-			Ще нічого не записано. Додайте їжу або напій, коли буде зручно.
+			Ще нічого не записано. Додайте їжу, напій або активність, коли буде зручно.
 		</p>
 		<ul v-else class="divide-y divide-border/70">
 			<li
@@ -107,7 +107,7 @@ const recordsCountLabel = computed(() => {
 						</span>
 					</span>
 				</button>
-				<div v-else class="flex items-center gap-3">
+				<div v-else-if="record.kind === 'drink'" class="flex items-center gap-3">
 					<span
 						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.9rem] bg-[#E5F2F4] text-lg font-bold text-[#2F6F7A] select-none"
 						aria-hidden="true"
@@ -146,6 +146,24 @@ const recordsCountLabel = computed(() => {
 							{{ formatVolume(record.volumeMl) }} мл
 						</p>
 					</div>
+				</div>
+				<div v-else class="flex items-center gap-3">
+					<span
+						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.9rem] bg-[#EEEAFB] text-lg font-bold text-[#535B91] select-none"
+						aria-hidden="true"
+						>А</span
+					>
+					<div class="min-w-0 flex-1">
+						<p class="truncate font-semibold">{{ record.title }}</p>
+						<p class="mt-0.5 truncate text-sm text-muted-foreground">
+							{{ record.detail }}
+						</p>
+					</div>
+					<time
+						:datetime="record.createdAt"
+						class="shrink-0 text-xs text-muted-foreground"
+						>{{ formatLocalHour(record.createdAt) }}</time
+					>
 				</div>
 			</li>
 		</ul>

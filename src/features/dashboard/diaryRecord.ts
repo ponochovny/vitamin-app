@@ -3,7 +3,7 @@ import type { FoodProductInfo, LoggedFoodInfo } from './foodProduct'
 
 export interface DiaryRecord {
 	id: string
-	kind: 'food' | 'drink'
+	kind: 'food' | 'drink' | 'activity'
 	title: string
 	detail: string
 	calories: number

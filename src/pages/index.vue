@@ -33,7 +33,7 @@
 				<DialogHeader>
 					<DialogTitle>Додати запис</DialogTitle>
 					<DialogDescription
-						>Оберіть їжу або напій для щоденника.</DialogDescription
+						>Оберіть їжу, напій або активність для щоденника.</DialogDescription
 					>
 				</DialogHeader>
 				<QuickLogForm
@@ -49,6 +49,7 @@
 					@create-food="createAndLogFood"
 					@drink="logDrink"
 					@edit-product="openProductInfoForProduct"
+					@activity="logActivity"
 				/>
 			</DialogContent>
 		</Dialog>
@@ -635,6 +636,7 @@ import {
 	fetchRecentFoods,
 	fetchRecentDrinks,
 	type DashboardDrinkLog as DrinkLog,
+	type DashboardActivityLog as ActivityLog,
 	type DashboardFoodLog as FoodLog,
 	type DashboardProduct as Product,
 	type DashboardSnapshot,
@@ -643,6 +645,7 @@ import {
 } from '~/src/features/dashboard/api/dashboardData'
 import {
 	insertDrinkLog,
+	insertActivityLog,
 	insertFoodLog,
 	persistDrinkType,
 	persistFoodProduct,
@@ -713,6 +716,8 @@ useSeoMeta({
 })
 
 type WellbeingPeriodKey = MoodPeriodKey
+type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
+type ActivityLevel = 1 | 2 | 3 | 4 | 5
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
@@ -743,6 +748,7 @@ const recentDrinks = shallowRef<RecentDrinkPreset[]>([])
 const foodLogs = shallowRef<FoodLog[]>([])
 const selectedFoodSuggestionId = shallowRef<string | null>(null)
 const drinkLogs = shallowRef<DrinkLog[]>([])
+const activityLogs = shallowRef<ActivityLog[]>([])
 const drinkTypes = shallowRef<DrinkTypeProfile[]>([])
 const wellbeingEntries = shallowRef<WellbeingEntry[]>([])
 const sleepEntry = shallowRef<{ id: string; value: SleepEntryValue } | null>(null)
@@ -895,6 +901,30 @@ const records = computed<DiaryRecord[]>(() =>
 			drinkType: drink.drink_type,
 			logged: null,
 		})),
+		...activityLogs.value.map((activity) => {
+			const duration =
+				typeof activity.details === 'object'
+				&& activity.details !== null
+				&& 'durationMinutes' in activity.details
+					? Number(activity.details.durationMinutes)
+					: 0
+			return {
+				id: activity.id,
+				kind: 'activity' as const,
+				title: activityKindLabel(activity.kind),
+				detail: [
+					duration > 0 ? `${formatNumber(duration)} хв` : null,
+					`Навантаження ${activity.level ?? 3}/5`,
+				].filter(Boolean).join(' · '),
+				calories: 0,
+				volumeMl: 0,
+				nutritionKnown: true,
+				createdAt: activity.recorded_at,
+				product: null,
+				drinkType: null,
+				logged: null,
+			}
+		}),
 	].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 )
 const completedWellbeingCount = computed(
@@ -1151,6 +1181,7 @@ function restoreDashboardSnapshot(cached: DashboardSnapshot) {
 	recentDrinks.value = cached.recentDrinks ?? []
 	foodLogs.value = cached.foodLogs
 	drinkLogs.value = cached.drinkLogs
+	activityLogs.value = cached.activityLogs ?? []
 	drinkTypes.value = cached.drinkTypes ?? []
 	wellbeingEntries.value = cached.wellbeingEntries ?? []
 	sleepEntry.value = cached.sleepEntry ?? null
@@ -1166,6 +1197,7 @@ function cacheDashboardSnapshot(id: string) {
 		recentDrinks: [...recentDrinks.value],
 		foodLogs: [...foodLogs.value],
 		drinkLogs: [...drinkLogs.value],
+		activityLogs: [...activityLogs.value],
 		drinkTypes: [...drinkTypes.value],
 		wellbeingEntries: [...wellbeingEntries.value],
 		sleepEntry: sleepEntry.value,
@@ -1238,6 +1270,7 @@ async function loadDayEntries(id: string): Promise<string | null> {
 	if (!result.ok) return result.error
 	foodLogs.value = result.data.foodLogs
 	drinkLogs.value = result.data.drinkLogs
+	activityLogs.value = result.data.activityLogs
 	return null
 }
 
@@ -1444,6 +1477,33 @@ async function saveNewFood(entry: NewFoodEntry) {
 		quickLogFormVersion.value += 1
 	}
 	await refreshDay(id)
+}
+
+async function logActivity(entry: {
+	kind: ActivityKind
+	level: ActivityLevel
+	durationMinutes: number | null
+	entryDate: string
+}) {
+	const id = userId.value
+	if (!id || savePending.value) return
+	savePending.value = true
+	error.value = ''
+	notice.value = ''
+	const result = await insertActivityLog(supabase, id, {
+		...entry,
+		recordedAt: new Date(`${entry.entryDate}T12:00:00+02:00`).toISOString(),
+	})
+	savePending.value = false
+	if (!result.ok) {
+		error.value = 'Не вдалося записати активність. Перевірте з’єднання та спробуйте ще раз.'
+		return
+	}
+	invalidateHistoryCache(id)
+	invalidateDashboardCache(id)
+	notice.value = `${activityKindLabel(entry.kind)} додано до щоденника.`
+	if (entry.entryDate === getLocalDate()) await refreshDay(id)
+	quickLogOpen.value = false
 }
 
 async function logDrink(
@@ -1731,6 +1791,19 @@ function drinkKindLabel(kind: string) {
 			other: 'Напій',
 		}[kind] ??
 		'Напій'
+	)
+}
+
+function activityKindLabel(kind: string) {
+	return (
+		{
+			walk: 'Ходьба',
+			run: 'Біг',
+			strength: 'Силове тренування',
+			yoga: 'Йога',
+			other: 'Активність',
+		}[kind] ??
+		'Активність'
 	)
 }
 

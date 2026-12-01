@@ -52,6 +52,15 @@ export interface DashboardDrinkLog {
 	drink_type: DrinkTypeProfile | null
 }
 
+export interface DashboardActivityLog {
+	id: string
+	kind: string
+	level: number | null
+	details: Json
+	recorded_at: string
+	entry_date: string
+}
+
 export interface RecentFood {
 	productId: string
 	quantity: number
@@ -73,6 +82,7 @@ export interface DashboardSnapshot {
 	recentDrinks: RecentDrinkPreset[]
 	foodLogs: DashboardFoodLog[]
 	drinkLogs: DashboardDrinkLog[]
+	activityLogs?: DashboardActivityLog[]
 	drinkTypes: DrinkTypeProfile[]
 	wellbeingEntries: DashboardWellbeingEntry[]
 	sleepEntry: { id: string; value: SleepEntryValue } | null
@@ -341,8 +351,9 @@ export async function fetchDashboardDayEntries(
 ): Promise<DashboardDataResult<{
 	foodLogs: DashboardFoodLog[]
 	drinkLogs: DashboardDrinkLog[]
+	activityLogs: DashboardActivityLog[]
 }>> {
-	const [foods, drinks] = await Promise.all([
+	const [foods, drinks, activities] = await Promise.all([
 		supabase
 			.from('logs')
 			.select(
@@ -357,14 +368,21 @@ export async function fetchDashboardDayEntries(
 			.eq('user_id', userId)
 			.eq('entry_date', date)
 			.order('created_at', { ascending: false }),
+		supabase
+			.from('activities')
+			.select('id, kind, level, details, recorded_at, entry_date')
+			.eq('user_id', userId)
+			.eq('entry_date', date)
+			.order('recorded_at', { ascending: false }),
 	])
-	if (foods.error || drinks.error) {
+	if (foods.error || drinks.error || activities.error) {
 		return failure('Не вдалося завантажити записи за сьогодні.')
 	}
 
 	return success({
 		foodLogs: (foods.data ?? []) as unknown as DashboardFoodLog[],
 		drinkLogs: (drinks.data ?? []) as DashboardDrinkLog[],
+		activityLogs: (activities.data ?? []) as DashboardActivityLog[],
 	})
 }
 

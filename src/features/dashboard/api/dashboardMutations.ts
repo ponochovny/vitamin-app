@@ -7,6 +7,8 @@ import type { DrinkKind, DrinkTypeProfile } from '../drinkType'
 import type { MoodPeriodKey } from '../moodPeriods'
 import type { DailyTargets, TargetPreset } from '../targets'
 import { scaleNutrition } from '../targets'
+type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
+type ActivityLevel = 1 | 2 | 3 | 4 | 5
 
 export interface NewFoodEntry extends FoodProductDraft {
 	quantity: number
@@ -239,6 +241,33 @@ export async function insertDrinkLog(
 		recorded_at: input.recordedAt,
 		entry_date: input.entryDate,
 	})
+	return error ? failure('save') : success(null)
+}
+
+export async function insertActivityLog(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	input: {
+		kind: ActivityKind
+		level: ActivityLevel
+		durationMinutes: number | null
+		entryDate: string
+		recordedAt: string
+	},
+): Promise<MutationResult<null, 'save'>> {
+	const idempotencyKey =
+		globalThis.crypto?.randomUUID?.() ?? `${userId}-${Date.now()}`
+	const { error } = await supabase.from('activities').upsert({
+		user_id: userId,
+		kind: input.kind,
+		level: input.level,
+		details: {
+			durationMinutes: input.durationMinutes,
+		},
+		recorded_at: input.recordedAt,
+		entry_date: input.entryDate,
+		idempotency_key: idempotencyKey,
+	}, { onConflict: 'idempotency_key' })
 	return error ? failure('save') : success(null)
 }
 

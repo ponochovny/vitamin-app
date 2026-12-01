@@ -87,6 +87,22 @@ test('food quantity switches between approximate portions and manual entry', asy
 	await expect(dialog.getByText('Власне значення · 75 г')).not.toBeVisible()
 })
 
+test('quick activity logging saves type load duration and date', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto('/')
+	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+	await page.getByRole('button', { name: 'Додати запис' }).click()
+
+	const dialog = page.getByRole('dialog')
+	await dialog.getByRole('button', { name: 'Активність', exact: false }).click()
+	await dialog.getByRole('button', { name: 'Сила', exact: true }).click()
+	await dialog.getByRole('button', { name: /4 Високе/ }).click()
+	await dialog.getByRole('spinbutton', { name: 'Тривалість, хвилини' }).fill('45')
+
+	await dialog.getByRole('button', { name: 'Записати: Сила' }).click()
+	await expect(page.getByText('Силове тренування додано до щоденника.')).toBeVisible()
+})
+
 test('quick drink logging requires confirmation and only customizes alcohol types', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/')

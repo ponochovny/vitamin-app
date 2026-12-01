@@ -50,6 +50,10 @@ import {
 	requestLabelSuggestion,
 	type LabelSuggestion,
 } from '~/src/entities/product/api/suggestLabel'
+import ActivityQuickLog from './ActivityQuickLog.vue'
+
+type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
+type ActivityLevel = 1 | 2 | 3 | 4 | 5
 
 interface Product {
 	id: string
@@ -113,9 +117,15 @@ const emit = defineEmits<{
 		onTypeSaved?: (id: string) => void,
 	]
 	editProduct: [product: Product]
+	activity: [entry: {
+		kind: ActivityKind
+		level: ActivityLevel
+		durationMinutes: number | null
+		entryDate: string
+	}]
 }>()
 
-const mode = shallowRef<'food' | 'drink'>('food')
+const mode = shallowRef<'food' | 'drink' | 'activity'>('food')
 const creatingProduct = shallowRef(false)
 const productId = shallowRef('')
 const productSearch = shallowRef('')
@@ -498,7 +508,7 @@ async function cancelNewProduct() {
 	addProductButtonContainer.value?.querySelector('button')?.focus()
 }
 
-function selectMode(nextMode: 'food' | 'drink') {
+function selectMode(nextMode: 'food' | 'drink' | 'activity') {
 	mode.value = nextMode
 	if (nextMode !== 'drink') return
 	if (props.recentDrinks.length) {
@@ -1047,7 +1057,7 @@ function submitDrink() {
 
 <template>
 	<section class="min-w-0 space-y-4" aria-label="Швидкий запис">
-		<div class="grid grid-cols-2 gap-2">
+		<div class="grid grid-cols-3 gap-2">
 			<button
 				type="button"
 				class="rounded-lg border p-3 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -1070,6 +1080,18 @@ function submitDrink() {
 				Напій
 				<span class="mt-1 block text-xs font-normal text-muted-foreground"
 					>Вода, кава, чай та інші напої</span
+				>
+			</button>
+			<button
+				type="button"
+				class="rounded-lg border p-3 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+				:class="mode === 'activity' ? 'border-primary bg-muted' : ''"
+				:aria-pressed="mode === 'activity'"
+				@click="selectMode('activity')"
+			>
+				Активність
+				<span class="mt-1 block text-xs font-normal text-muted-foreground"
+					>Тип і навантаження</span
 				>
 			</button>
 		</div>
@@ -1660,7 +1682,7 @@ function submitDrink() {
 			</Button>
 		</form>
 
-		<form v-else class="space-y-5" @submit.prevent="submitDrink">
+		<form v-else-if="mode === 'drink'" class="space-y-5" @submit.prevent="submitDrink">
 			<template v-if="drinkFlow === 'recent' && recentDrinkCards.length">
 				<div class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
@@ -1999,5 +2021,10 @@ function submitDrink() {
 				</Button>
 			</template>
 		</form>
+		<ActivityQuickLog
+			v-else
+			:pending="pending"
+			@save="emit('activity', $event)"
+		/>
 	</section>
 </template>

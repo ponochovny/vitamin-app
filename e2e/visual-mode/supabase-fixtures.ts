@@ -75,6 +75,7 @@ function rowsForTable(table: string): FixtureRow[] {
 	}
 
 	const fixtures: Record<string, FixtureRow[]> = {
+		activities: [],
 		profiles: [{
 			id: VISUAL_USER_ID,
 			mood_periods: null,
