@@ -28,6 +28,40 @@ test('visual mode displays authenticated pages with fixture data', async ({ page
 	await expect(page.getByRole('button', { name: 'Додати запис' })).toBeVisible()
 })
 
+test('dashboard remains readable without horizontal overflow on mobile and desktop', async ({ page }) => {
+	for (const viewport of [
+		{ width: 320, height: 568 },
+		{ width: 390, height: 844 },
+		{ width: 1280, height: 800 },
+	]) {
+		await page.setViewportSize(viewport)
+		await page.goto('/')
+		await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+				),
+			)
+			.toBe(true)
+
+		const addRecordButton = page.getByRole('button', { name: 'Додати запис' })
+		await expect(addRecordButton).toBeVisible()
+		const addRecordBox = await addRecordButton.boundingBox()
+		expect(addRecordBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+
+		if (viewport.width < 640) {
+			await addRecordButton.click()
+			const dialog = page.getByRole('dialog')
+			await expect(dialog).toBeVisible()
+			await expect
+				.poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth))
+				.toBe(true)
+			await page.keyboard.press('Escape')
+		}
+	}
+})
+
 test('food quantity switches between approximate portions and manual entry', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/')
