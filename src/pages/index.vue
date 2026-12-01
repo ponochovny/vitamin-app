@@ -244,7 +244,7 @@
 					aria-label="Калорії та нутрієнти"
 				>
 					<article
-						class="goal-tile flex items-center gap-4 rounded-2xl bg-white/10 p-4 sm:p-5"
+						class="goal-tile goal-tile--nutrition flex items-center gap-4 rounded-2xl bg-white/[0.08] p-4 sm:p-5"
 					>
 						<div
 							class="goal-ring goal-ring--large"
@@ -305,25 +305,41 @@
 									</span>
 								</template>
 								<template v-else-if="!nutrition.nutritionUnknown">
-									{{ Math.round(progress(nutrition.calories, targets.calories)) }}% цілі
+									<span
+										:class="
+											nutrition.calories >= targets.calories
+												? 'font-semibold text-secondary'
+												: ''
+										"
+									>
+										{{
+											nutrition.calories >= targets.calories
+												? 'Ціль досягнута'
+												: `Ще ${formatNumber(targets.calories - nutrition.calories)} ккал`
+										}}
+									</span>
 								</template>
 							</p>
 						</div>
 					</article>
 
-					<div class="grid grid-cols-3 gap-2">
+					<div
+						class="grid grid-cols-3 divide-x divide-white/15 rounded-2xl bg-white/[0.045] px-1 py-2"
+						role="group"
+						aria-label="Білки, жири та вуглеводи"
+					>
 						<article
 							v-for="macro in macros"
 							:key="macro.key"
-							class="goal-tile flex flex-col items-center justify-center rounded-2xl bg-white/10 px-2 py-3 text-center sm:px-3"
+							class="goal-tile goal-tile--nutrition flex min-w-0 flex-col items-center justify-center px-1.5 py-2 text-center sm:px-3"
 						>
-							<div class="mb-1.5 flex items-center gap-1.5">
+							<div class="mb-2 flex items-center gap-1.5">
 								<span
-									class="size-2 rounded-full"
+									class="size-1.5 rounded-full"
 									:style="{ backgroundColor: macro.accent }"
 									aria-hidden="true"
 								/>
-								<p class="text-xs font-semibold text-white/95">
+								<p class="truncate text-[11px] font-semibold text-white/85 sm:text-xs">
 									{{ macro.label }}
 								</p>
 							</div>
@@ -370,10 +386,19 @@
 									<small>г</small>
 								</span>
 							</div>
-							<p class="mt-2 text-xs font-bold">
+							<p class="mt-2 text-[11px] font-medium text-white/70">
 								з {{ formatNumber(targets[macro.key]) }} г
 							</p>
-							<p class="mt-1 text-[11px] text-white/95">
+							<p
+								class="mt-1 min-h-4 text-[10px] leading-4 text-white/85 sm:text-[11px]"
+								:class="
+									!nutrition.nutritionUnknown &&
+									!previewNutrition &&
+									nutrition[macro.key] >= targets[macro.key]
+										? 'font-semibold text-secondary'
+										: ''
+								"
+							>
 								<template v-if="nutrition.nutritionUnknown">
 									Частково
 								</template>
@@ -389,10 +414,10 @@
 								</template>
 								<template v-else>
 									{{
-										Math.round(
-											progress(nutrition[macro.key], targets[macro.key]),
-										)
-									}}% цілі
+										nutrition[macro.key] >= targets[macro.key]
+											? 'Ціль досягнута'
+											: `Ще ${formatNumber(targets[macro.key] - nutrition[macro.key])} г`
+									}}
 								</template>
 							</p>
 						</article>
@@ -1714,6 +1739,10 @@ function formatFoodQuantity(quantity: number, unit: 'g' | 'ml' | 'piece') {
 		linear-gradient(#fff 0 0) content-box,
 		linear-gradient(#fff 0 0);
 	mask-composite: exclude;
+}
+
+.goal-tile--nutrition::before {
+	display: none;
 }
 
 .goal-tile--water::before {
