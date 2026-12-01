@@ -119,8 +119,9 @@ describe('insertActivityLog', () => {
 
 		const result = await insertActivityLog(createSupabase(fetcher), 'user-1', {
 			kind: 'walk',
-			level: 2,
-			durationMinutes: 20,
+			level: null,
+			durationMinutes: null,
+			measurement: { type: 'steps', value: 6200 },
 			entryDate: '2026-12-01',
 			recordedAt: '2026-12-01T10:00:00.000Z',
 			idempotencyKey: 'activity-submission-1',
@@ -129,6 +130,35 @@ describe('insertActivityLog', () => {
 		expect(result).toEqual({ ok: true, data: null })
 		expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
 			idempotency_key: 'activity-submission-1',
+			level: null,
+			details: {
+				steps: 6200,
+				distanceKm: null,
+				durationMinutes: null,
+			},
+		})
+	})
+
+	it('stores a walking distance separately from steps', async () => {
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+		const result = await insertActivityLog(createSupabase(fetcher), 'user-1', {
+			kind: 'walk',
+			level: null,
+			durationMinutes: 40,
+			measurement: { type: 'distanceKm', value: 3.5 },
+			entryDate: '2026-12-01',
+			recordedAt: '2026-12-01T10:00:00.000Z',
+			idempotencyKey: 'activity-distance-1',
+		})
+
+		expect(result).toEqual({ ok: true, data: null })
+		expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
+			details: {
+				steps: null,
+				distanceKm: 3.5,
+				durationMinutes: 40,
+			},
 		})
 	})
 })

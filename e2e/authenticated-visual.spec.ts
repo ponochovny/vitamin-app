@@ -91,6 +91,31 @@ test('quick activity logging saves type load duration and date', async ({ page }
 	await expect(page.getByText('Силове тренування додано до щоденника.')).toBeVisible()
 })
 
+test('walking activity captures either steps or distance without requiring duration', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto('/')
+	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+
+	await page.getByRole('button', { name: 'Додати запис' }).click()
+	const dialog = page.getByRole('dialog')
+	await dialog.getByRole('button', { name: 'Активність', exact: false }).click()
+	await expect(dialog.getByRole('group', { name: 'Спосіб вимірювання ходьби' })).toBeVisible()
+	await dialog.getByRole('spinbutton', { name: 'Кількість кроків' }).fill('6200')
+	await expect(dialog.getByRole('button', { name: 'Записати: Ходьба' })).toBeEnabled()
+	await dialog.getByRole('button', { name: 'Записати: Ходьба' }).click()
+	await expect(page.getByText('Ходьба додано до щоденника.')).toBeVisible()
+
+	await page.getByRole('button', { name: 'Додати запис' }).click()
+	const distanceDialog = page.getByRole('dialog')
+	await distanceDialog.getByRole('button', { name: 'Активність', exact: false }).click()
+	await distanceDialog.getByRole('button', { name: 'Відстань' }).click()
+	await distanceDialog.getByRole('spinbutton', { name: 'Відстань, км' }).fill('3.5')
+	await expect(distanceDialog.getByRole('button', { name: 'Записати: Ходьба' })).toBeEnabled()
+	await distanceDialog.getByRole('spinbutton', { name: 'Тривалість, хвилини' }).fill('40')
+	await distanceDialog.getByRole('button', { name: 'Записати: Ходьба' }).click()
+	await expect(page.getByText('Ходьба додано до щоденника.')).toBeVisible()
+})
+
 test('quick drink logging requires confirmation and supports custom drink types', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/')

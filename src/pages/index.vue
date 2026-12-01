@@ -519,6 +519,7 @@ import ProductInfoDialog from '~/src/features/dashboard/ProductInfoDialog.vue'
 import DrinkIrritantDialog from '~/src/features/dashboard/DrinkIrritantDialog.vue'
 import SleepCheckIn from '~/src/features/dashboard/SleepCheckIn.vue'
 import type { SleepEntryValue } from '~/src/features/dashboard/sleep'
+import type { ActivitySubmission } from '~/src/features/dashboard/activity'
 import {
 	FOOD_MACRO_KEYS,
 	foodUnitLabel,
@@ -562,14 +563,6 @@ useSeoMeta({
 })
 
 type WellbeingPeriodKey = MoodPeriodKey
-type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
-type ActivityLevel = 1 | 2 | 3 | 4 | 5
-type ActivitySubmission = {
-	kind: ActivityKind
-	level: ActivityLevel
-	durationMinutes: number | null
-	entryDate: string
-}
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
@@ -754,15 +747,23 @@ const records = computed<DiaryRecord[]>(() =>
 			logged: null,
 		})),
 		...activityLogs.value.map((activity) => {
-			const duration =
-				typeof activity.details === 'object' && activity.details !== null && 'durationMinutes' in activity.details
-					? Number(activity.details.durationMinutes)
-					: 0
+			const details =
+				typeof activity.details === 'object' && activity.details !== null && !Array.isArray(activity.details)
+					? activity.details
+					: null
+			const duration = typeof details?.durationMinutes === 'number' ? details.durationMinutes : null
+			const steps = typeof details?.steps === 'number' ? details.steps : null
+			const distanceKm = typeof details?.distanceKm === 'number' ? details.distanceKm : null
 			return {
 				id: activity.id,
 				kind: 'activity' as const,
 				title: activityKindLabel(activity.kind),
-				detail: [duration > 0 ? `${formatNumber(duration)} хв` : null, `Навантаження ${activity.level ?? 3}/5`]
+				detail: [
+					steps !== null ? `${formatNumber(steps)} кроків` : null,
+					distanceKm !== null ? `${formatNumber(distanceKm)} км` : null,
+					duration !== null ? `${formatNumber(duration)} хв` : null,
+					activity.level !== null ? `Навантаження ${activity.level}/5` : null,
+				]
 					.filter(Boolean)
 					.join(' · '),
 				calories: 0,
@@ -1311,6 +1312,8 @@ async function logActivity(entry: ActivitySubmission) {
 		pending.entry.kind === entry.kind &&
 		pending.entry.level === entry.level &&
 		pending.entry.durationMinutes === entry.durationMinutes &&
+		pending.entry.measurement?.type === entry.measurement?.type &&
+		pending.entry.measurement?.value === entry.measurement?.value &&
 		pending.entry.entryDate === entry.entryDate
 	const idempotencyKey = retryingSameSubmission
 		? pending.idempotencyKey

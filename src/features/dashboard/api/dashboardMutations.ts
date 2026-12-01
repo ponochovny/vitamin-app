@@ -7,8 +7,7 @@ import type { DrinkKind, DrinkTypeProfile } from '../drinkType'
 import type { MoodPeriodKey } from '../moodPeriods'
 import type { DailyTargets, TargetPreset } from '../targets'
 import { scaleNutrition } from '../targets'
-type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
-type ActivityLevel = 1 | 2 | 3 | 4 | 5
+import type { ActivitySubmission } from '../activity'
 
 export interface NewFoodEntry extends FoodProductDraft {
 	quantity: number
@@ -236,14 +235,7 @@ export async function insertDrinkLog(
 export async function insertActivityLog(
 	supabase: SupabaseClient<Database>,
 	userId: string,
-	input: {
-		kind: ActivityKind
-		level: ActivityLevel
-		durationMinutes: number | null
-		entryDate: string
-		recordedAt: string
-		idempotencyKey: string
-	},
+	input: ActivitySubmission & { recordedAt: string; idempotencyKey: string },
 ): Promise<MutationResult<null, 'save'>> {
 	const { error } = await supabase.from('activities').upsert(
 		{
@@ -252,6 +244,8 @@ export async function insertActivityLog(
 			level: input.level,
 			details: {
 				durationMinutes: input.durationMinutes,
+				steps: input.measurement?.type === 'steps' ? input.measurement.value : null,
+				distanceKm: input.measurement?.type === 'distanceKm' ? input.measurement.value : null,
 			},
 			recorded_at: input.recordedAt,
 			entry_date: input.entryDate,

@@ -23,9 +23,7 @@ import { requestPlateSuggestion, type PlateDishSuggestion } from '~/src/entities
 import { requestLabelSuggestion, type LabelSuggestion } from '~/src/entities/product/api/suggestLabel'
 import { formatDrinkVolume } from '~/src/shared/numbers'
 import ActivityQuickLog from './ActivityQuickLog.vue'
-
-type ActivityKind = 'walk' | 'run' | 'strength' | 'yoga' | 'other'
-type ActivityLevel = 1 | 2 | 3 | 4 | 5
+import type { ActivitySubmission } from './activity'
 
 interface Product {
 	id: string
@@ -89,14 +87,7 @@ const emit = defineEmits<{
 		onTypeSaved?: (id: string) => void,
 	]
 	editProduct: [product: Product]
-	activity: [
-		entry: {
-			kind: ActivityKind
-			level: ActivityLevel
-			durationMinutes: number | null
-			entryDate: string
-		},
-	]
+	activity: [entry: ActivitySubmission]
 }>()
 
 const mode = shallowRef<'food' | 'drink' | 'activity'>('food')
