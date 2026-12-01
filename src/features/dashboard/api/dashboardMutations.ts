@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Database } from '~/src/shared/api/database'
+import type { Database, Json } from '~/src/shared/api/database'
 import type { FoodProductDraft, FoodNutrition } from '../diary'
 import { serializeTargets, type DashboardProduct } from './dashboardData'
 import type { ProductIrritant } from '~/src/entities/product/irritant'
@@ -246,6 +246,12 @@ export async function insertActivityLog(
 				durationMinutes: input.durationMinutes,
 				steps: input.measurement?.type === 'steps' ? input.measurement.value : null,
 				distanceKm: input.measurement?.type === 'distanceKm' ? input.measurement.value : null,
+				exercises: input.exercises.map(
+					({ name, durationMinutes }): Record<string, Json> => ({
+						name,
+						durationMinutes,
+					}),
+				),
 			},
 			recorded_at: input.recordedAt,
 			entry_date: input.entryDate,

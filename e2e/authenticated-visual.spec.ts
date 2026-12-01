@@ -116,6 +116,39 @@ test('walking activity captures either steps or distance without requiring durat
 	await expect(page.getByText('Ходьба додано до щоденника.')).toBeVisible()
 })
 
+test('yoga activity optionally records exercises with their own duration', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto('/')
+	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+	await page.getByRole('button', { name: 'Додати запис' }).click()
+
+	const dialog = page.getByRole('dialog')
+	await dialog.getByRole('button', { name: 'Активність', exact: false }).click()
+	await dialog.getByRole('button', { name: 'Йога', exact: true }).click()
+	await dialog.getByRole('button', { name: /3 Помірне/ }).click()
+	const saveButton = dialog.getByRole('button', { name: 'Записати: Йога' })
+	await expect(saveButton).toBeDisabled()
+	await expect(
+		dialog.getByText('Вкажіть загальну тривалість або додайте хоча б одну вправу з часом.'),
+	).toBeVisible()
+	await dialog.getByText('Додати вправи та час — за бажанням').click()
+	await dialog.getByRole('button', { name: '+ Додати вправу' }).click()
+
+	await dialog.getByRole('textbox', { name: 'Назва вправи 1' }).fill('Привітання сонцю')
+	await expect(saveButton).toBeDisabled()
+	await expect(
+		dialog.getByText('Заповніть назву та тривалість від 1 до 600 хвилин або видаліть порожній рядок.'),
+	).toBeVisible()
+	await dialog.getByRole('spinbutton', { name: 'Тривалість вправи 1, хвилини' }).fill('15')
+	await expect(saveButton).toBeEnabled()
+	await expect(
+		dialog.getByText('Заповніть назву та тривалість від 1 до 600 хвилин або видаліть порожній рядок.'),
+	).not.toBeVisible()
+	await saveButton.click()
+
+	await expect(page.getByText('Йога додано до щоденника.')).toBeVisible()
+})
+
 test('quick drink logging requires confirmation and supports custom drink types', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/')

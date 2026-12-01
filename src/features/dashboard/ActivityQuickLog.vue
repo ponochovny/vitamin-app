@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { shallowRef, computed } from 'vue'
+import { shallowRef, computed, ref } from 'vue'
 import { Activity, Dumbbell, Footprints, PersonStanding, Sparkles } from '@lucide/vue'
 import { Input } from '~/src/shared/ui/input'
 import { Button } from '~/src/shared/ui/button'
 import { getLocalDate } from '~/src/shared/date'
-import type { ActivityKind, ActivityLevel, ActivitySubmission } from './activity'
+import { resolveActivityDuration, type ActivityExercise, type ActivityKind, type ActivityLevel, type ActivitySubmission } from './activity'
 
 const props = defineProps<{ pending: boolean }>()
 const emit = defineEmits<{ save: [entry: ActivitySubmission] }>()
@@ -15,6 +15,8 @@ const durationMinutes = shallowRef<number | ''>('')
 const measurementType = shallowRef<'steps' | 'distanceKm'>('steps')
 const measurementValue = shallowRef<number | ''>('')
 const entryDate = shallowRef(getLocalDate())
+const exercises = ref<Array<{ id: number; name: string; durationMinutes: number | '' }>>([])
+let nextExerciseId = 0
 
 const kinds = [
 	{ value: 'walk' as const, label: 'Ходьба', icon: Footprints },
@@ -31,13 +33,6 @@ const levels = [
 	{ value: 5 as const, label: 'Дуже високе' },
 ]
 const selectedKindLabel = computed(() => kinds.find((option) => option.value === kind.value)?.label ?? 'Активність')
-const durationValid = computed(() => {
-	if (kind.value !== 'walk' && durationMinutes.value === '') return false
-	return durationMinutes.value === '' ||
-		(Number.isInteger(Number(durationMinutes.value)) &&
-			Number(durationMinutes.value) >= 1 &&
-			Number(durationMinutes.value) <= 600)
-})
 const measurementValid = computed(() => {
 	if (kind.value !== 'walk') return true
 	const value = Number(measurementValue.value)
@@ -46,16 +41,90 @@ const measurementValid = computed(() => {
 		? Number.isInteger(value) && value <= 200_000
 		: value <= 500
 })
-const formValid = computed(() =>
-	Boolean(entryDate.value) && entryDate.value <= getLocalDate() && durationValid.value && measurementValid.value,
+const exerciseDetailsVisible = computed(() => kind.value === 'yoga' || kind.value === 'other')
+const completedExercises = computed<ActivityExercise[]>(() =>
+	exercises.value.flatMap((exercise) => {
+		const name = exercise.name.trim()
+		const minutes = Number(exercise.durationMinutes)
+		return name &&
+			name.length <= 80 &&
+			Number.isInteger(minutes) &&
+			minutes >= 1 &&
+			minutes <= 600
+			? [{ name, durationMinutes: minutes }]
+			: []
+	}),
 )
+const exerciseDurationTotal = computed(() =>
+	completedExercises.value.reduce((sum, exercise) => sum + exercise.durationMinutes, 0),
+)
+const resolvedDurationMinutes = computed(() =>
+	resolveActivityDuration(
+		durationMinutes.value === '' ? null : Number(durationMinutes.value),
+		exerciseDetailsVisible.value ? completedExercises.value : [],
+	),
+)
+const durationRequired = computed(
+	() => kind.value !== 'walk' && resolvedDurationMinutes.value === null,
+)
+const durationValid = computed(() => {
+	if (kind.value === 'walk' && durationMinutes.value === '') return true
+	const totalMinutes = resolvedDurationMinutes.value
+	return totalMinutes !== null && Number.isInteger(totalMinutes) && totalMinutes >= 1 && totalMinutes <= 600
+})
+const exercisesValid = computed(() =>
+	exercises.value.every((exercise) => {
+		const name = exercise.name.trim()
+		const minutes = Number(exercise.durationMinutes)
+		if (!name && exercise.durationMinutes === '') return true
+		return Boolean(name) &&
+			name.length <= 80 &&
+			Number.isInteger(minutes) &&
+			minutes >= 1 &&
+			minutes <= 600
+	}),
+)
+const formValid = computed(() =>
+	Boolean(entryDate.value) &&
+		entryDate.value <= getLocalDate() &&
+		durationValid.value &&
+		measurementValid.value &&
+		exercisesValid.value,
+)
+const saveGuidance = computed(() => {
+		if (props.pending || formValid.value) return null
+		if (!exercisesValid.value) return 'Заповніть назву та тривалість вправи або видаліть незаповнений рядок.'
+		if (!durationValid.value) {
+			if (exerciseDetailsVisible.value && durationMinutes.value === '') {
+				return exerciseDurationTotal.value > 0
+					? 'Сумарний час вправ має бути від 1 до 600 хвилин. За потреби вкажіть загальну тривалість вручну.'
+					: 'Вкажіть загальну тривалість або додайте хоча б одну вправу з часом.'
+			}
+			return 'Вкажіть тривалість від 1 до 600 хвилин.'
+		}
+		if (!measurementValid.value) {
+			return measurementType.value === 'steps'
+				? 'Вкажіть кількість кроків від 1 до 200 000.'
+				: 'Вкажіть відстань від 0,01 до 500 км.'
+		}
+		if (!entryDate.value || entryDate.value > getLocalDate()) return 'Оберіть сьогоднішню або минулу дату.'
+		return null
+})
+
+function addExercise() {
+	exercises.value.push({ id: nextExerciseId++, name: '', durationMinutes: '' })
+}
+
+function removeExercise(id: number) {
+	exercises.value = exercises.value.filter((exercise) => exercise.id !== id)
+}
 
 function submit() {
 	if (!formValid.value) return
 	emit('save', {
 		kind: kind.value,
 		level: kind.value === 'walk' ? null : level.value,
-		durationMinutes: durationMinutes.value === '' ? null : Number(durationMinutes.value),
+		durationMinutes: resolvedDurationMinutes.value,
 		measurement:
 			kind.value === 'walk'
 				? {
@@ -63,6 +132,9 @@ function submit() {
 						value: Number(measurementValue.value),
 					}
 				: null,
+		exercises: exerciseDetailsVisible.value
+			? completedExercises.value
+			: [],
 		entryDate: entryDate.value,
 	})
 }
@@ -127,15 +199,15 @@ function submit() {
 
 		<div class="grid gap-3 sm:grid-cols-2">
 			<label class="block space-y-1.5 text-sm font-semibold">
-				<span>Тривалість, хвилини</span>
+				<span>{{ exerciseDetailsVisible ? 'Загальна тривалість, хвилини' : 'Тривалість, хвилини' }}</span>
 				<Input
 					v-model="durationMinutes"
 					type="number"
 					min="1"
 					max="600"
 					:step="1"
-					:required="kind !== 'walk'"
-					placeholder="Необов’язково"
+					:required="durationRequired"
+					:placeholder="exerciseDetailsVisible ? 'Сума часу вправ' : 'Необов’язково'"
 				/>
 			</label>
 			<label class="block space-y-1.5 text-sm font-semibold">
@@ -143,11 +215,14 @@ function submit() {
 				<Input v-model="entryDate" type="date" :max="getLocalDate()" required />
 			</label>
 		</div>
-		<p v-if="kind !== 'walk'" class="-mt-3 text-xs leading-5 text-muted-foreground">
-			Тривалість і суб’єктивна оцінка допомагають описати активність. Це не медичний показник.
+		<p v-if="exerciseDetailsVisible" class="-mt-3 text-xs leading-5 text-muted-foreground">
+			Якщо не вкажете загальний час, підсумуємо тривалість заповнених вправ нижче.
 		</p>
-		<p v-if="durationMinutes !== '' && !durationValid" class="text-sm text-destructive">
-			{{ kind === 'walk' ? 'Тривалість має бути цілим числом від 1 до 600 хвилин.' : 'Вкажіть тривалість від 1 до 600 хвилин.' }}
+		<p v-if="kind !== 'walk'" class="-mt-3 text-xs leading-5 text-muted-foreground">
+			Суб’єктивна оцінка допомагає описати активність. Це не медичний показник.
+		</p>
+		<p v-if="!durationValid && durationMinutes !== ''" class="text-sm text-destructive">
+			{{ kind === 'walk' ? 'Тривалість має бути цілим числом від 1 до 600 хвилин.' : 'Загальна тривалість має бути цілим числом від 1 до 600 хвилин.' }}
 		</p>
 		<fieldset v-if="kind !== 'walk'" class="space-y-2">
 			<legend class="text-sm font-semibold">Наскільки інтенсивно?</legend>
@@ -166,6 +241,70 @@ function submit() {
 				</button>
 			</div>
 		</fieldset>
+		<details v-if="exerciseDetailsVisible" class="rounded-2xl border border-border bg-white">
+			<summary class="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+				Додати вправи та час — за бажанням
+			</summary>
+			<div class="space-y-3 px-4 pb-4">
+				<p class="text-xs leading-5 text-muted-foreground">
+					Наприклад, можна записати окремі практики й тривалість кожної.
+				</p>
+				<div
+					v-for="(exercise, index) in exercises"
+					:key="exercise.id"
+					class="space-y-2 rounded-xl border border-border/80 p-3"
+				>
+					<div class="flex items-center justify-between gap-2">
+						<p class="text-sm font-semibold">Вправа {{ index + 1 }}</p>
+						<button
+							type="button"
+							class="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+							:aria-label="`Видалити вправу ${index + 1}`"
+							@click="removeExercise(exercise.id)"
+						>
+							Видалити
+						</button>
+					</div>
+					<div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+						<label class="block space-y-1 text-sm font-medium">
+							<span>Назва</span>
+							<Input
+								v-model="exercise.name"
+								type="text"
+								maxlength="80"
+								:aria-label="`Назва вправи ${index + 1}`"
+								placeholder="Наприклад, привітання сонцю"
+							/>
+						</label>
+						<label class="block space-y-1 text-sm font-medium">
+							<span>Хвилини</span>
+							<Input
+								v-model.number="exercise.durationMinutes"
+								type="number"
+								min="1"
+								max="600"
+								step="1"
+								:aria-label="`Тривалість вправи ${index + 1}, хвилини`"
+								placeholder="Хвилини"
+							/>
+						</label>
+					</div>
+				</div>
+				<p v-if="!exercisesValid" class="text-sm text-destructive">
+					Заповніть назву та тривалість від 1 до 600 хвилин або видаліть порожній рядок.
+				</p>
+				<button
+					type="button"
+					class="min-h-11 rounded-full border border-border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+					@click="addExercise"
+				>
+					+ Додати вправу
+				</button>
+			</div>
+		</details>
+		<p v-if="saveGuidance" role="status" class="rounded-xl bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+			{{ saveGuidance }}
+		</p>
 		<Button type="submit" class="min-h-12 w-full" :disabled="props.pending || !formValid">
 			{{ props.pending ? 'Зберігаю…' : `Записати: ${selectedKindLabel}` }}
 		</Button>

@@ -122,6 +122,7 @@ describe('insertActivityLog', () => {
 			level: null,
 			durationMinutes: null,
 			measurement: { type: 'steps', value: 6200 },
+			exercises: [],
 			entryDate: '2026-12-01',
 			recordedAt: '2026-12-01T10:00:00.000Z',
 			idempotencyKey: 'activity-submission-1',
@@ -147,6 +148,7 @@ describe('insertActivityLog', () => {
 			level: null,
 			durationMinutes: 40,
 			measurement: { type: 'distanceKm', value: 3.5 },
+			exercises: [],
 			entryDate: '2026-12-01',
 			recordedAt: '2026-12-01T10:00:00.000Z',
 			idempotencyKey: 'activity-distance-1',
@@ -158,6 +160,34 @@ describe('insertActivityLog', () => {
 				steps: null,
 				distanceKm: 3.5,
 				durationMinutes: 40,
+			},
+		})
+	})
+
+	it('stores optional exercise details for yoga', async () => {
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+		const result = await insertActivityLog(createSupabase(fetcher), 'user-1', {
+			kind: 'yoga',
+			level: 2,
+			durationMinutes: 45,
+			measurement: null,
+			exercises: [
+				{ name: 'Привітання сонцю', durationMinutes: 15 },
+				{ name: 'Дихальна практика', durationMinutes: 10 },
+			],
+			entryDate: '2026-12-01',
+			recordedAt: '2026-12-01T10:00:00.000Z',
+			idempotencyKey: 'activity-yoga-1',
+		})
+
+		expect(result).toEqual({ ok: true, data: null })
+		expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toMatchObject({
+			details: {
+				exercises: [
+					{ name: 'Привітання сонцю', durationMinutes: 15 },
+					{ name: 'Дихальна практика', durationMinutes: 10 },
+				],
 			},
 		})
 	})

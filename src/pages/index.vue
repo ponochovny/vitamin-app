@@ -519,7 +519,7 @@ import ProductInfoDialog from '~/src/features/dashboard/ProductInfoDialog.vue'
 import DrinkIrritantDialog from '~/src/features/dashboard/DrinkIrritantDialog.vue'
 import SleepCheckIn from '~/src/features/dashboard/SleepCheckIn.vue'
 import type { SleepEntryValue } from '~/src/features/dashboard/sleep'
-import type { ActivitySubmission } from '~/src/features/dashboard/activity'
+import { summarizeActivityExercises, type ActivitySubmission } from '~/src/features/dashboard/activity'
 import {
 	FOOD_MACRO_KEYS,
 	foodUnitLabel,
@@ -754,6 +754,7 @@ const records = computed<DiaryRecord[]>(() =>
 			const duration = typeof details?.durationMinutes === 'number' ? details.durationMinutes : null
 			const steps = typeof details?.steps === 'number' ? details.steps : null
 			const distanceKm = typeof details?.distanceKm === 'number' ? details.distanceKm : null
+			const exerciseSummary = summarizeActivityExercises(details?.exercises)
 			return {
 				id: activity.id,
 				kind: 'activity' as const,
@@ -763,6 +764,7 @@ const records = computed<DiaryRecord[]>(() =>
 					distanceKm !== null ? `${formatNumber(distanceKm)} км` : null,
 					duration !== null ? `${formatNumber(duration)} хв` : null,
 					activity.level !== null ? `Навантаження ${activity.level}/5` : null,
+					exerciseSummary,
 				]
 					.filter(Boolean)
 					.join(' · '),
@@ -1306,6 +1308,14 @@ async function logActivity(entry: ActivitySubmission) {
 	if (!id || savePending.value) return
 	const submittedFormSessionId = quickLogFormSessionId
 	const pending = pendingActivitySubmission
+	const sameExercises =
+		pending !== null &&
+		pending.entry.exercises.length === entry.exercises.length &&
+		pending.entry.exercises.every(
+			(exercise, index) =>
+				exercise.name === entry.exercises[index]?.name &&
+				exercise.durationMinutes === entry.exercises[index]?.durationMinutes,
+		)
 	const retryingSameSubmission =
 		pending?.userId === id &&
 		pending.formSessionId === submittedFormSessionId &&
@@ -1314,6 +1324,7 @@ async function logActivity(entry: ActivitySubmission) {
 		pending.entry.durationMinutes === entry.durationMinutes &&
 		pending.entry.measurement?.type === entry.measurement?.type &&
 		pending.entry.measurement?.value === entry.measurement?.value &&
+		sameExercises &&
 		pending.entry.entryDate === entry.entryDate
 	const idempotencyKey = retryingSameSubmission
 		? pending.idempotencyKey
