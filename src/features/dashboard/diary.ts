@@ -139,9 +139,11 @@ export function getApproximatePortionQuantities(
 	referenceQuantity: number,
 	unit: 'g' | 'ml' | 'piece',
 ): number[] {
-	if (unit === 'piece') return [1, 2]
+	if (unit === 'piece') return [1, 2, 3, 4]
 	if (!Number.isFinite(referenceQuantity) || referenceQuantity <= 0) return []
-	return [0.5, 1, 1.5].map((factor) => referenceQuantity * factor)
+	return [0.5, 1, 1.5, 2, 3, 4].map(
+		(factor) => referenceQuantity * factor,
+	)
 }
 
 export type OptionalNutritionResult =

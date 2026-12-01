@@ -52,9 +52,13 @@ describe('diary helpers', () => {
 	})
 
 	it('offers approximate portions relative to the reference quantity or piece count', () => {
-		expect(getApproximatePortionQuantities(100, 'g')).toEqual([50, 100, 150])
-		expect(getApproximatePortionQuantities(250, 'ml')).toEqual([125, 250, 375])
-		expect(getApproximatePortionQuantities(100, 'piece')).toEqual([1, 2])
+		expect(getApproximatePortionQuantities(100, 'g')).toEqual([
+			50, 100, 150, 200, 300, 400,
+		])
+		expect(getApproximatePortionQuantities(250, 'ml')).toEqual([
+			125, 250, 375, 500, 750, 1000,
+		])
+		expect(getApproximatePortionQuantities(100, 'piece')).toEqual([1, 2, 3, 4])
 		expect(getApproximatePortionQuantities(0, 'g')).toEqual([])
 	})
 

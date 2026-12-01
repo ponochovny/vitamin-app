@@ -29,7 +29,7 @@
 		</header>
 
 		<Dialog v-model:open="quickLogOpen">
-			<DialogContent class="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+			<DialogContent class="max-h-[85dvh] overflow-x-hidden overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Додати запис</DialogTitle>
 					<DialogDescription
@@ -41,6 +41,7 @@
 					:key="quickLogFormVersion"
 					:products="products"
 					:recent-foods="recentFoods"
+					:recent-drinks="recentDrinks"
 					:drink-types="drinkTypes"
 					:pending="savePending"
 					:request-error="quickLogRequestError"
@@ -632,6 +633,7 @@ import {
 	fetchDashboardTargets,
 	fetchDashboardWellbeing,
 	fetchRecentFoods,
+	fetchRecentDrinks,
 	type DashboardDrinkLog as DrinkLog,
 	type DashboardFoodLog as FoodLog,
 	type DashboardProduct as Product,
@@ -668,11 +670,13 @@ import {
 	type FoodProductInfo,
 } from '~/src/features/dashboard/foodProduct'
 import type { DiaryRecord } from '~/src/features/dashboard/diaryRecord'
-import type {
-	DrinkLogSubmission,
-	DrinkTypeProfile,
+import {
+	type DrinkLogSubmission,
+	type DrinkTypeProfile,
+	getRecentDrinkPresets,
+	normalizeDrinkTypeName,
+	type RecentDrinkPreset,
 } from '~/src/features/dashboard/drinkType'
-import { normalizeDrinkTypeName } from '~/src/features/dashboard/drinkType'
 import { parseProductIrritant } from '~/src/entities/product/irritant'
 import {
 	normalizeMoodPeriodSettings,
@@ -735,6 +739,7 @@ const error = shallowRef('')
 const notice = shallowRef('')
 const products = shallowRef<Product[]>([])
 const recentFoods = shallowRef<RecentFood[]>([])
+const recentDrinks = shallowRef<RecentDrinkPreset[]>([])
 const foodLogs = shallowRef<FoodLog[]>([])
 const selectedFoodSuggestionId = shallowRef<string | null>(null)
 const drinkLogs = shallowRef<DrinkLog[]>([])
@@ -1120,6 +1125,7 @@ async function loadDashboard(id: string, force = false) {
 		loadProducts(id),
 		loadDrinkTypes(id),
 		loadRecentFoods(id, generation),
+		loadRecentDrinks(id, generation),
 		loadDayEntries(id),
 		loadTargets(id),
 		loadWellbeing(id),
@@ -1142,6 +1148,7 @@ function refreshDashboard() {
 function restoreDashboardSnapshot(cached: DashboardSnapshot) {
 	products.value = cached.products
 	recentFoods.value = cached.recentFoods ?? []
+	recentDrinks.value = cached.recentDrinks ?? []
 	foodLogs.value = cached.foodLogs
 	drinkLogs.value = cached.drinkLogs
 	drinkTypes.value = cached.drinkTypes ?? []
@@ -1156,6 +1163,7 @@ function cacheDashboardSnapshot(id: string) {
 	dashboardCache.set(id, getLocalDate(), {
 		products: [...products.value],
 		recentFoods: [...recentFoods.value],
+		recentDrinks: [...recentDrinks.value],
 		foodLogs: [...foodLogs.value],
 		drinkLogs: [...drinkLogs.value],
 		drinkTypes: [...drinkTypes.value],
@@ -1201,6 +1209,27 @@ async function loadRecentFoods(
 	}
 
 	recentFoods.value = result.data
+	return null
+}
+
+async function loadRecentDrinks(
+	id: string,
+	generation: number,
+): Promise<string | null> {
+	const activeAccountId = userId.value
+	if (activeAccountId !== id) return null
+
+	const result = await fetchRecentDrinks(supabase, id)
+	if (!result.ok) return result.error
+	if (
+		activeAccountId !== userId.value ||
+		activeAccountId !== id ||
+		generation !== dashboardLoadGeneration
+	) {
+		return null
+	}
+
+	recentDrinks.value = result.data
 	return null
 }
 
@@ -1453,68 +1482,73 @@ async function logDrink(
 			return
 		}
 
-		let savedType: DrinkTypeProfile
-		if (entry.drinkTypeId) {
-			const selectedType = drinkTypes.value.find(
-				(type) => type.id === entry.drinkTypeId && type.kind === entry.kind,
-			)
-			if (!selectedType) {
-				savePending.value = false
-				error.value = 'Цей вид напою вже недоступний. Оновіть сторінку та спробуйте ще раз.'
-				return
-			}
-			const result = await persistDrinkType(supabase, id, {
-				id: selectedType.id,
-				kind: entry.kind,
-				name: normalizedName.name,
-				irritant: annotation.value,
-			})
-			if (!result.ok) {
-				savePending.value = false
-				error.value = 'Не вдалося зберегти помітку для напою.'
-				return
-			}
-			savedType = result.data
+		if (entry.kind === 'other' && !entry.drinkTypeId) {
+			drinkName = normalizedName.name
 		} else {
-			if (
-				drinkTypes.value.some(
-					(type) =>
-						normalizeDrinkTypeName(type.name).nameKey === normalizedName.nameKey,
+			let savedType: DrinkTypeProfile
+			if (entry.drinkTypeId) {
+				const selectedType = drinkTypes.value.find(
+					(type) => type.id === entry.drinkTypeId && type.kind === entry.kind,
 				)
-			) {
-				savePending.value = false
-				error.value = 'Цей вид уже є у списку. Оберіть його та змініть помітку.'
-				return
+				if (!selectedType) {
+					savePending.value = false
+					error.value =
+						'Цей вид напою вже недоступний. Оновіть сторінку та спробуйте ще раз.'
+					return
+				}
+				const result = await persistDrinkType(supabase, id, {
+					id: selectedType.id,
+					kind: entry.kind,
+					name: normalizedName.name,
+					irritant: annotation.value,
+				})
+				if (!result.ok) {
+					savePending.value = false
+					error.value = 'Не вдалося зберегти помітку для напою.'
+					return
+				}
+				savedType = result.data
+			} else {
+				if (
+					drinkTypes.value.some(
+						(type) =>
+							normalizeDrinkTypeName(type.name).nameKey === normalizedName.nameKey,
+					)
+				) {
+					savePending.value = false
+					error.value = 'Цей вид уже є у списку. Оберіть його та змініть помітку.'
+					return
+				}
+				const result = await persistDrinkType(supabase, id, {
+					id: null,
+					kind: entry.kind,
+					name: normalizedName.name,
+					irritant: annotation.value,
+				})
+				if (!result.ok) {
+					savePending.value = false
+					error.value = 'Не вдалося зберегти вид напою. Перевірте з’єднання та спробуйте ще раз.'
+					return
+				}
+				savedType = result.data
 			}
-			const result = await persistDrinkType(supabase, id, {
-				id: null,
-				kind: entry.kind,
-				name: normalizedName.name,
-				irritant: annotation.value,
-			})
-			if (!result.ok) {
-				savePending.value = false
-				error.value = 'Не вдалося зберегти вид напою. Перевірте з’єднання та спробуйте ще раз.'
-				return
-			}
-			savedType = result.data
-		}
 
-		drinkTypesLoadGeneration += 1
-		drinkTypes.value = [
-			...drinkTypes.value.filter((type) => type.id !== savedType.id),
-			savedType,
-		]
-		drinkLogs.value = drinkLogs.value.map((drink) =>
-			drink.drink_type_id === savedType.id
-				? { ...drink, drink_type: savedType }
-				: drink,
-		)
-		drinkTypeId = savedType.id
-		drinkName = savedType.name
-		onTypeSaved?.(savedType.id)
-		invalidateDashboardCache(id)
-		invalidateHistoryCache(id)
+			drinkTypesLoadGeneration += 1
+			drinkTypes.value = [
+				...drinkTypes.value.filter((type) => type.id !== savedType.id),
+				savedType,
+			]
+			drinkLogs.value = drinkLogs.value.map((drink) =>
+				drink.drink_type_id === savedType.id
+					? { ...drink, drink_type: savedType }
+					: drink,
+			)
+			drinkTypeId = savedType.id
+			drinkName = savedType.name
+			onTypeSaved?.(savedType.id)
+			invalidateDashboardCache(id)
+			invalidateHistoryCache(id)
+		}
 	}
 
 	const result = await insertDrinkLog(supabase, id, {
@@ -1533,6 +1567,15 @@ async function logDrink(
 		return
 	}
 
+	recentDrinks.value = getRecentDrinkPresets([
+		{
+			kind: entry.kind,
+			volumeMl: entry.volumeMl,
+			drinkTypeId,
+			name: drinkName,
+		},
+		...recentDrinks.value,
+	])
 	invalidateHistoryCache(id)
 	notice.value = `${drinkName ?? drinkKindLabel(entry.kind)} додано до щоденника.`
 	await refreshDay(id)
@@ -1679,7 +1722,14 @@ function waterSurfacePath(percent: number) {
 
 function drinkKindLabel(kind: string) {
 	return (
-		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', milk: 'Молоко', other: 'Напій' }[kind] ??
+		{
+			water: 'Вода',
+			coffee: 'Кава',
+			tea: 'Чай',
+			milk: 'Молоко',
+			alcohol: 'Алкоголь',
+			other: 'Напій',
+		}[kind] ??
 		'Напій'
 	)
 }

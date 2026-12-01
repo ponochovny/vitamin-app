@@ -20,7 +20,11 @@ import {
 	type DailyTargets,
 	type TargetPreset,
 } from '../targets'
-import type { DrinkTypeProfile } from '../drinkType'
+import {
+	getRecentDrinkPresets,
+	type DrinkTypeProfile,
+	type RecentDrinkPreset,
+} from '../drinkType'
 
 export interface DashboardProduct extends FoodProductInfo {
 	idempotencyKey?: string
@@ -66,6 +70,7 @@ export interface DashboardSnapshot {
 	cachedAt: number
 	products: DashboardProduct[]
 	recentFoods: RecentFood[]
+	recentDrinks: RecentDrinkPreset[]
 	foodLogs: DashboardFoodLog[]
 	drinkLogs: DashboardDrinkLog[]
 	drinkTypes: DrinkTypeProfile[]
@@ -301,6 +306,30 @@ export async function fetchRecentFoods(
 			entry.productId
 				? [{ productId: entry.productId, quantity: entry.quantity }]
 				: [],
+		),
+	)
+}
+
+export async function fetchRecentDrinks(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+): Promise<DashboardDataResult<RecentDrinkPreset[]>> {
+	const { data, error } = await supabase
+		.from('drinks')
+		.select('kind, volume_ml, drink_type_id, drink_name')
+		.eq('user_id', userId)
+		.order('created_at', { ascending: false })
+		.limit(30)
+	if (error) return failure('Не вдалося завантажити нещодавні напої.')
+
+	return success(
+		getRecentDrinkPresets(
+			(data ?? []).map((entry) => ({
+				kind: entry.kind,
+				volumeMl: Number(entry.volume_ml),
+				drinkTypeId: entry.drink_type_id,
+				name: entry.drink_name,
+			})),
 		),
 	)
 }

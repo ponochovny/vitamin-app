@@ -1,6 +1,8 @@
 const VISUAL_USER_ID = '00000000-0000-4000-8000-000000000001'
 const PRODUCT_ID = '00000000-0000-4000-8000-000000000002'
 const LOG_ID = '00000000-0000-4000-8000-000000000003'
+const LATTE_TYPE_ID = '00000000-0000-4000-8000-000000000005'
+const LATTE_DRINK_ID = '00000000-0000-4000-8000-000000000006'
 
 interface FixtureRow {
 	[key: string]: unknown
@@ -110,8 +112,26 @@ function rowsForTable(table: string): FixtureRow[] {
 			recorded_at: timestamp,
 			entry_date: date,
 		}],
-		drinks: [],
-		user_drink_types: [],
+		drinks: [{
+			id: LATTE_DRINK_ID,
+			user_id: VISUAL_USER_ID,
+			kind: 'coffee',
+			volume_ml: 300,
+			drink_type_id: LATTE_TYPE_ID,
+			drink_name: 'Лате',
+			created_at: timestamp,
+			recorded_at: timestamp,
+			entry_date: '2000-01-01',
+		}],
+		user_drink_types: [{
+			id: LATTE_TYPE_ID,
+			user_id: VISUAL_USER_ID,
+			kind: 'coffee',
+			name: 'Лате',
+			irritant_ingredient: null,
+			irritant_reason: null,
+			created_at: timestamp,
+		}],
 		reaction_observations: [],
 		push_subscriptions: [],
 	}

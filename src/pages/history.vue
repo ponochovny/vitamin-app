@@ -1332,7 +1332,14 @@ function relativeDayLabel(date: string) {
 
 function drinkKindLabel(kind: string) {
 	return (
-		{ water: 'Вода', coffee: 'Кава', tea: 'Чай', milk: 'Молоко', other: 'Напій' }[kind] ??
+		{
+			water: 'Вода',
+			coffee: 'Кава',
+			tea: 'Чай',
+			milk: 'Молоко',
+			alcohol: 'Алкоголь',
+			other: 'Напій',
+		}[kind] ??
 		'Напій'
 	)
 }

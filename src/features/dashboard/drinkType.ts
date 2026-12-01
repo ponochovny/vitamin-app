@@ -1,7 +1,15 @@
 import type { ProductIrritant } from '~/src/entities/product/irritant'
 
-export type DrinkKind = 'water' | 'coffee' | 'tea' | 'milk' | 'other'
+export type SelectableDrinkKind = 'water' | 'coffee' | 'tea' | 'milk' | 'alcohol'
+export type DrinkKind = SelectableDrinkKind | 'other'
 export type MarkableDrinkKind = Exclude<DrinkKind, 'water'>
+
+export interface RecentDrinkPreset {
+	kind: DrinkKind
+	volumeMl: number
+	drinkTypeId: string | null
+	name: string | null
+}
 
 export interface DrinkTypeDetails {
 	kind: MarkableDrinkKind
@@ -15,7 +23,47 @@ export interface DrinkTypeProfile extends DrinkTypeDetails {
 }
 
 export function isMarkableDrinkKind(value: string): value is MarkableDrinkKind {
-	return value === 'coffee' || value === 'tea' || value === 'milk' || value === 'other'
+	return value === 'coffee'
+		|| value === 'tea'
+		|| value === 'milk'
+		|| value === 'alcohol'
+		|| value === 'other'
+}
+
+export function getRecentDrinkPresets(
+	entries: ReadonlyArray<{
+		kind: string
+		volumeMl: number
+		drinkTypeId: string | null
+		name: string | null
+	}>,
+): RecentDrinkPreset[] {
+	const presets: RecentDrinkPreset[] = []
+	const seen = new Set<string>()
+
+	for (const entry of entries) {
+		if (!isDrinkKind(entry.kind) || !Number.isFinite(entry.volumeMl) || entry.volumeMl <= 0) {
+			continue
+		}
+
+		const normalizedName = entry.name?.trim() || null
+		if (entry.kind === 'other' && !entry.drinkTypeId && !normalizedName) continue
+		const identity = entry.drinkTypeId
+			?? normalizedName?.toLocaleLowerCase('uk-UA')
+			?? ''
+		const key = `${entry.kind}:${identity}:${entry.volumeMl}`
+		if (seen.has(key)) continue
+		seen.add(key)
+		presets.push({
+			kind: entry.kind,
+			volumeMl: entry.volumeMl,
+			drinkTypeId: entry.drinkTypeId,
+			name: normalizedName,
+		})
+		if (presets.length === 6) break
+	}
+
+	return presets
 }
 
 export interface DrinkLogSubmission {
@@ -55,4 +103,8 @@ export function normalizeDrinkTypeName(value: string) {
 		name,
 		nameKey: name.toLocaleLowerCase('uk-UA'),
 	}
+}
+
+function isDrinkKind(value: string): value is DrinkKind {
+	return value === 'water' || isMarkableDrinkKind(value)
 }

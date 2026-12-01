@@ -21,9 +21,78 @@ test('visual mode displays authenticated pages with fixture data', async ({ page
 
 	await page.getByRole('link', { name: 'Журнал' }).click()
 	await expect(page.getByRole('heading', { name: 'Журнал' })).toBeVisible()
-	await page.getByRole('button', { name: /1 запис/ }).click()
+	await page.getByRole('button', { name: /Сьогодні/ }).click()
 	await expect(page.getByText('Вівсянка з яблуком')).toBeVisible()
 
 	await page.getByRole('link', { name: 'Сьогодні' }).click()
 	await expect(page.getByRole('button', { name: 'Додати запис' })).toBeVisible()
+})
+
+test('food quantity switches between approximate portions and manual entry', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto('/')
+	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+	await page.getByRole('button', { name: 'Додати запис' }).click()
+
+	const dialog = page.getByRole('dialog')
+	await dialog.getByRole('button', { name: 'Вівсянка з яблуком · 50 г' }).click()
+	await expect(
+		dialog.getByRole('group', { name: 'Приблизний розмір порції' }),
+	).toBeVisible()
+	const quantityInput = dialog.getByRole('spinbutton', { name: 'Кількість, г' })
+	await expect(quantityInput).not.toBeVisible()
+
+	await dialog.getByRole('button', { name: 'Ввести вручну' }).click()
+	await expect(quantityInput).toHaveValue('50')
+	await quantityInput.fill('75')
+	await dialog.getByRole('button', { name: 'Повернутися до порцій' }).click()
+	await expect(quantityInput).not.toBeVisible()
+	await expect(dialog.getByText('Власне значення · 75 г')).toBeVisible()
+
+	await dialog.getByRole('button', { name: '100 г', exact: true }).click()
+	await expect(dialog.getByText('Власне значення · 75 г')).not.toBeVisible()
+})
+
+test('quick drink logging requires confirmation and only customizes alcohol types', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto('/')
+	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+	await page.getByRole('button', { name: 'Додати запис' }).click()
+	await page.getByRole('button', { name: /^Напій/ }).click()
+
+	const dialog = page.getByRole('dialog')
+	const recentDrinks = page.getByRole('group', { name: 'Нещодавно записані напої' })
+	await expect(dialog).toHaveCSS('overflow-x', 'hidden')
+	await expect
+		.poll(() => dialog.evaluate(element => element.scrollWidth <= element.clientWidth))
+		.toBe(true)
+	await expect(recentDrinks).toHaveCSS('overflow-x', 'auto')
+	await expect(recentDrinks).toHaveCSS('overscroll-behavior-x', 'contain')
+	await expect
+		.poll(() => recentDrinks.evaluate(element => element.scrollWidth > element.clientWidth))
+		.toBe(true)
+	const latte = recentDrinks.getByRole('button', { name: 'Обрати Лате, 300 мл' })
+	await expect(latte).toBeVisible()
+	await latte.click()
+	await expect(latte).toHaveAttribute('aria-pressed', 'true')
+	await expect(page.getByRole('button', { name: 'Записати Лате · 300 мл' })).toBeEnabled()
+	await expect(page.getByText('Лате додано до щоденника.')).not.toBeVisible()
+	await page.getByRole('button', { name: 'Записати Лате · 300 мл' }).click()
+	await expect(page.getByText('Лате додано до щоденника.')).toBeVisible()
+
+	await page.keyboard.press('Escape')
+	await page.getByRole('button', { name: 'Додати запис' }).click()
+	await page.getByRole('button', { name: /^Напій/ }).click()
+	await page.getByRole('button', { name: 'Обрати напій' }).click()
+	await expect(page.getByRole('button', { name: 'Інше', exact: true })).toHaveCount(0)
+	await page.getByRole('button', { name: 'Кава', exact: true }).click()
+	await expect(page.getByRole('button', { name: 'Новий вид' })).toHaveCount(0)
+	await page.getByRole('button', { name: 'Алкоголь', exact: true }).click()
+	await page.getByRole('button', { name: 'Новий вид' }).click()
+	await page.getByRole('textbox', { name: 'Назва виду алкоголю' }).fill('Пиво')
+	await expect(page.getByRole('button', { name: 'Записати Пиво' })).toBeVisible()
+	await page.getByRole('button', { name: /500 мл/ }).click()
+	await expect(
+		page.getByRole('spinbutton', { name: 'Або введіть об’єм вручну, мл' }),
+	).toHaveValue('500')
 })

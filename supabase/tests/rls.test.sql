@@ -1,6 +1,6 @@
 begin;
 
-select plan(27);
+select plan(28);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -89,6 +89,12 @@ select is((select count(*)::int from public.meal_reminder_settings), 1, 'users o
 select is((select count(*)::int from public.push_subscriptions), 1, 'users only see their own push subscriptions');
 select is((select count(*)::int from public.user_drink_types), 1, 'users only see their own drink types');
 select is((select count(*)::int from public.reaction_observations), 1, 'observations are limited to owned food logs');
+
+select lives_ok(
+	$$insert into public.user_drink_types (user_id, kind, name)
+	  values ('10000000-0000-4000-8000-000000000001', 'alcohol', 'Wine')$$,
+	'users can add custom alcohol types'
+);
 
 select throws_ok(
 	$$insert into public.profiles (id)

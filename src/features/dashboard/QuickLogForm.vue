@@ -8,6 +8,16 @@ import {
 	watch,
 } from 'vue'
 import {
+	BottleWine,
+	Coffee,
+	CupSoda,
+	GlassWater,
+	Leaf,
+	Milk,
+	Plus,
+	Wine,
+} from '@lucide/vue'
+import {
 	filterProducts,
 	getApproximatePortionQuantities,
 	parseOptionalNutrition,
@@ -16,7 +26,9 @@ import {
 	isDrinkDraftUnchanged,
 	normalizeDrinkTypeName,
 	type DrinkKind,
+	type SelectableDrinkKind,
 	type DrinkDraftSnapshot,
+	type RecentDrinkPreset,
 	type DrinkTypeProfile,
 } from './drinkType'
 import {
@@ -64,6 +76,7 @@ type ProductUnit = 'g' | 'ml' | 'piece'
 const props = defineProps<{
 	products: Product[]
 	recentFoods: Array<{ productId: string; quantity: number }>
+	recentDrinks: RecentDrinkPreset[]
 	drinkTypes: DrinkTypeProfile[]
 	pending: boolean
 	requestError: string
@@ -107,6 +120,7 @@ const creatingProduct = shallowRef(false)
 const productId = shallowRef('')
 const productSearch = shallowRef('')
 const quantity = shallowRef<number | ''>('')
+const manualQuantity = shallowRef(false)
 const newProductName = shallowRef('')
 const newProductUnit = shallowRef<ProductUnit>('piece')
 const newProductQuantity = shallowRef<number | ''>(1)
@@ -141,18 +155,39 @@ const newProductForm = useTemplateRef<HTMLFormElement>('newProductForm')
 const addProductButtonContainer = useTemplateRef<HTMLDivElement>(
 	'addProductButtonContainer',
 )
-const drinkKind = shallowRef<'water' | 'coffee' | 'tea' | 'milk' | 'other'>(
-	'water',
+const initialDrinkKind =
+	props.recentDrinks.find(
+		(preset): preset is RecentDrinkPreset & { kind: SelectableDrinkKind } =>
+			preset.kind !== 'other',
+	)?.kind ?? 'water'
+const drinkKind = shallowRef<SelectableDrinkKind>(initialDrinkKind)
+const drinkFlow = shallowRef<'recent' | 'custom'>(
+	props.recentDrinks.length ? 'recent' : 'custom',
 )
+const selectedRecentDrinkKey = shallowRef<string | null>(null)
+const drinkSelectionInitialized = shallowRef(false)
 const drinkTypeId = shallowRef('')
 const drinkTypeName = shallowRef('')
+const creatingDrinkType = shallowRef(false)
 const irritantMarked = shallowRef(false)
 const irritantIngredient = shallowRef('')
 const irritantReason = shallowRef('')
 const drinkDraftRevision = shallowRef(0)
 const drinkError = shallowRef('')
-const volumePreset = shallowRef('300')
 const volumeMl = shallowRef<number | ''>(300)
+const drinkKindOptions = [
+	{ value: 'water', label: 'Вода', icon: GlassWater },
+	{ value: 'coffee', label: 'Кава', icon: Coffee },
+	{ value: 'tea', label: 'Чай', icon: Leaf },
+	{ value: 'milk', label: 'Молоко', icon: Milk },
+	{ value: 'alcohol', label: 'Алкоголь', icon: Wine },
+] as const
+const drinkVolumePresets = [
+	{ value: 300, label: 'Склянка', icon: GlassWater },
+	{ value: 500, label: 'Пляшка', icon: BottleWine },
+	{ value: 1500, label: 'Пляшка', icon: BottleWine },
+	{ value: 2000, label: 'Пляшка', icon: BottleWine },
+] as const
 
 const selectedProduct = computed(() =>
 	props.products.find((product) => product.id === productId.value),
@@ -166,6 +201,10 @@ const selectedProductPortions = computed(() => {
 			)
 		: []
 })
+const quantityIsCustom = computed(() =>
+	Number(quantity.value) > 0
+	&& !selectedProductPortions.value.includes(Number(quantity.value)),
+)
 const matchingProducts = computed(() => {
 	return filterProducts(props.products, productSearch.value)
 })
@@ -186,6 +225,10 @@ const newProductPortions = computed(() =>
 		newProductReferenceQuantity.value,
 		newProductUnit.value,
 	),
+)
+const newProductQuantityIsCustom = computed(() =>
+	Number(newProductQuantity.value) > 0
+	&& !newProductPortions.value.includes(Number(newProductQuantity.value)),
 )
 const preview = computed(() => {
 	if (
@@ -210,17 +253,75 @@ const drinkLabel = computed(
 			coffee: 'каву',
 			tea: 'чай',
 			milk: 'молоко',
+			alcohol: 'алкоголь',
 			other: 'напій',
 		})[drinkKind.value],
 )
 const drinkTypesForKind = computed(() =>
 	props.drinkTypes.filter((type) => type.kind === drinkKind.value),
 )
+const drinkTypeOptions = computed(() => {
+	if (drinkTypesForKind.value.length) return drinkTypesForKind.value
+	if (drinkKind.value === 'alcohol') return []
+	return [{
+		id: '',
+		kind: drinkKind.value,
+		name: defaultDrinkTypeName(drinkKind.value),
+		irritant_ingredient: null,
+		irritant_reason: null,
+	}]
+})
 const selectedDrinkType = computed(() =>
 	props.drinkTypes.find(
 		(type) => type.id === drinkTypeId.value && type.kind === drinkKind.value,
 	),
 )
+const selectedDrinkKindOption = computed(
+	() =>
+		drinkKindOptions.find((option) => option.value === drinkKind.value) ??
+		drinkKindOptions[0],
+)
+const recentDrinkCards = computed(() =>
+	props.recentDrinks.map((preset) => {
+		const type =
+			props.drinkTypes.find(
+				(item) => item.id === preset.drinkTypeId && item.kind === preset.kind,
+			) ??
+			props.drinkTypes.find(
+				(item) =>
+					item.kind === preset.kind &&
+					preset.name &&
+					normalizeDrinkTypeName(item.name).nameKey ===
+						normalizeDrinkTypeName(preset.name).nameKey,
+			)
+		const kindOption = drinkKindOptions.find(
+			(option) => option.value === preset.kind,
+		)
+		return {
+			...preset,
+			key: `${preset.kind}:${preset.drinkTypeId ?? preset.name ?? ''}:${preset.volumeMl}`,
+			title:
+				preset.kind === 'water'
+					? kindOption?.label ?? 'Вода'
+					: type?.name ?? preset.name ?? defaultDrinkTypeName(preset.kind),
+			icon: kindOption?.icon ?? CupSoda,
+		}
+	}),
+)
+const selectedRecentDrink = computed(() =>
+	recentDrinkCards.value.find(
+		(preset) => preset.key === selectedRecentDrinkKey.value,
+	),
+)
+const canSubmitDrink = computed(() => {
+	const selectedVolume = Number(volumeMl.value)
+	return Number.isFinite(selectedVolume)
+		&& selectedVolume > 0
+		&& (
+			drinkKind.value === 'water'
+			|| Boolean((selectedDrinkType.value?.name ?? drinkTypeName.value).trim())
+		)
+})
 
 function getDrinkDraftSnapshot(): DrinkDraftSnapshot {
 	return {
@@ -256,6 +357,10 @@ watch(
 		if (!products.some((product) => product.id === productId.value)) {
 			productId.value = firstProduct.id
 			quantity.value = firstProduct.quantity
+			manualQuantity.value = !getApproximatePortionQuantities(
+				firstProduct.quantity,
+				firstProduct.chars.unit ?? 'g',
+			).includes(firstProduct.quantity)
 		}
 	},
 	{ immediate: true },
@@ -269,6 +374,9 @@ watch(
 )
 
 watch(newProductUnit, (unit, previousUnit) => {
+	if (!newProductPortions.value.includes(Number(newProductQuantity.value))) {
+		manualQuantity.value = true
+	}
 	if (nutritionValueUnit.value === unit) return
 	if (nutritionValueUnit.value === previousUnit) {
 		clearNewProductNutrition()
@@ -284,6 +392,7 @@ watch(matchingProducts, (matches) => {
 	) {
 		productId.value = ''
 		quantity.value = ''
+		manualQuantity.value = false
 	}
 })
 
@@ -341,7 +450,12 @@ function selectProduct(id: string, recentQuantity?: number) {
 	const product = props.products.find((item) => item.id === id)
 	if (!product) return
 	productId.value = id
-	quantity.value = recentQuantity ?? product.quantity
+	const selectedQuantity = recentQuantity ?? product.quantity
+	quantity.value = selectedQuantity
+	manualQuantity.value = !getApproximatePortionQuantities(
+		product.quantity,
+		product.chars.unit ?? 'g',
+	).includes(selectedQuantity)
 	productSearch.value = ''
 }
 
@@ -354,6 +468,7 @@ async function startNewProduct() {
 	newProductName.value = productSearch.value.trim()
 	newProductUnit.value = 'piece'
 	newProductQuantity.value = 1
+	manualQuantity.value = false
 	clearNewProductNutrition()
 	newProductComposition.value = ''
 	packageSizeDraft.value = ''
@@ -383,9 +498,25 @@ async function cancelNewProduct() {
 	addProductButtonContainer.value?.querySelector('button')?.focus()
 }
 
-function applyVolumePreset() {
-	if (volumePreset.value !== 'custom')
-		volumeMl.value = Number(volumePreset.value)
+function selectMode(nextMode: 'food' | 'drink') {
+	mode.value = nextMode
+	if (nextMode !== 'drink') return
+	if (props.recentDrinks.length) {
+		drinkFlow.value = 'recent'
+		return
+	}
+	openCustomDrinkFlow()
+}
+
+function openCustomDrinkFlow() {
+	drinkFlow.value = 'custom'
+	if (drinkSelectionInitialized.value) return
+	selectDrinkKind(drinkKind.value)
+	drinkSelectionInitialized.value = true
+}
+
+function selectVolumePreset(volume: number) {
+	volumeMl.value = volume
 }
 
 async function analyzePlatePhoto(event: Event) {
@@ -554,20 +685,128 @@ function applyPlateSuggestion(dish: PlateDishSuggestion) {
 	})
 }
 
-function resetDrinkType() {
+function defaultDrinkTypeName(kind: DrinkKind) {
+	return {
+		water: '',
+		coffee: 'Кава',
+		tea: 'Чай',
+		milk: 'Молоко',
+		alcohol: '',
+		other: 'Інший напій',
+	}[kind]
+}
+
+function getDefaultDrinkType(kind: DrinkKind) {
+	const recentPreset = props.recentDrinks.find((preset) => preset.kind === kind)
+	return (
+		props.drinkTypes.find(
+			(item) => item.id === recentPreset?.drinkTypeId && item.kind === kind,
+		) ??
+		props.drinkTypes.find(
+			(item) =>
+				item.kind === kind &&
+				recentPreset?.name &&
+				normalizeDrinkTypeName(item.name).nameKey ===
+					normalizeDrinkTypeName(recentPreset.name).nameKey,
+		) ??
+		props.drinkTypes.find((item) => item.kind === kind)
+	)
+}
+
+function selectDrinkKind(kind: SelectableDrinkKind) {
+	drinkKind.value = kind
+	creatingDrinkType.value = false
+	drinkError.value = ''
+	const type = getDefaultDrinkType(kind)
+	drinkTypeId.value = type?.id ?? ''
+	drinkTypeName.value = type?.name ?? defaultDrinkTypeName(kind)
+	irritantMarked.value = false
+	irritantIngredient.value = ''
+	irritantReason.value = ''
+}
+
+function selectDrinkType(type: Pick<DrinkTypeProfile, 'id' | 'name'>) {
+	drinkTypeId.value = type.id
+	drinkTypeName.value = type.name
+	creatingDrinkType.value = false
+	drinkError.value = ''
+	if (!type.id) {
+		irritantMarked.value = false
+		irritantIngredient.value = ''
+		irritantReason.value = ''
+	}
+}
+
+function startNewDrinkType() {
+	if (drinkKind.value !== 'alcohol') return
 	drinkTypeId.value = ''
-	drinkTypeName.value =
-		drinkKind.value === 'coffee'
-			? 'Кава'
-			: drinkKind.value === 'tea'
-				? 'Чай'
-				: drinkKind.value === 'milk'
-					? 'Молоко'
-					: ''
+	drinkTypeName.value = ''
+	creatingDrinkType.value = true
 	irritantMarked.value = false
 	irritantIngredient.value = ''
 	irritantReason.value = ''
 	drinkError.value = ''
+}
+
+function cancelNewDrinkType() {
+	const type = getDefaultDrinkType(drinkKind.value)
+	creatingDrinkType.value = false
+	drinkTypeId.value = type?.id ?? ''
+	drinkTypeName.value = type?.name ?? defaultDrinkTypeName(drinkKind.value)
+	irritantMarked.value = false
+	irritantIngredient.value = ''
+	irritantReason.value = ''
+	drinkError.value = ''
+}
+
+function submitRecentDrink(preset: RecentDrinkPreset) {
+	const type =
+		props.drinkTypes.find(
+			(item) => item.id === preset.drinkTypeId && item.kind === preset.kind,
+		) ??
+		props.drinkTypes.find(
+			(item) =>
+				item.kind === preset.kind &&
+				preset.name &&
+				normalizeDrinkTypeName(item.name).nameKey ===
+					normalizeDrinkTypeName(preset.name).nameKey,
+		)
+	const name =
+		preset.kind === 'water'
+			? null
+			: type?.name ?? preset.name ?? defaultDrinkTypeName(preset.kind)
+	const irritant =
+		type?.irritant_ingredient && type.irritant_reason
+			? {
+					ingredient: type.irritant_ingredient,
+					reason: type.irritant_reason,
+				}
+			: null
+
+	drinkError.value = ''
+	emit('drink', {
+		kind: preset.kind,
+		volumeMl: preset.volumeMl,
+		drinkTypeId: type?.id ?? null,
+		name,
+		irritant: preset.kind === 'water' ? null : irritant,
+	})
+}
+
+function selectRecentDrink(preset: RecentDrinkPreset) {
+	selectedRecentDrinkKey.value =
+		`${preset.kind}:${preset.drinkTypeId ?? preset.name ?? ''}:${preset.volumeMl}`
+}
+
+function submitSelectedRecentDrink() {
+	const preset = selectedRecentDrink.value
+	if (preset) submitRecentDrink(preset)
+}
+
+function formatDrinkVolume(volumeMl: number) {
+	return volumeMl >= 1000
+		? `${formatNumber(volumeMl / 1000)} л`
+		: `${formatNumber(volumeMl)} мл`
 }
 
 function formatNumber(value: number) {
@@ -807,14 +1046,14 @@ function submitDrink() {
 </script>
 
 <template>
-	<section class="space-y-4" aria-label="Швидкий запис">
+	<section class="min-w-0 space-y-4" aria-label="Швидкий запис">
 		<div class="grid grid-cols-2 gap-2">
 			<button
 				type="button"
 				class="rounded-lg border p-3 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 				:class="mode === 'food' ? 'border-primary bg-muted' : ''"
 				:aria-pressed="mode === 'food'"
-				@click="mode = 'food'"
+				@click="selectMode('food')"
 			>
 				Їжа
 				<span class="mt-1 block text-xs font-normal text-muted-foreground"
@@ -826,7 +1065,7 @@ function submitDrink() {
 				class="rounded-lg border p-3 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 				:class="mode === 'drink' ? 'border-primary bg-muted' : ''"
 				:aria-pressed="mode === 'drink'"
-				@click="mode = 'drink'"
+				@click="selectMode('drink')"
 			>
 				Напій
 				<span class="mt-1 block text-xs font-normal text-muted-foreground"
@@ -1004,7 +1243,7 @@ function submitDrink() {
 						required
 					/>
 				</label>
-				<div class="grid grid-cols-2 gap-3">
+				<div class="grid grid-cols-1 gap-3">
 					<label class="block space-y-1 text-sm font-medium">
 						<span>Одиниця виміру</span>
 						<select
@@ -1016,43 +1255,72 @@ function submitDrink() {
 							<option value="ml">Мілілітрах</option>
 						</select>
 					</label>
-					<label class="block space-y-1 text-sm font-medium">
-						<span>З’їдено</span>
+				</div>
+				<div class="space-y-2 rounded-xl bg-muted/50 p-3">
+					<div class="flex items-center justify-between gap-3">
+						<div v-if="!manualQuantity">
+							<p class="text-sm font-semibold">Кількість</p>
+							<p class="text-xs text-muted-foreground">
+								{{ newProductUnitLabel }}
+							</p>
+						</div>
+						<button
+							type="button"
+							class="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+							@click="manualQuantity = !manualQuantity"
+						>
+							{{ manualQuantity ? 'Повернутися до порцій' : 'Ввести вручну' }}
+						</button>
+					</div>
+					<label
+						v-if="manualQuantity"
+						class="block space-y-1.5 text-sm font-medium"
+					>
+						<span>Кількість, {{ newProductUnitLabel }}</span>
 						<Input
 							v-model="newProductQuantity"
 							type="number"
 							min="0.1"
 							step="any"
 							required
+							class="min-h-11"
 						/>
 					</label>
-				</div>
-				<div class="space-y-2">
-					<p class="text-sm font-medium">Швидкий вибір порції · приблизно</p>
-					<div
-						class="flex flex-wrap gap-2"
-						role="group"
-						aria-label="Приблизний розмір порції"
-					>
-						<button
-							v-for="portion in newProductPortions"
-							:key="portion"
-							type="button"
-							class="min-h-11 rounded-full border border-border px-3 py-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-							:aria-pressed="Number(newProductQuantity) === portion"
-							@click="newProductQuantity = portion"
+					<template v-else>
+						<div
+							class="flex flex-wrap gap-2"
+							role="group"
+							aria-label="Приблизний розмір порції"
 						>
-							{{ formatNumber(portion) }} {{ newProductUnitLabel }}
-						</button>
-					</div>
-					<p class="text-xs text-muted-foreground">
-						{{
-							newProductUnit === 'piece'
-								? 'Оберіть 1 або 2 штуки.'
-								: `Варіанти розраховано від довідкових 100 ${newProductUnitLabel}.`
-						}}
-						Кількість можна змінити вручну.
-					</p>
+							<button
+								v-for="portion in newProductPortions"
+								:key="portion"
+								type="button"
+								class="min-h-11 rounded-full border border-border px-3 py-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+								:class="
+									Number(newProductQuantity) === portion
+										? 'border-primary bg-primary/10 text-primary'
+										: ''
+								"
+								:aria-pressed="Number(newProductQuantity) === portion"
+								@click="newProductQuantity = portion"
+							>
+								{{ formatNumber(portion) }} {{ newProductUnitLabel }}
+							</button>
+						</div>
+						<p
+							v-if="newProductQuantityIsCustom"
+							class="text-xs text-muted-foreground"
+						>
+							Власне значення ·
+							{{ formatNumber(Number(newProductQuantity)) }}
+							{{ newProductUnitLabel }}
+						</p>
+						<p v-else class="text-xs text-muted-foreground">
+							Варіанти від довідкових
+							{{ newProductReferenceQuantity }} {{ newProductUnitLabel }}.
+						</p>
+					</template>
 				</div>
 				<div class="space-y-2">
 					<Button
@@ -1309,43 +1577,74 @@ function submitDrink() {
 			>
 				Довідка та редагування продукту
 			</Button>
-			<label class="block space-y-1 text-sm font-medium">
-				<span
-					>Кількість,
-					{{ selectedProduct ? unitLabel(selectedProduct) : 'г' }}</span
-				>
-				<Input v-model="quantity" type="number" min="0.1" step="any" required />
-			</label>
-			<div v-if="selectedProductPortions.length" class="space-y-2">
-				<p class="text-sm font-medium">Швидкий вибір порції · приблизно</p>
-				<div
-					class="flex flex-wrap gap-2"
-					role="group"
-					aria-label="Приблизний розмір порції"
-				>
+			<div class="space-y-2 rounded-xl bg-muted/50 p-3">
+				<div class="flex items-center justify-between gap-3">
+					<div v-if="!manualQuantity && selectedProductPortions.length">
+						<p class="text-sm font-semibold">Кількість</p>
+						<p class="text-xs text-muted-foreground">
+							{{ selectedProduct ? unitLabel(selectedProduct) : 'г' }}
+						</p>
+					</div>
 					<button
-						v-for="portion in selectedProductPortions"
-						:key="portion"
+						v-if="selectedProductPortions.length"
 						type="button"
-						class="min-h-11 rounded-full border border-border px-3 py-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-						:aria-pressed="Number(quantity) === portion"
-						@click="quantity = portion"
+						class="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+						@click="manualQuantity = !manualQuantity"
 					>
-						{{ formatNumber(portion) }}
-						{{ selectedProduct ? unitLabel(selectedProduct) : '' }}
+						{{ manualQuantity ? 'Повернутися до порцій' : 'Ввести вручну' }}
 					</button>
 				</div>
-				<p
-					v-if="selectedProduct && selectedProduct.chars.unit !== 'piece'"
-					class="text-xs text-muted-foreground"
+				<label
+					v-if="manualQuantity || !selectedProductPortions.length"
+					class="block space-y-1.5 text-sm font-medium"
 				>
-					Варіанти розраховано від довідкової кількості
-					{{ formatNumber(selectedProduct.quantity) }}
-					{{ unitLabel(selectedProduct) }}. Кількість можна змінити вручну.
-				</p>
-				<p v-else class="text-xs text-muted-foreground">
-					Оберіть приблизну кількість або введіть її вручну.
-				</p>
+					<span
+						>Кількість,
+						{{ selectedProduct ? unitLabel(selectedProduct) : 'г' }}</span
+					>
+					<Input
+						v-model="quantity"
+						type="number"
+						min="0.1"
+						step="any"
+						required
+						class="min-h-11"
+					/>
+				</label>
+				<template v-else>
+					<div
+						class="flex flex-wrap gap-2"
+						role="group"
+						aria-label="Приблизний розмір порції"
+					>
+						<button
+							v-for="portion in selectedProductPortions"
+							:key="portion"
+							type="button"
+							class="min-h-11 rounded-full border border-border px-3 py-2 text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+							:class="
+								Number(quantity) === portion
+									? 'border-primary bg-primary/10 text-primary'
+									: ''
+							"
+							:aria-pressed="Number(quantity) === portion"
+							@click="quantity = portion"
+						>
+							{{ formatNumber(portion) }}
+							{{ selectedProduct ? unitLabel(selectedProduct) : '' }}
+						</button>
+					</div>
+					<p
+						v-if="quantityIsCustom && selectedProduct"
+						class="text-xs text-muted-foreground"
+					>
+						Власне значення · {{ formatNumber(Number(quantity)) }}
+						{{ unitLabel(selectedProduct) }}
+					</p>
+					<p v-else class="text-xs text-muted-foreground">
+						Порції приблизні.
+					</p>
+				</template>
 			</div>
 			<p v-if="preview" class="text-sm">
 				До щоденника буде записано приблизно
@@ -1361,122 +1660,344 @@ function submitDrink() {
 			</Button>
 		</form>
 
-		<form v-else class="space-y-3" @submit.prevent="submitDrink">
-			<label class="block space-y-1 text-sm font-medium">
-				<span>Тип напою</span>
-				<select
-					v-model="drinkKind"
-					class="h-10 min-h-11 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-					@change="resetDrinkType"
-				>
-					<option value="water">Вода</option>
-					<option value="coffee">Кава</option>
-					<option value="tea">Чай</option>
-					<option value="milk">Молоко</option>
-					<option value="other">Інший напій</option>
-				</select>
-			</label>
-			<template v-if="drinkKind !== 'water'">
-				<label class="block space-y-1 text-sm font-medium">
-					<span>Вид напою</span>
-					<select
-						v-model="drinkTypeId"
-						class="h-10 min-h-11 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-					>
-						<option value="">Додати новий вид</option>
-						<option
-							v-for="type in drinkTypesForKind"
-							:key="type.id"
-							:value="type.id"
+		<form v-else class="space-y-5" @submit.prevent="submitDrink">
+			<template v-if="drinkFlow === 'recent' && recentDrinkCards.length">
+				<div class="space-y-3">
+					<div class="flex items-center justify-between gap-3">
+						<div>
+							<h3 class="text-sm font-bold">Недавні напої</h3>
+							<p class="mt-0.5 text-xs text-muted-foreground">
+								Оберіть напій, потім натисніть кнопку запису
+							</p>
+						</div>
+						<button
+							type="button"
+							class="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+							@click="openCustomDrinkFlow"
 						>
-							{{ type.name }}
-						</option>
-					</select>
-				</label>
-				<label v-if="!drinkTypeId" class="block space-y-1 text-sm font-medium">
-					<span>Назва виду</span>
-					<Input
-						v-model="drinkTypeName"
-						type="text"
-						maxlength="120"
-						placeholder="Наприклад, зелений чай або молоко"
-						required
-					/>
-				</label>
-				<fieldset class="space-y-3 rounded-xl border border-border p-3">
-					<legend class="px-1 text-sm font-semibold">Особиста помітка</legend>
-					<label
-						class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"
+							Обрати напій
+						</button>
+					</div>
+					<div
+						class="-mx-1 flex max-w-full snap-x snap-mandatory touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-1 pb-2"
+						role="group"
+						aria-label="Нещодавно записані напої"
 					>
-						<input
-							v-model="irritantMarked"
-							type="checkbox"
-							class="size-4 accent-primary"
-						/>
-						Позначити можливим подразником
-					</label>
-					<p class="text-sm text-muted-foreground">
-						Помітка стосується цього виду напою. Вона не є медичним висновком.
+						<button
+							v-for="preset in recentDrinkCards"
+							:key="preset.key"
+							type="button"
+							class="flex min-h-24 w-32 shrink-0 snap-start flex-col items-start justify-between rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60"
+							:class="
+								selectedRecentDrinkKey === preset.key
+									? 'border-primary/50 bg-primary/10 text-primary'
+									: 'border-border bg-card hover:border-primary/50 hover:bg-muted'
+							"
+							:aria-label="`Обрати ${preset.title}, ${formatDrinkVolume(preset.volumeMl)}`"
+							:aria-pressed="selectedRecentDrinkKey === preset.key"
+							:disabled="pending"
+							@click="selectRecentDrink(preset)"
+						>
+							<component
+								:is="preset.icon"
+								:size="19"
+								:stroke-width="1.8"
+								class="text-primary"
+								aria-hidden="true"
+							/>
+							<span class="mt-2 block w-full truncate text-sm font-semibold">
+								{{ preset.title }}
+							</span>
+							<span class="mt-0.5 text-xs text-muted-foreground">
+								{{ formatDrinkVolume(preset.volumeMl) }}
+							</span>
+						</button>
+					</div>
+					<p v-if="requestError" role="alert" class="text-sm text-destructive">
+						{{ requestError }}
 					</p>
-					<template v-if="irritantMarked">
-						<label class="block space-y-1 text-sm font-medium">
-							<span>Інгредієнт або компонент</span>
-							<Input
-								v-model="irritantIngredient"
-								type="text"
-								:maxlength="IRRITANT_INGREDIENT_MAX_LENGTH"
-								required
-							/>
-						</label>
-						<label class="block space-y-1 text-sm font-medium">
-							<span>Чому позначено</span>
-							<textarea
-								v-model="irritantReason"
-								class="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-								:maxlength="IRRITANT_REASON_MAX_LENGTH"
-								rows="3"
-								required
-							/>
-						</label>
-					</template>
-				</fieldset>
+					<Button
+						type="button"
+						class="min-h-12 w-full"
+						:disabled="pending || !selectedRecentDrink"
+						@click="submitSelectedRecentDrink"
+					>
+						{{
+							pending
+								? 'Зберігаємо…'
+								: selectedRecentDrink
+									? `Записати ${selectedRecentDrink.title} · ${formatDrinkVolume(selectedRecentDrink.volumeMl)}`
+									: 'Оберіть напій'
+						}}
+					</Button>
+				</div>
 			</template>
-			<label class="block space-y-1 text-sm font-medium">
-				<span>Об’єм</span>
-				<select
-					v-model="volumePreset"
-					class="h-10 min-h-11 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-					@change="applyVolumePreset"
+
+			<template v-else>
+				<div class="flex items-center justify-between gap-3">
+					<div>
+						<h3 class="text-sm font-bold">Що п’єте?</h3>
+						<p class="mt-0.5 text-xs text-muted-foreground">
+							Оберіть напій і його об’єм
+						</p>
+					</div>
+					<button
+						v-if="recentDrinkCards.length"
+						type="button"
+						class="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+						@click="drinkFlow = 'recent'"
+					>
+						Недавні
+					</button>
+				</div>
+
+				<div class="space-y-2">
+					<p class="text-sm font-semibold">Напій</p>
+					<div
+						class="-mx-1 flex max-w-full snap-x snap-mandatory touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-1 pb-2"
+						role="group"
+						aria-label="Тип напою"
+					>
+						<button
+							v-for="option in drinkKindOptions"
+							:key="option.value"
+							type="button"
+							class="flex min-h-20 w-20 shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-center text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+							:class="
+								drinkKind === option.value
+									? 'border-primary/50 bg-primary/10 text-primary'
+									: 'border-border bg-card hover:border-primary/40 hover:bg-muted'
+							"
+							:aria-pressed="drinkKind === option.value"
+							@click="selectDrinkKind(option.value)"
+						>
+							<component
+								:is="option.icon"
+								:size="20"
+								:stroke-width="1.8"
+								aria-hidden="true"
+							/>
+							{{ option.label }}
+						</button>
+					</div>
+				</div>
+
+				<template v-if="drinkKind !== 'water'">
+					<div
+						v-if="drinkKind !== 'milk'"
+						class="space-y-2"
+					>
+						<p class="text-sm font-semibold">
+							{{ drinkKind === 'alcohol' ? 'Вид алкоголю' : 'Вид напою' }}
+						</p>
+						<div
+							class="-mx-1 flex max-w-full snap-x snap-mandatory touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-1 pb-2"
+							role="group"
+							:aria-label="drinkKind === 'alcohol' ? 'Види алкоголю' : 'Збережені види напою'"
+						>
+							<button
+								v-for="type in drinkTypeOptions"
+								:key="type.id || `default-${type.kind}`"
+								type="button"
+								class="flex min-h-16 w-32 shrink-0 snap-start items-center gap-2 rounded-2xl border px-3 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+								:class="
+									!creatingDrinkType &&
+									(type.id ? drinkTypeId === type.id : !drinkTypeId)
+										? 'border-primary/50 bg-primary/10 text-primary'
+										: 'border-border bg-card hover:border-primary/40 hover:bg-muted'
+								"
+								:aria-pressed="
+									!creatingDrinkType &&
+									(type.id ? drinkTypeId === type.id : !drinkTypeId)
+								"
+								@click="selectDrinkType(type)"
+							>
+								<component
+									:is="selectedDrinkKindOption.icon"
+									:size="18"
+									:stroke-width="1.8"
+									class="shrink-0"
+									aria-hidden="true"
+								/>
+								<span class="truncate">{{ type.name }}</span>
+							</button>
+							<button
+								v-if="drinkKind === 'alcohol'"
+								type="button"
+								class="flex min-h-16 w-32 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dashed px-3 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+								:class="
+									creatingDrinkType
+										? 'border-primary/50 bg-primary/10 text-primary'
+										: 'border-border text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-primary'
+								"
+								:aria-pressed="creatingDrinkType"
+								@click="startNewDrinkType"
+							>
+								<Plus :size="18" class="shrink-0" aria-hidden="true" />
+								<span>Новий вид</span>
+							</button>
+						</div>
+						<p
+							v-if="drinkKind === 'alcohol' && !drinkTypeOptions.length && !creatingDrinkType"
+							class="text-xs text-muted-foreground"
+						>
+							Додайте вид алкоголю, наприклад вино чи пиво.
+						</p>
+						<label
+							v-if="creatingDrinkType"
+							class="block space-y-1.5 text-sm font-medium"
+						>
+							<span>
+								{{ drinkKind === 'alcohol' ? 'Назва виду алкоголю' : 'Назва нового виду' }}
+							</span>
+							<div class="flex gap-2">
+								<Input
+									v-model="drinkTypeName"
+									type="text"
+									maxlength="120"
+									:placeholder="drinkKind === 'alcohol' ? 'Наприклад, пиво чи вино' : 'Наприклад, зелений чай'"
+									required
+									class="min-h-11"
+								/>
+								<button
+									type="button"
+									class="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+									@click="cancelNewDrinkType"
+								>
+									Скасувати
+								</button>
+							</div>
+						</label>
+					</div>
+
+					<details class="group rounded-xl bg-muted/60 px-3 py-2">
+						<summary class="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium marker:hidden">
+							<span>Особиста помітка</span>
+							<span
+								v-if="irritantMarked"
+								class="text-xs font-semibold text-primary"
+							>
+								Є позначка
+							</span>
+							<span
+								v-else
+								class="text-xs text-muted-foreground group-open:hidden"
+							>
+								Необов’язково
+							</span>
+						</summary>
+						<div class="space-y-3 pb-2 pt-1">
+							<label
+								class="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"
+							>
+								<input
+									v-model="irritantMarked"
+									type="checkbox"
+									class="size-4 accent-primary"
+								>
+								Позначити можливим подразником
+							</label>
+							<p class="text-sm text-muted-foreground">
+								Це особисте спостереження, не медичний висновок.
+							</p>
+							<template v-if="irritantMarked">
+								<label class="block space-y-1 text-sm font-medium">
+									<span>Інгредієнт або компонент</span>
+									<Input
+										v-model="irritantIngredient"
+										type="text"
+										:maxlength="IRRITANT_INGREDIENT_MAX_LENGTH"
+										required
+									/>
+								</label>
+								<label class="block space-y-1 text-sm font-medium">
+									<span>Чому позначено</span>
+									<textarea
+										v-model="irritantReason"
+										class="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+										:maxlength="IRRITANT_REASON_MAX_LENGTH"
+										rows="3"
+										required
+									/>
+								</label>
+							</template>
+						</div>
+					</details>
+				</template>
+
+				<div class="space-y-2">
+					<div class="flex items-baseline justify-between gap-3">
+						<p class="text-sm font-semibold">Скільки випили?</p>
+						<span class="text-xs text-muted-foreground">Оберіть об’єм</span>
+					</div>
+					<div
+						class="-mx-1 flex max-w-full snap-x snap-mandatory touch-pan-x gap-2 overflow-x-auto overscroll-x-contain px-1 pb-2"
+						role="group"
+						aria-label="Об’єм напою"
+					>
+						<button
+							v-for="preset in drinkVolumePresets"
+							:key="preset.value"
+							type="button"
+							class="flex min-h-20 w-24 shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+							:class="
+								Number(volumeMl) === preset.value
+									? 'border-primary/50 bg-primary/10 text-primary'
+									: 'border-border bg-card hover:border-primary/40 hover:bg-muted'
+							"
+							:aria-pressed="Number(volumeMl) === preset.value"
+							@click="selectVolumePreset(preset.value)"
+						>
+							<component
+								:is="preset.icon"
+								:size="20"
+								:stroke-width="1.8"
+								aria-hidden="true"
+							/>
+							<span class="text-sm font-bold">
+								{{ formatDrinkVolume(preset.value) }}
+							</span>
+							<span class="text-[11px] text-muted-foreground">
+								{{ preset.label }}
+							</span>
+						</button>
+					</div>
+					<label class="block space-y-1.5 text-sm font-medium">
+						<span>Або введіть об’єм вручну, мл</span>
+						<Input
+							v-model="volumeMl"
+							type="number"
+							min="1"
+							step="1"
+							required
+							class="min-h-11"
+						/>
+					</label>
+					<p class="text-xs leading-5 text-muted-foreground">
+						До цілі води зараховується лише чиста вода.
+					</p>
+				</div>
+
+				<p v-if="drinkError" role="alert" class="text-sm text-destructive">
+					{{ drinkError }}
+				</p>
+				<p v-if="requestError" role="alert" class="text-sm text-destructive">
+					{{ requestError }}
+				</p>
+				<Button
+					type="submit"
+					class="min-h-12 w-full"
+					:disabled="pending || !canSubmitDrink"
 				>
-					<option value="300">Склянка — 300 мл</option>
-					<option value="500">Пляшка — 500 мл</option>
-					<option value="1000">Пляшка — 1 л</option>
-					<option value="1500">Пляшка — 1,5 л</option>
-					<option value="2000">Пляшка — 2 л</option>
-					<option value="custom">Власний об’єм</option>
-				</select>
-			</label>
-			<label
-				v-if="volumePreset === 'custom'"
-				class="block space-y-1 text-sm font-medium"
-			>
-				<span>Об’єм, мл</span>
-				<Input v-model="volumeMl" type="number" min="1" step="1" required />
-			</label>
-			<p class="text-sm text-muted-foreground">
-				До цілі зараховується лише вода. Чай, кава та інші напої залишаться у
-				щоденнику, але не збільшать лічильник води.
-			</p>
-			<p v-if="drinkError" role="alert" class="text-sm text-destructive">
-				{{ drinkError }}
-			</p>
-			<Button type="submit" class="min-h-11 w-full" :disabled="pending">
-				{{
-					pending
-						? 'Зберігаю...'
-						: `Записати ${drinkKind === 'water' ? drinkLabel : selectedDrinkType?.name || drinkTypeName || drinkLabel}`
-				}}
-			</Button>
+					{{
+						pending
+							? 'Зберігаємо…'
+							: drinkKind === 'alcohol' && !drinkTypeName.trim()
+								? 'Оберіть вид алкоголю'
+								: `Записати ${drinkKind === 'water' ? drinkLabel : selectedDrinkType?.name || drinkTypeName || drinkLabel}`
+					}}
+				</Button>
+			</template>
 		</form>
 	</section>
 </template>
