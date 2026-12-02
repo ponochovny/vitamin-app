@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { movePendingWorkoutExercise, parseWorkoutSessionExercises, parseWorkoutSessionSet } from './sessionModel'
+import {
+	movePendingWorkoutExercise,
+	parseWorkoutSessionExercises,
+	parseWorkoutSessionSet,
+	reorderPendingWorkoutExercise,
+} from './sessionModel'
 import type { WorkoutSessionExercise, WorkoutSessionSet } from './sessionModel'
 
 const exercises: WorkoutSessionExercise[] = [
@@ -65,6 +70,26 @@ describe('movePendingWorkoutExercise', () => {
 			exercises[1],
 		])
 		expect(movePendingWorkoutExercise(exercises, 'item-1', 1)).toEqual(exercises)
+	})
+})
+
+describe('reorderPendingWorkoutExercise', () => {
+	it('drops a pending exercise before or after another pending exercise', () => {
+		expect(reorderPendingWorkoutExercise(exercises, 'item-3', 'item-2', 'before')).toEqual([
+			exercises[0],
+			exercises[2],
+			exercises[1],
+		])
+		expect(reorderPendingWorkoutExercise(exercises, 'item-2', 'item-3', 'after')).toEqual([
+			exercises[0],
+			exercises[2],
+			exercises[1],
+		])
+	})
+
+	it('does not move finished exercises or accept a finished drop target', () => {
+		expect(reorderPendingWorkoutExercise(exercises, 'item-1', 'item-2', 'after')).toEqual(exercises)
+		expect(reorderPendingWorkoutExercise(exercises, 'item-2', 'item-1', 'before')).toEqual(exercises)
 	})
 })
 

@@ -188,38 +188,41 @@ useSeoMeta({
 </script>
 
 <template>
-	<div class="min-h-dvh bg-[#14191F]">
-		<div v-if="loading" role="status" class="mx-auto max-w-3xl px-4 py-16 text-center text-slate-300">
-			Завантажуємо тренування…
-		</div>
-		<div v-else-if="loadError" class="mx-auto max-w-3xl px-4 py-8 text-slate-100">
-			<NuxtLink
-				to="/training"
-				class="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-slate-300 hover:bg-[#222831] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E35B62]"
-			>
-				До тренувань
-			</NuxtLink>
-			<p role="alert" class="mt-5 rounded-xl border border-[#80373E] bg-[#351E23] px-4 py-3 text-sm text-[#FFC8CA]">
-				{{ loadError }}
-			</p>
-			<button
-				v-if="userId && sessionId"
-				type="button"
-				class="mt-3 min-h-11 rounded-xl border border-[#414A56] px-4 text-sm font-semibold text-white hover:bg-[#252B33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E35B62]"
-				@click="loadSession(userId, sessionId)"
-			>
-				Спробувати ще раз
-			</button>
-		</div>
-		<TrainingSessionRunner
-			v-else-if="session"
-			:session="session"
-			:sets="sets"
-			:pending-action="pendingAction"
-			:error="actionError"
-			@save-set="saveSet"
-			@update-exercises="updateExercises"
-			@complete="completeSession"
-		/>
+	<div class="min-h-dvh bg-[#111715]">
+		<Transition name="session-state" mode="out-in">
+			<div v-if="loading" key="loading" role="status" class="mx-auto max-w-3xl px-4 py-16 text-center text-[#B7C4BA]">
+				Завантажуємо тренування…
+			</div>
+			<div v-else-if="loadError" key="error" class="mx-auto max-w-3xl px-4 py-8 text-[#F3F4EF]">
+				<NuxtLink
+					to="/training"
+					class="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-[#A7B5AC] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A]"
+				>
+					До тренувань
+				</NuxtLink>
+				<p role="alert" class="mt-5 rounded-xl bg-[#33241F] px-4 py-3 text-sm text-[#F4C9B5]">
+					{{ loadError }}
+				</p>
+				<button
+					v-if="userId && sessionId"
+					type="button"
+					class="mt-3 min-h-11 rounded-xl px-4 text-sm font-semibold text-[#C9F27A] hover:bg-[#1B2921] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A]"
+					@click="loadSession(userId, sessionId)"
+				>
+					Спробувати ще раз
+				</button>
+			</div>
+			<TrainingSessionRunner
+				v-else-if="session"
+				:key="session.id"
+				:session="session"
+				:sets="sets"
+				:pending-action="pendingAction"
+				:error="actionError"
+				@save-set="saveSet"
+				@update-exercises="updateExercises"
+				@complete="completeSession"
+			/>
+		</Transition>
 	</div>
 </template>

@@ -128,6 +128,27 @@ export function movePendingWorkoutExercise(
 	return [...finished, ...reordered]
 }
 
+export function reorderPendingWorkoutExercise(
+	exercises: readonly WorkoutSessionExercise[],
+	id: string,
+	targetId: string,
+	position: 'before' | 'after',
+): WorkoutSessionExercise[] {
+	const finished = exercises.filter((exercise) => exercise.status !== 'pending')
+	const pending = exercises.filter((exercise) => exercise.status === 'pending')
+	const sourceIndex = pending.findIndex((exercise) => exercise.id === id)
+	if (sourceIndex < 0 || id === targetId) return [...exercises]
+
+	const [moving] = pending.splice(sourceIndex, 1)
+	if (!moving) return [...exercises]
+
+	const targetIndex = pending.findIndex((exercise) => exercise.id === targetId)
+	if (targetIndex < 0) return [...exercises]
+	pending.splice(targetIndex + (position === 'after' ? 1 : 0), 0, moving)
+
+	return [...finished, ...pending]
+}
+
 export function createWorkoutSessionExercises(
 	exercises: readonly WorkoutPlanExercise[],
 	createId: () => string,

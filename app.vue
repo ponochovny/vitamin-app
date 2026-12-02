@@ -212,24 +212,29 @@ useHead({
 
 :global(.route-enter-active),
 :global(.route-leave-active) {
-	transition:
-		opacity 180ms ease,
-		transform 180ms ease;
+	transition: opacity 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-:global(.route-enter-from) {
-	opacity: 0;
-	transform: translateY(5px);
-}
-
+:global(.route-enter-from),
 :global(.route-leave-to) {
 	opacity: 0;
-	transform: translateY(-3px);
+}
+
+:global(.session-state-enter-active),
+:global(.session-state-leave-active) {
+	transition: opacity 180ms ease;
+}
+
+:global(.session-state-enter-from),
+:global(.session-state-leave-to) {
+	opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	:global(.route-enter-active),
-	:global(.route-leave-active) {
+	:global(.route-leave-active),
+	:global(.session-state-enter-active),
+	:global(.session-state-leave-active) {
 		transition-duration: 1ms;
 	}
 }

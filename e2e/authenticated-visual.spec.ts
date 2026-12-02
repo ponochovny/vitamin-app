@@ -255,31 +255,84 @@ test('workout sessions resume through a dark runner and save each set before adv
 
 	await page.getByRole('link', { name: 'Тренування' }).click()
 	await expect(page.getByRole('heading', { name: 'Почати за планом' })).toBeVisible()
+	const sessionRouteEntrance = page.evaluate(
+		() =>
+			new Promise<boolean>((resolve) => {
+				const timeout = window.setTimeout(() => resolve(false), 1500)
+				const onTransition = (event: Event) => {
+					const target = event.target
+					if (target instanceof HTMLElement && target.classList.contains('route-enter-active')) {
+						window.clearTimeout(timeout)
+						document.removeEventListener('transitionrun', onTransition, true)
+						resolve(true)
+					}
+				}
+				document.addEventListener('transitionrun', onTransition, true)
+			}),
+	)
 	await page.getByRole('button', { name: 'Почати', exact: true }).click()
 	await expect(page).toHaveURL(/\/training\/[0-9a-f-]+$/)
 	await expect(page.getByRole('heading', { name: 'Планка', level: 1 })).toBeVisible()
+	expect(await sessionRouteEntrance).toBe(true)
 
 	await page.setViewportSize({ width: 320, height: 760 })
 	const hasHorizontalOverflow = await page.evaluate(
 		() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
 	)
 	expect(hasHorizontalOverflow).toBe(false)
-	await page.getByRole('button', { name: 'Перемістити Віджимання вище' }).click()
+	await page.getByRole('button', { name: 'Показати чергу вправ' }).click()
+	const queue = page.getByRole('list', { name: 'Порядок вправ' })
+	const pushUps = queue.getByRole('listitem').filter({ hasText: 'Віджимання' })
+	const squats = queue.getByRole('listitem').filter({ hasText: 'Присідання зі штангою' })
+	await pushUps.locator('[draggable="true"]').dragTo(squats, {
+		targetPosition: { x: 32, y: 8 },
+	})
+	await expect(queue.getByRole('listitem').nth(1)).toContainText('Віджимання')
+	await pushUps.getByRole('button', { name: 'Перемістити Віджимання нижче' }).click()
+	await expect(queue.getByRole('listitem').nth(2)).toContainText('Віджимання')
+	await pushUps.getByRole('button', { name: 'Перемістити Віджимання вище' }).click()
+	await expect(queue.getByRole('listitem').nth(1)).toContainText('Віджимання')
 
 	const reps = page.getByRole('spinbutton', { name: 'Фактичні повторення' })
+	const formActions = page.locator('form').getByRole('button')
+	await expect(formActions.nth(0)).toHaveAccessibleName('Пропустити вправу')
+	await expect(formActions.nth(1)).toHaveAccessibleName('Зберегти підхід')
+	await expect(formActions.nth(2)).toHaveAccessibleName('Завершити вправу')
+	await expect(formActions.nth(1)).toHaveCSS('background-color', 'rgb(38, 54, 44)')
+	await expect(formActions.nth(2)).toHaveCSS('background-color', 'rgb(201, 242, 122)')
 	await expect(reps).toHaveValue('8')
 	await reps.fill('10')
 	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
-	await expect(page.getByText('Збережено підходів: 1')).toBeVisible()
+	const savedSets = page.getByRole('region', { name: 'Збережені підходи' }).getByRole('listitem')
+	await expect(savedSets).toHaveCount(1)
 	await page.getByRole('button', { name: 'Завершити вправу' }).click()
 	await expect(page.getByRole('heading', { name: 'Віджимання', level: 1 })).toBeVisible()
 
 	await page.getByRole('button', { name: 'Пропустити вправу' }).click()
 	await expect(page.getByRole('heading', { name: 'Присідання зі штангою', level: 1 })).toBeVisible()
+	await queue.getByRole('button', { name: 'Обрати Віджимання, пропущено' }).click()
+	await expect(page.getByRole('heading', { name: 'Віджимання', level: 1 })).toBeVisible()
+	await expect(page.getByText('Пропущено · можна відновити')).toBeVisible()
+	await expect(page.getByRole('spinbutton', { name: 'Фактичні повторення' })).toHaveCount(0)
+	await page.getByRole('button', { name: 'Відновити вправу' }).click()
+	await expect(queue.getByRole('button', { name: 'Обрати Віджимання', exact: true })).toBeVisible()
+	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('6')
+	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
+	await expect(page.getByRole('button', { name: 'Завершити вправу' })).toBeEnabled()
+	await page.getByRole('button', { name: 'Завершити вправу' }).click()
+	await expect(queue.getByRole('button', { name: 'Обрати Віджимання, виконано' })).toBeVisible()
+	await queue.getByRole('button', { name: 'Обрати Віджимання, виконано' }).click()
+	await expect(savedSets).toHaveCount(1)
+	await page.getByRole('button', { name: 'Редагувати підхід 1' }).click()
+	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('7')
+	await page.getByRole('button', { name: 'Зберегти зміни' }).click()
+	await expect(page.getByText('7 повт.')).toBeVisible()
+
+	await queue.getByRole('button', { name: 'Обрати Присідання зі штангою' }).click()
 	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('8')
 	await page.getByRole('spinbutton', { name: 'Фактична вага, кг' }).fill('30')
 	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
-	await expect(page.getByText('Збережено підходів: 1')).toBeVisible()
+	await expect(savedSets).toHaveCount(1)
 	await page.getByRole('button', { name: 'Завершити вправу' }).click()
 	await page.getByRole('button', { name: 'Завершити тренування' }).click()
 

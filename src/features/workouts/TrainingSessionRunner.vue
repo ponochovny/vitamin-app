@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
-import { Check, SkipForward } from '@lucide/vue'
+import { ArrowLeft, Check, Dumbbell, SkipForward } from '@lucide/vue'
 import { EXERCISE_GROUPS } from '~/src/entities/exercise/catalog'
 import {
 	movePendingWorkoutExercise,
@@ -27,9 +27,13 @@ const emit = defineEmits<{
 
 const reps = shallowRef<string | number>('')
 const weightKg = shallowRef<string | number>('')
-const currentExercise = computed(
-	() => props.session.exercises.find((exercise) => exercise.status === 'pending') ?? null,
-)
+const selectedExerciseId = shallowRef<string | null>(null)
+const setDraftMode = shallowRef<'new' | 'edit' | null>(null)
+const editingSetNumber = shallowRef<number | null>(null)
+const currentExercise = computed(() => {
+	const selected = props.session.exercises.find((exercise) => exercise.id === selectedExerciseId.value)
+	return selected ?? props.session.exercises.find((exercise) => exercise.status === 'pending') ?? null
+})
 const currentExerciseIndex = computed(() =>
 	currentExercise.value
 		? props.session.exercises.findIndex((exercise) => exercise.id === currentExercise.value?.id) + 1
@@ -42,20 +46,26 @@ const currentExerciseSets = computed(() =>
 				.sort((left, right) => left.set_number - right.set_number)
 		: [],
 )
-const nextSetNumber = computed(() => (currentExerciseSets.value.at(-1)?.set_number ?? 0) + 1)
+const nextSetNumber = computed(
+	() => currentExerciseSets.value.reduce((max, set) => Math.max(max, set.set_number), 0) + 1,
+)
 const completedExerciseCount = computed(
 	() => props.session.exercises.filter((exercise) => exercise.status === 'completed').length,
 )
 const skippedExerciseCount = computed(
 	() => props.session.exercises.filter((exercise) => exercise.status === 'skipped').length,
 )
+const queueComplete = computed(() => props.session.exercises.every((exercise) => exercise.status !== 'pending'))
 const savedSetCount = computed(() => props.sets.length)
 const hasPendingAction = computed(() => props.pendingAction !== null)
 const canSaveSet = computed(() => {
 	const repsValue = Number(reps.value)
 	const weightValue = String(weightKg.value).trim()
+	const canEditSelectedExercise =
+		currentExercise.value?.status === 'pending' || setDraftMode.value !== null
 	return (
 		!hasPendingAction.value &&
+		canEditSelectedExercise &&
 		Number.isSafeInteger(repsValue) &&
 		repsValue > 0 &&
 		(!weightValue || (Number.isFinite(Number(weightValue)) && Number(weightValue) >= 0))
@@ -69,10 +79,32 @@ const targetSummary = computed(() => {
 	if (currentExercise.value.targetWeightKg !== null) targets.push(`${currentExercise.value.targetWeightKg} кг`)
 	return targets.length ? `Орієнтир: ${targets.join(' · ')}` : 'Цільові значення не задані'
 })
+
 watch(
-	() => [currentExercise.value?.id, currentExerciseSets.value.length] as const,
+	() => props.session.exercises,
+	(exercises, previousExercises) => {
+		const selected = exercises.find((exercise) => exercise.id === selectedExerciseId.value)
+		const previousSelected = previousExercises?.find((exercise) => exercise.id === selectedExerciseId.value)
+
+		if (!selected) {
+			selectedExerciseId.value = exercises.find((exercise) => exercise.status === 'pending')?.id ?? exercises[0]?.id ?? null
+			return
+		}
+
+		if (previousSelected?.status === 'pending' && selected.status !== 'pending') {
+			selectedExerciseId.value =
+				exercises.find((exercise) => exercise.status === 'pending')?.id ?? selected.id
+		}
+	},
+	{ immediate: true },
+)
+
+watch(
+	() => [currentExercise.value?.id, currentExercise.value?.status, currentExerciseSets.value.length] as const,
 	() => {
 		const lastSet = currentExerciseSets.value.at(-1)
+		editingSetNumber.value = null
+		setDraftMode.value = currentExercise.value?.status === 'pending' ? 'new' : null
 		reps.value = String(lastSet?.reps ?? currentExercise.value?.targetReps ?? '')
 		weightKg.value =
 			lastSet?.weight_kg !== null && lastSet?.weight_kg !== undefined
@@ -81,6 +113,28 @@ watch(
 	},
 	{ immediate: true },
 )
+
+watch(
+	() => props.sets,
+	(sets) => {
+		if (setDraftMode.value !== 'edit' || !currentExercise.value) return
+		const savedSet = sets.find(
+			(set) =>
+				set.exercise_id === currentExercise.value?.id &&
+				set.set_number === editingSetNumber.value &&
+				set.reps === Number(reps.value) &&
+				set.weight_kg === (String(weightKg.value).trim() ? Number(weightKg.value) : null),
+		)
+		if (savedSet) setDraftMode.value = null
+	},
+)
+
+const exerciseStatusLabel = computed(() => {
+	if (!currentExercise.value) return ''
+	if (currentExercise.value.status === 'skipped') return 'Пропущено · можна відновити'
+	if (currentExercise.value.status === 'completed') return 'Виконано · можна відредагувати'
+	return 'Виконується'
+})
 
 function groupLabel(group: WorkoutSessionExercise['group']): string {
 	return EXERCISE_GROUPS.find((item) => item.id === group)?.label ?? 'Інше'
@@ -94,6 +148,36 @@ function exerciseSets(exerciseId: string): WorkoutSessionSet[] {
 
 function moveExercise(id: string, direction: -1 | 1) {
 	emit('updateExercises', movePendingWorkoutExercise(props.session.exercises, id, direction))
+}
+
+function selectExercise(id: string) {
+	selectedExerciseId.value = id
+	editingSetNumber.value = null
+}
+
+function cancelSetEdit() {
+	if (currentExercise.value?.status === 'pending') {
+		setDraftMode.value = 'new'
+	} else {
+		setDraftMode.value = null
+	}
+	editingSetNumber.value = null
+}
+
+function editSet(set: WorkoutSessionSet) {
+	editingSetNumber.value = set.set_number
+	setDraftMode.value = 'edit'
+	reps.value = String(set.reps)
+	weightKg.value = set.weight_kg === null ? '' : String(set.weight_kg)
+}
+
+function addSet() {
+	editingSetNumber.value = null
+	setDraftMode.value = 'new'
+	reps.value = String(currentExercise.value?.targetReps ?? currentExerciseSets.value.at(-1)?.reps ?? '')
+	weightKg.value = String(
+		currentExercise.value?.targetWeightKg ?? currentExerciseSets.value.at(-1)?.weight_kg ?? '',
+	)
 }
 
 function markCurrentComplete() {
@@ -116,13 +200,23 @@ function skipCurrentExercise() {
 	)
 }
 
+function resumeCurrentExercise() {
+	if (currentExercise.value?.status !== 'skipped' || hasPendingAction.value) return
+	emit(
+		'updateExercises',
+		props.session.exercises.map((exercise) =>
+			exercise.id === currentExercise.value?.id ? { ...exercise, status: 'pending' } : exercise,
+		),
+	)
+}
+
 function submitSet() {
 	if (!currentExercise.value || !canSaveSet.value) return
 	const normalizedWeight = String(weightKg.value).trim()
 	emit('saveSet', {
 		exerciseId: currentExercise.value.id,
 		exerciseName: currentExercise.value.name,
-		setNumber: nextSetNumber.value,
+		setNumber: editingSetNumber.value ?? nextSetNumber.value,
 		reps: Number(reps.value),
 		weightKg: normalizedWeight ? Number(normalizedWeight) : null,
 	})
@@ -130,180 +224,318 @@ function submitSet() {
 </script>
 
 <template>
-	<main class="mx-auto min-h-dvh max-w-[1440px] px-4 pb-8 pt-4 text-slate-100 sm:px-6 lg:px-8">
-		<header class="flex flex-wrap items-center justify-between gap-3 border-b border-[#333A44] pb-4">
-			<NuxtLink
-				to="/training"
-				class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-300 hover:bg-[#222831] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E35B62]"
-			>
-				<span aria-hidden="true">←</span>
-				До тренувань
-			</NuxtLink>
-			<div class="text-right">
-				<p class="text-xs text-slate-400">{{ session.status === 'completed' ? 'Тренування завершено' : 'Триває тренування' }}</p>
-				<p class="font-semibold">{{ session.name }}</p>
-			</div>
-		</header>
-
-		<div
-			class="mt-5 grid gap-5 lg:items-start lg:gap-8"
-			:class="session.status === 'active' ? 'lg:grid-cols-[17rem_minmax(0,1fr)]' : 'lg:grid-cols-1'"
-		>
-			<WorkoutSessionQueue
-				v-if="session.status === 'active'"
-				:exercises="session.exercises"
-				:current-exercise-id="currentExercise?.id ?? null"
-				:sets="sets"
-				:pending="hasPendingAction"
-				@move="moveExercise"
-			/>
-
-			<section class="min-w-0">
-				<div
-					v-if="session.status === 'completed'"
-					class="rounded-3xl border border-[#333A44] bg-[#1B2027] p-5 sm:p-8"
-					aria-labelledby="workout-summary-heading"
+	<main
+		class="min-h-dvh bg-[#111715] px-4 pb-10 pt-3 text-[#F3F4EF] sm:px-6 sm:pt-5 lg:px-8"
+	>
+		<div class="mx-auto max-w-[1480px]">
+			<header class="flex min-h-[68px] items-center justify-between gap-4 border-b border-[#29362F] pb-3">
+				<NuxtLink
+					to="/training"
+					class="inline-flex min-h-11 items-center gap-2 rounded-xl pr-3 text-sm font-semibold text-[#A7B5AC] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A] motion-reduce:transition-none"
 				>
-					<p class="text-sm font-semibold text-[#E78688]">Сесію завершено</p>
-					<h1 id="workout-summary-heading" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-						Гарна робота
-					</h1>
-					<p class="mt-2 text-slate-300">{{ session.name }}</p>
-					<div class="mt-6 grid gap-3 sm:grid-cols-3">
-						<div class="rounded-2xl bg-[#252B33] p-4">
-							<p class="text-sm text-slate-400">Виконано вправ</p>
-							<p class="mt-1 text-2xl font-bold">{{ completedExerciseCount }}</p>
-						</div>
-						<div class="rounded-2xl bg-[#252B33] p-4">
-							<p class="text-sm text-slate-400">Записано підходів</p>
-							<p class="mt-1 text-2xl font-bold">{{ savedSetCount }}</p>
-						</div>
-						<div class="rounded-2xl bg-[#252B33] p-4">
-							<p class="text-sm text-slate-400">Пропущено вправ</p>
-							<p class="mt-1 text-2xl font-bold">{{ skippedExerciseCount }}</p>
-						</div>
-					</div>
-					<ol class="mt-6 divide-y divide-[#343B45]">
-						<li v-for="exercise in session.exercises" :key="exercise.id" class="py-3">
-							<div class="flex items-start justify-between gap-3">
-								<div>
-									<p class="font-semibold">{{ exercise.name }}</p>
-									<p class="mt-1 text-sm text-slate-400">
-										{{ exercise.status === 'skipped' ? 'Пропущено' : `${exerciseSets(exercise.id).length} підходів` }}
-									</p>
-								</div>
-								<span class="text-xs text-slate-400">{{ groupLabel(exercise.group) }}</span>
-							</div>
-						</li>
-					</ol>
-					<NuxtLink
-						to="/training"
-						class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#C7464F] px-5 font-semibold text-white hover:bg-[#D3545C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F08D91]"
+					<ArrowLeft :size="17" aria-hidden="true" />
+					До тренувань
+				</NuxtLink>
+				<div class="flex min-w-0 items-center gap-3 text-right">
+					<span
+						class="hidden size-10 shrink-0 items-center justify-center rounded-full border border-[#35483D] text-[#C9F27A] sm:flex"
+						aria-hidden="true"
 					>
-						До тренувань
-					</NuxtLink>
-				</div>
-
-				<div v-else-if="currentExercise" class="rounded-3xl border border-[#333A44] bg-[#1B2027] p-5 sm:p-8">
-					<div class="flex flex-wrap items-start justify-between gap-3">
-						<div>
-							<p class="text-sm font-semibold text-[#E78688]">
-								Вправа {{ currentExerciseIndex }} із {{ session.exercises.length }}
-							</p>
-							<h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{{ currentExercise.name }}</h1>
-							<p class="mt-2 text-sm text-slate-400">{{ groupLabel(currentExercise.group) }}</p>
-						</div>
-						<p class="rounded-full bg-[#2A3039] px-3 py-1.5 text-sm font-semibold text-slate-300">
-							Підхід {{ nextSetNumber }}
-							<span v-if="currentExercise.targetSets !== null"> / {{ currentExercise.targetSets }}</span>
+						<Dumbbell :size="18" />
+					</span>
+					<div class="min-w-0">
+						<p class="text-xs text-[#8FA096]">
+							{{ session.status === 'completed' ? 'Тренування завершено' : 'Триває тренування' }}
 						</p>
+						<p class="truncate font-semibold">{{ session.name }}</p>
 					</div>
+				</div>
+			</header>
 
-					<p class="mt-5 rounded-xl bg-[#252B33] px-4 py-3 text-sm text-slate-300">{{ targetSummary }}</p>
+			<div
+				class="mt-5 grid gap-7 lg:mt-8 lg:items-start lg:gap-12"
+				:class="session.status === 'active' ? 'lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)]' : 'lg:grid-cols-1'"
+			>
+				<WorkoutSessionQueue
+					v-if="session.status === 'active'"
+					:exercises="session.exercises"
+					:selected-exercise-id="currentExercise?.id ?? null"
+					:sets="sets"
+					:pending="hasPendingAction"
+					@move="moveExercise"
+					@reorder="emit('updateExercises', $event)"
+					@select="selectExercise"
+				/>
 
-					<form class="mt-6" @submit.prevent="submitSet">
-						<div class="grid gap-3 sm:grid-cols-2">
-							<label class="space-y-1.5 text-sm font-medium text-slate-300">
-								<span>Повторення</span>
-								<input
-									v-model="reps"
-									type="number"
-									min="1"
-									step="1"
-									required
-									:disabled="hasPendingAction"
-									class="h-12 w-full rounded-xl border border-[#414A56] bg-[#11161C] px-3 text-lg text-white outline-none focus:border-[#E35B62] focus:ring-2 focus:ring-[#C7464F]/30 disabled:opacity-60"
-									aria-label="Фактичні повторення"
+				<section class="min-w-0">
+					<div v-if="session.status === 'completed'" class="mx-auto max-w-4xl">
+						<div class="rounded-[2rem] border border-[#2F4939] bg-[#18231C] p-5 sm:p-9">
+							<div class="flex items-start gap-4">
+								<span
+									class="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#C9F27A] text-[#17211A]"
+									aria-hidden="true"
 								>
-							</label>
-							<label class="space-y-1.5 text-sm font-medium text-slate-300">
-								<span>Вага, кг <span class="font-normal text-slate-500">необов’язково</span></span>
-								<input
-									v-model="weightKg"
-									type="number"
-									min="0"
-									step="0.1"
-									:disabled="hasPendingAction"
-									class="h-12 w-full rounded-xl border border-[#414A56] bg-[#11161C] px-3 text-lg text-white outline-none focus:border-[#E35B62] focus:ring-2 focus:ring-[#C7464F]/30 disabled:opacity-60"
-									aria-label="Фактична вага, кг"
-								>
-							</label>
+									<Check :size="23" :stroke-width="2.5" />
+								</span>
+								<div>
+									<p class="text-sm font-semibold text-[#B8D591]">Сесію завершено</p>
+									<h1 id="workout-summary-heading" class="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+										Гарна робота
+									</h1>
+									<p class="mt-2 text-[#A7B5AC]">{{ session.name }}</p>
+								</div>
+							</div>
+
+							<div class="mt-8 grid border-y border-[#35453A] sm:grid-cols-3">
+								<div class="py-4 sm:py-5 sm:pr-5">
+									<p class="text-sm text-[#98A89E]">Виконано вправ</p>
+									<p class="mt-1 text-3xl font-semibold tabular-nums">{{ completedExerciseCount }}</p>
+								</div>
+								<div class="border-t border-[#35453A] py-4 sm:border-l sm:border-t-0 sm:px-5 sm:py-5">
+									<p class="text-sm text-[#98A89E]">Записано підходів</p>
+									<p class="mt-1 text-3xl font-semibold tabular-nums">{{ savedSetCount }}</p>
+								</div>
+								<div class="border-t border-[#35453A] py-4 sm:border-l sm:border-t-0 sm:pl-5 sm:py-5">
+									<p class="text-sm text-[#98A89E]">Пропущено вправ</p>
+									<p class="mt-1 text-3xl font-semibold tabular-nums">{{ skippedExerciseCount }}</p>
+								</div>
+							</div>
+
+							<ol class="mt-5 divide-y divide-[#304037]">
+								<li v-for="exercise in session.exercises" :key="exercise.id" class="flex items-start justify-between gap-4 py-4">
+									<div>
+										<p class="font-semibold">{{ exercise.name }}</p>
+										<p class="mt-1 text-sm text-[#9BAAA0]">
+											{{ exercise.status === 'skipped' ? 'Пропущено' : `${exerciseSets(exercise.id).length} підходів` }}
+										</p>
+									</div>
+									<span class="pt-1 text-right text-xs text-[#9BAAA0]">{{ groupLabel(exercise.group) }}</span>
+								</li>
+							</ol>
+
+							<NuxtLink
+								to="/training"
+								class="mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#C9F27A] px-5 font-bold text-[#17211A] transition-colors hover:bg-[#D8F89B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EAF7D4] motion-reduce:transition-none"
+							>
+								До тренувань
+							</NuxtLink>
 						</div>
-						<button
-							type="submit"
-							class="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#C7464F] px-5 font-bold text-white hover:bg-[#D3545C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F08D91] disabled:cursor-not-allowed disabled:opacity-50"
-							:disabled="!canSaveSet"
+					</div>
+
+					<div v-else-if="currentExercise" class="mx-auto max-w-5xl">
+						<section
+							class="overflow-hidden rounded-[1.75rem] bg-[#0C6A58] px-5 pb-6 pt-5 text-[#F1F7E9] sm:px-8 sm:pb-8 sm:pt-7"
+							aria-labelledby="current-exercise-heading"
 						>
-							<Check :size="18" aria-hidden="true" />
-							{{ pendingAction === 'saving-set' ? 'Зберігаю підхід…' : 'Зберегти підхід' }}
-						</button>
-					</form>
+							<div class="flex items-start justify-between gap-4">
+								<div>
+									<p class="text-sm font-medium text-[#C8E1D2]">Вправа {{ currentExerciseIndex }} із {{ session.exercises.length }}</p>
+									<p class="mt-1 text-xs text-[#A9D0BC]">{{ exerciseStatusLabel }}</p>
+								</div>
+								<p class="shrink-0 rounded-full bg-[#075746] px-3 py-1.5 text-sm font-semibold tabular-nums text-[#F1F7E9]">
+									Підхід {{ nextSetNumber }}
+									<span v-if="currentExercise.targetSets !== null"> / {{ currentExercise.targetSets }}</span>
+								</p>
+							</div>
 
-					<p v-if="currentExerciseSets.length" role="status" class="mt-4 text-sm text-[#9ED1B9]">
-						Збережено підходів: {{ currentExerciseSets.length }}
-					</p>
+							<div
+								class="my-5 grid aspect-[1.65] min-h-[150px] place-items-center rounded-[1.2rem] bg-[#075746] px-4 text-center sm:my-7 sm:aspect-[2.25] sm:min-h-[220px]"
+								aria-label="Місце для фото або відео вправи"
+							>
+								<div>
+									<p class="text-[11px] font-semibold tracking-[0.16em] text-[#A7D1BA]">МЕДІА ВПРАВИ</p>
+									<p class="mt-2 text-sm text-[#D0E5D8]">Фото або відео з’явиться тут</p>
+								</div>
+							</div>
 
-					<div class="mt-5 flex flex-wrap gap-2 border-t border-[#343B45] pt-4">
+							<div>
+								<p class="text-sm font-medium text-[#B7D9C5]">{{ groupLabel(currentExercise.group) }}</p>
+								<h1 id="current-exercise-heading" class="mt-1 max-w-3xl text-[1.7rem] font-semibold leading-tight tracking-[-0.035em] sm:text-4xl">
+									{{ currentExercise.name }}
+								</h1>
+							</div>
+						</section>
+
+						<div class="mt-5">
+							<div class="flex flex-wrap items-baseline justify-between gap-2">
+								<p class="text-sm text-[#A5B5AA]">{{ targetSummary }}</p>
+								<p class="text-xs tabular-nums text-[#83938A]">
+									{{ currentExerciseSets.length }} збережено
+								</p>
+							</div>
+
+							<section v-if="currentExerciseSets.length" class="mt-4" aria-label="Збережені підходи">
+								<ol>
+									<li
+										v-for="set in currentExerciseSets"
+										:key="set.id"
+										class="flex min-h-12 items-center gap-3 border-b border-[#29372F] py-2.5 last:border-0"
+									>
+										<span class="w-20 shrink-0 text-sm text-[#9BAAA0]">Підхід {{ set.set_number }}</span>
+										<span class="min-w-0 flex-1 text-sm font-medium tabular-nums text-[#E4EAE4]">
+											{{ set.reps }} повт.
+											<span v-if="set.weight_kg !== null" class="text-[#9BAAA0]"> · {{ set.weight_kg }} кг</span>
+										</span>
+										<button
+											type="button"
+											class="min-h-10 rounded-lg px-3 text-sm font-medium text-[#C9F27A] transition-colors hover:bg-[#1B2921] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A] disabled:opacity-40 motion-reduce:transition-none"
+											:aria-label="`Редагувати підхід ${set.set_number}`"
+											:disabled="hasPendingAction"
+											@click="editSet(set)"
+										>
+											{{ editingSetNumber === set.set_number ? 'Обрано' : 'Змінити' }}
+										</button>
+									</li>
+								</ol>
+							</section>
+
+							<div v-if="currentExercise.status === 'completed'" class="mt-3 flex flex-wrap items-center gap-2">
+								<button
+									v-if="setDraftMode === null"
+									type="button"
+									class="min-h-10 rounded-lg px-3 text-sm font-semibold text-[#C9F27A] transition-colors hover:bg-[#1B2921] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A] disabled:opacity-40 motion-reduce:transition-none"
+									:disabled="hasPendingAction"
+									@click="addSet"
+								>
+									Додати підхід
+								</button>
+								<button
+									v-else
+									type="button"
+									class="min-h-10 rounded-lg px-3 text-sm font-medium text-[#9BAAA0] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A] disabled:opacity-40"
+									:disabled="hasPendingAction"
+									@click="cancelSetEdit"
+								>
+									Скасувати редагування
+								</button>
+							</div>
+
+							<div
+								v-if="currentExercise.status === 'skipped'"
+								class="mt-5 border-t border-[#2B3D32] pt-5"
+							>
+								<p class="text-sm leading-6 text-[#A7B5AC]">
+									Відновіть вправу, щоб записати підхід і виконати її. Завершити тренування з активною вправою не можна.
+								</p>
+								<button
+									type="button"
+									class="mt-4 min-h-12 rounded-xl bg-[#C9F27A] px-5 font-bold text-[#17211A] transition-colors hover:bg-[#D8F89B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EAF7D4] disabled:opacity-50 motion-reduce:transition-none"
+									:disabled="hasPendingAction"
+									@click="resumeCurrentExercise"
+								>
+									{{ pendingAction === 'saving-queue' ? 'Відновлюємо…' : 'Відновити вправу' }}
+								</button>
+							</div>
+
+							<form
+								v-if="currentExercise.status !== 'skipped'"
+								class="mt-5 rounded-2xl bg-[#17211B] p-4 sm:p-5"
+								@submit.prevent="submitSet"
+							>
+								<div class="grid gap-3 sm:grid-cols-2">
+									<label class="min-w-0 space-y-2 text-sm font-medium text-[#B7C4BA]">
+										<span>Повторення</span>
+										<input
+											v-model="reps"
+											type="number"
+											min="1"
+											step="1"
+											required
+											:disabled="hasPendingAction || (currentExercise.status !== 'pending' && setDraftMode === null)"
+											class="h-14 w-full rounded-lg border-0 border-b-2 border-transparent bg-[#1A251E] px-4 text-xl font-semibold tabular-nums text-[#F3F4EF] outline-none transition-colors focus:border-[#C9F27A] focus:bg-[#202D24] focus:ring-0 disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none"
+											aria-label="Фактичні повторення"
+										>
+									</label>
+									<label class="min-w-0 space-y-2 text-sm font-medium text-[#B7C4BA]">
+										<span>Вага, кг <span class="font-normal text-[#819187]">необов’язково</span></span>
+										<input
+											v-model="weightKg"
+											type="number"
+											min="0"
+											step="0.1"
+											:disabled="hasPendingAction || (currentExercise.status !== 'pending' && setDraftMode === null)"
+											class="h-14 w-full rounded-lg border-0 border-b-2 border-transparent bg-[#1A251E] px-4 text-xl font-semibold tabular-nums text-[#F3F4EF] outline-none transition-colors focus:border-[#C9F27A] focus:bg-[#202D24] focus:ring-0 disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none"
+											aria-label="Фактична вага, кг"
+										>
+									</label>
+								</div>
+								<div class="mt-4 flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center">
+									<button
+										v-if="currentExercise.status === 'pending'"
+										type="button"
+										class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-[#9BAAA0] transition-colors hover:bg-[#202D24] hover:text-[#F1F5EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A] disabled:opacity-50 motion-reduce:transition-none sm:justify-start"
+										:disabled="hasPendingAction"
+										@click="skipCurrentExercise"
+									>
+										<SkipForward :size="16" aria-hidden="true" />
+										Пропустити вправу
+									</button>
+									<button
+										type="submit"
+										class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#26362C] px-4 text-sm font-semibold text-[#C9D9CB] transition-colors hover:bg-[#304236] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none sm:ml-auto"
+										:disabled="!canSaveSet"
+									>
+										<Check :size="16" aria-hidden="true" />
+										{{
+											pendingAction === 'saving-set'
+												? 'Зберігаємо…'
+												: setDraftMode === 'edit'
+													? 'Зберегти зміни'
+													: 'Зберегти підхід'
+										}}
+									</button>
+								</div>
+								<button
+									v-if="currentExercise.status === 'pending'"
+									type="button"
+									class="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#C9F27A] px-5 text-base font-bold text-[#17211A] transition-colors hover:bg-[#D8F89B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EAF7D4] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none"
+									:disabled="!currentExerciseSets.length || hasPendingAction"
+									@click="markCurrentComplete"
+								>
+									<Check :size="19" :stroke-width="2.5" aria-hidden="true" />
+									{{ pendingAction === 'saving-queue' ? 'Завершуємо…' : 'Завершити вправу' }}
+								</button>
+							</form>
+
+							<div v-if="queueComplete" class="mt-5 border-t border-[#2B3D32] pt-5">
+								<p class="text-sm text-[#A7B5AC]">Усі вправи позначені. Збережені підходи залишаться у підсумку.</p>
+								<button
+									type="button"
+									class="mt-4 min-h-12 rounded-xl bg-[#C9F27A] px-5 font-bold text-[#17211A] transition-colors hover:bg-[#D8F89B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EAF7D4] disabled:opacity-50 motion-reduce:transition-none"
+									:disabled="hasPendingAction || setDraftMode !== null"
+									@click="emit('complete')"
+								>
+									{{ pendingAction === 'completing' ? 'Завершуємо…' : 'Завершити тренування' }}
+								</button>
+							</div>
+						</div>
+					</div>
+
+					<div v-else class="mx-auto max-w-4xl rounded-[2rem] border border-[#2F4939] bg-[#18231C] p-5 sm:p-9">
+						<p class="text-sm font-semibold text-[#B8D591]">Черга завершена</p>
+						<h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Підсумувати тренування?</h1>
+						<p class="mt-3 max-w-xl leading-6 text-[#A7B5AC]">
+							Підтверджені підходи вже збережені. Завершення закриє цю сесію; пропущені вправи залишаться позначеними.
+						</p>
 						<button
 							type="button"
-							class="min-h-11 rounded-xl border border-[#414A56] px-4 text-sm font-semibold text-slate-200 hover:bg-[#2B323B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E35B62] disabled:opacity-50"
-							:disabled="!currentExerciseSets.length || hasPendingAction"
-							@click="markCurrentComplete"
-						>
-							Завершити вправу
-						</button>
-						<button
-							type="button"
-							class="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-slate-400 hover:bg-[#252B33] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E35B62] disabled:opacity-50"
+							class="mt-6 min-h-12 rounded-xl bg-[#C9F27A] px-5 font-bold text-[#17211A] transition-colors hover:bg-[#D8F89B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EAF7D4] disabled:opacity-50 motion-reduce:transition-none"
 							:disabled="hasPendingAction"
-							@click="skipCurrentExercise"
+							@click="emit('complete')"
 						>
-							<SkipForward :size="16" aria-hidden="true" />
-							Пропустити вправу
+							{{ pendingAction === 'completing' ? 'Завершуємо…' : 'Завершити тренування' }}
 						</button>
 					</div>
-				</div>
 
-				<div v-else class="rounded-3xl border border-[#333A44] bg-[#1B2027] p-5 sm:p-8">
-					<p class="text-sm font-semibold text-[#E78688]">Черга завершена</p>
-					<h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Підсумувати тренування?</h1>
-					<p class="mt-2 max-w-xl leading-6 text-slate-300">
-						Підтверджені підходи вже збережені. Завершення закриє цю сесію; пропущені вправи залишаться позначеними.
-					</p>
-					<button
-						type="button"
-						class="mt-6 min-h-12 rounded-xl bg-[#C7464F] px-5 font-bold text-white hover:bg-[#D3545C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F08D91] disabled:opacity-50"
-						:disabled="hasPendingAction"
-						@click="emit('complete')"
+					<p
+						v-if="error"
+						role="alert"
+						class="mt-4 rounded-xl border border-[#75423A] bg-[#2A211B] px-4 py-3 text-sm text-[#F4C9B5]"
 					>
-						{{ pendingAction === 'completing' ? 'Завершую…' : 'Завершити тренування' }}
-					</button>
-				</div>
-
-				<p v-if="error" role="alert" class="mt-4 rounded-xl border border-[#80373E] bg-[#351E23] px-4 py-3 text-sm text-[#FFC8CA]">
-					{{ error }}
-				</p>
-			</section>
+						{{ error }}
+					</p>
+				</section>
+			</div>
 		</div>
 	</main>
 </template>
