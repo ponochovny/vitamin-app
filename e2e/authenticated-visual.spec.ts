@@ -44,6 +44,7 @@ test('dashboard remains readable without horizontal overflow on mobile and deskt
 		await page.setViewportSize(viewport)
 		await page.goto('/')
 		await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+		await expect(page.getByRole('article', { name: 'Завершені тренування за сьогодні' })).toHaveCount(0)
 		await expect
 			.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
 			.toBe(true)
@@ -320,6 +321,22 @@ test('workout plans preserve exercise order and optional targets', async ({ page
 	await expect(page.getByRole('heading', { name: 'Тренування Б' })).toBeVisible()
 })
 
+test('workout graph shows empty dates and supports browsing previous weeks', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 760 })
+	await page.goto('/training')
+
+	const calendar = page.getByRole('region', { name: 'Календар тренувань' })
+	await expect(calendar.getByText('За цей день тренувань немає.')).toBeVisible()
+	await expect(calendar.getByRole('button', { name: 'Наступний тиждень' })).toBeDisabled()
+	await calendar.getByRole('button', { name: 'Попередній тиждень' }).click()
+	await expect(calendar.getByText('За цей день тренувань немає.')).toBeVisible()
+	await calendar.getByRole('button', { name: 'Наступний тиждень' }).click()
+	await expect(calendar.getByRole('button', { name: 'Наступний тиждень' })).toBeDisabled()
+	await expect
+		.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+		.toBe(true)
+})
+
 test('a stale workout-plan save does not show its error in a reopened editor', async ({ page }) => {
 	await page.goto('/workouts')
 	await page.getByRole('button', { name: 'Створити план' }).first().click()
@@ -500,8 +517,26 @@ test('workout sessions resume through a dark runner and save each set before adv
 	await expect(page.getByText('≈ 49 ккал', { exact: true })).toHaveCount(0)
 
 	await page.locator('header').getByRole('link', { name: 'До тренувань' }).click()
+	const calendar = page.getByRole('region', { name: 'Календар тренувань' })
+	const completedWorkoutDay = calendar.getByRole('button', { name: /1 завершене тренування/ })
+	await expect(completedWorkoutDay).toHaveAttribute('aria-pressed', 'true')
+	await expect(calendar.getByText('Сесія для перевірки')).toBeVisible()
+	await expect(calendar.getByText('≈ 210 ккал', { exact: true })).toBeVisible()
+	await calendar.getByRole('link', { name: 'Відкрити тренування «Сесія для перевірки»' }).click()
+	await expect(page.getByRole('heading', { name: 'Гарна робота' })).toBeVisible()
+	await expect(page.getByText('Віджимання', { exact: true })).toBeVisible()
+	const savedSquatSet = page.getByRole('list', { name: 'Підходи: Присідання зі штангою' }).getByRole('listitem')
+	await expect(savedSquatSet).toContainText('8 повт.')
+	await expect(savedSquatSet).toContainText('30 кг')
+	await page.locator('header').getByRole('link', { name: 'До тренувань' }).click()
+	await calendar.getByRole('button', { name: 'Попередній тиждень' }).click()
+	await expect(calendar.getByText('За цей день тренувань немає.')).toBeVisible()
+	await calendar.getByRole('button', { name: 'Наступний тиждень' }).click()
+	await expect(calendar.getByText('Сесія для перевірки')).toBeVisible()
+
 	await page.getByRole('link', { name: 'Сьогодні' }).click()
-	const workoutTile = page.getByRole('article', { name: 'Витрати енергії під час тренувань' })
+	const workoutTile = page.getByRole('article', { name: 'Завершені тренування за сьогодні' })
+	await expect(workoutTile).toContainText('1 тренування завершено')
 	await expect(workoutTile).toContainText('≈ 210 ккал')
 
 	await page.getByRole('link', { name: 'Журнал' }).click()

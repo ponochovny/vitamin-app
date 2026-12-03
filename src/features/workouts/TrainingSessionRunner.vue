@@ -15,6 +15,7 @@ import {
 	type WorkoutIntensity,
 } from '~/src/entities/workout/calories'
 import type { WorkoutSession } from '~/src/entities/workout/api/workoutSessionApi'
+import { formatNumber } from '~/src/shared/numbers'
 import WorkoutSessionQueue from './WorkoutSessionQueue.vue'
 
 type PendingAction = 'saving-set' | 'saving-queue' | 'completing' | null
@@ -206,6 +207,14 @@ function exerciseSets(exerciseId: string): WorkoutSessionSet[] {
 		.sort((left, right) => left.set_number - right.set_number)
 }
 
+function exerciseTargetsSummary(exercise: WorkoutSessionExercise): string | null {
+	const targets: string[] = []
+	if (exercise.targetSets !== null) targets.push(`${exercise.targetSets} підх.`)
+	if (exercise.targetReps !== null) targets.push(`${exercise.targetReps} повт.`)
+	if (exercise.targetWeightKg !== null) targets.push(`${formatNumber(exercise.targetWeightKg)} кг`)
+	return targets.length ? `Цілі: ${targets.join(' · ')}` : null
+}
+
 function moveExercise(id: string, direction: -1 | 1) {
 	emit('updateExercises', movePendingWorkoutExercise(props.session.exercises, id, direction))
 }
@@ -377,24 +386,48 @@ function submitSet() {
 								</p>
 							</div>
 
-							<ol class="mt-5 divide-y divide-[#304037]">
-								<li v-for="exercise in session.exercises" :key="exercise.id" class="flex items-start justify-between gap-4 py-4">
-									<div>
-										<p class="font-semibold">{{ exercise.name }}</p>
-										<p class="mt-1 text-sm text-[#9BAAA0]">
-											{{
-												exercise.status === 'skipped'
-													? 'Пропущено'
-													: `${exerciseSets(exercise.id).length} підходів`
-											}}
-										</p>
+							<ol class="mt-5 divide-y divide-[#304037]" aria-label="Вправи та записані підходи">
+								<li v-for="exercise in session.exercises" :key="exercise.id" class="py-4">
+									<div class="flex items-start justify-between gap-4">
+										<div class="min-w-0">
+											<p class="font-semibold">{{ exercise.name }}</p>
+											<p class="mt-1 text-sm text-[#9BAAA0]">
+												{{
+													exercise.status === 'skipped'
+														? 'Пропущено'
+														: `${exerciseSets(exercise.id).length} підходів`
+												}}
+											</p>
+											<p v-if="exerciseTargetsSummary(exercise)" class="mt-1 text-xs text-[#9BAAA0]">
+												{{ exerciseTargetsSummary(exercise) }}
+											</p>
+										</div>
+										<div class="shrink-0 pt-1 text-right">
+											<p class="text-xs text-[#9BAAA0]">{{ groupLabel(exercise.group) }}</p>
+											<p v-if="exercise.calorieEstimate" class="mt-1 text-sm font-semibold tabular-nums text-[#D8F89B]">
+												≈ {{ exercise.calorieEstimate.calories }} ккал
+											</p>
+										</div>
 									</div>
-									<div class="pt-1 text-right">
-										<p class="text-xs text-[#9BAAA0]">{{ groupLabel(exercise.group) }}</p>
-										<p v-if="exercise.calorieEstimate" class="mt-1 text-sm font-semibold tabular-nums text-[#D8F89B]">
-											≈ {{ exercise.calorieEstimate.calories }} ккал
-										</p>
-									</div>
+									<ol
+										v-if="exerciseSets(exercise.id).length"
+										class="mt-3 space-y-1"
+										:aria-label="`Підходи: ${exercise.name}`"
+									>
+										<li
+											v-for="set in exerciseSets(exercise.id)"
+											:key="`${set.exercise_id}-${set.set_number}`"
+											class="flex items-center justify-between gap-3 rounded-lg bg-[#202D25] px-3 py-2 text-sm"
+										>
+											<span class="shrink-0 text-[#9BAAA0]">Підхід {{ set.set_number }}</span>
+											<span class="text-right font-medium tabular-nums text-[#E4EAE4]">
+												{{ set.reps }} повт.
+												<span v-if="set.weight_kg !== null" class="text-[#9BAAA0]">
+													· {{ formatNumber(set.weight_kg) }} кг
+												</span>
+											</span>
+										</li>
+									</ol>
 								</li>
 							</ol>
 

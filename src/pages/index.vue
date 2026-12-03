@@ -468,29 +468,20 @@
 				<article
 					v-if="workoutCalorieSummary.sessions.length"
 					class="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#153E35]/75 px-4 py-4 sm:px-5"
-					aria-label="Витрати енергії під час тренувань"
+					aria-label="Завершені тренування за сьогодні"
 				>
 					<div class="flex min-w-0 items-center gap-3">
-						<span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-secondary">
-							<Dumbbell :size="19" aria-hidden="true" />
+						<span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#111715] text-secondary">
+							<Check :size="21" :stroke-width="2.5" aria-hidden="true" />
 						</span>
 						<div class="min-w-0">
-							<p class="text-sm font-semibold text-white/90">Витрати під час тренувань</p>
-							<p class="mt-1 text-xl font-bold tabular-nums text-secondary">
-								{{
-									workoutCalorieSummary.totalCalories === null
-										? 'Оцінки немає'
-										: `≈ ${formatNumber(workoutCalorieSummary.totalCalories)} ккал`
-								}}
+							<p class="text-sm font-semibold text-white/90">Тренування сьогодні</p>
+							<p class="mt-1 text-lg font-bold text-secondary">
+								{{ workoutCountLabel(workoutCalorieSummary.sessions.length) }} завершено
 							</p>
-							<p class="mt-1 text-xs leading-5 text-white/70">
-								{{
-									workoutCalorieSummary.totalCalories === null
-										? 'Оцінку не розраховано: потрібні загальна тривалість і маса тіла.'
-										: workoutCalorieSummary.unestimatedExerciseCount
-											? 'Оцінка часткова: у попередніх тренуваннях бракує даних.'
-											: 'Орієнтовний розрахунок за загальною тривалістю, масою тіла та інтенсивністю.'
-								}}
+							<p v-if="workoutCalorieSummary.totalCalories !== null" class="mt-1 text-xs leading-5 text-white/75">
+								{{ workoutCalorieSummary.unestimatedExerciseCount ? 'Оцінка часткова' : 'Орієнтовна оцінка' }}:
+								≈ {{ formatNumber(workoutCalorieSummary.totalCalories) }} ккал
 							</p>
 						</div>
 					</div>
@@ -498,7 +489,7 @@
 						to="/training"
 						class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-white/85 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 					>
-						Тренування
+						Переглянути
 					</NuxtLink>
 				</article>
 			</section>
@@ -525,7 +516,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
-import { Dumbbell } from '@lucide/vue'
+import { Check, Dumbbell } from '@lucide/vue'
 import { formatNumber, formatVolume } from '~/src/shared/numbers'
 import { getLocalDate } from '~/src/shared/date'
 import { getWorkoutLocalDate, summarizeWorkoutDay } from '~/src/entities/workout/calories'
@@ -603,6 +594,16 @@ import {
 definePageMeta({
 	middleware: 'guest-home',
 })
+
+function workoutCountLabel(count: number): string {
+	const remainder = count % 10
+	const remainderHundred = count % 100
+	if (remainder === 1 && remainderHundred !== 11) return `${count} тренування`
+	if (remainder >= 2 && remainder <= 4 && (remainderHundred < 12 || remainderHundred > 14)) {
+		return `${count} тренування`
+	}
+	return `${count} тренувань`
+}
 
 useSeoMeta({
 	title: 'Щоденник їжі, води та самопочуття',

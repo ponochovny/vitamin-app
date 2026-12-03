@@ -5,10 +5,12 @@ import { listWorkoutPlans, type WorkoutPlan } from '~/src/entities/workout/api/w
 import {
 	deleteActiveWorkoutSession,
 	listActiveWorkoutSessions,
+	listCompletedWorkoutSessions,
 	startWorkoutSession,
 	type WorkoutSession,
 } from '~/src/entities/workout/api/workoutSessionApi'
 import { createWorkoutSessionExercises } from '~/src/entities/workout/sessionModel'
+import WorkoutCalendar from '~/src/features/workouts/WorkoutCalendar.vue'
 import WorkoutSectionNav from '~/src/features/workouts/WorkoutSectionNav.vue'
 import { Button } from '~/src/shared/ui/button'
 
@@ -17,12 +19,15 @@ const user = useSupabaseUser()
 const userId = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const plans = shallowRef<WorkoutPlan[]>([])
 const sessions = shallowRef<WorkoutSession[]>([])
+const completedSessions = shallowRef<WorkoutSession[]>([])
 const plansLoading = shallowRef(true)
 const sessionsLoading = shallowRef(true)
+const completedSessionsLoading = shallowRef(true)
 const pendingPlanId = shallowRef<string | null>(null)
 const pendingDeleteSessionId = shallowRef<string | null>(null)
 const plansError = shallowRef('')
 const sessionsError = shallowRef('')
+const completedSessionsError = shallowRef('')
 const startError = shallowRef('')
 const deleteError = shallowRef('')
 
@@ -31,17 +36,24 @@ watch(
 	(id) => {
 		plans.value = []
 		sessions.value = []
+		completedSessions.value = []
 		plansError.value = ''
 		sessionsError.value = ''
+		completedSessionsError.value = ''
 		deleteError.value = ''
 		pendingDeleteSessionId.value = null
 		if (!id) {
 			plansLoading.value = false
 			sessionsLoading.value = false
+			completedSessionsLoading.value = false
 			return
 		}
+		plansLoading.value = true
+		sessionsLoading.value = true
+		completedSessionsLoading.value = true
 		void loadPlans(id)
 		void loadSessions(id)
+		void loadCompletedSessions(id)
 	},
 	{ immediate: true },
 )
@@ -93,6 +105,32 @@ async function loadSessions(id = userId.value) {
 		}
 	} finally {
 		if (userId.value === id) sessionsLoading.value = false
+	}
+}
+
+async function loadCompletedSessions(id = userId.value) {
+	if (!id) return
+	completedSessionsLoading.value = true
+	completedSessionsError.value = ''
+	try {
+		const result = await listCompletedWorkoutSessions(supabase, id)
+		if (userId.value !== id) return
+		if (!result.ok) {
+			completedSessionsError.value =
+				result.reason === 'invalid-data'
+					? 'Завершене тренування містить некоректні дані. Оновіть сторінку або зверніться до підтримки.'
+					: 'Не вдалося завантажити календар тренувань. Перевірте з’єднання та спробуйте ще раз.'
+			return
+		}
+		completedSessions.value = result.data
+	} catch (cause) {
+		if (userId.value === id) {
+			console.error('Не вдалося завантажити календар тренувань.', cause)
+			completedSessionsError.value =
+				'Не вдалося завантажити календар тренувань. Перевірте з’єднання та спробуйте ще раз.'
+		}
+	} finally {
+		if (userId.value === id) completedSessionsLoading.value = false
 	}
 }
 
@@ -258,6 +296,13 @@ useSeoMeta({
 			</ul>
 			<p v-if="deleteError" role="alert" class="mt-3 text-sm text-destructive">{{ deleteError }}</p>
 		</section>
+
+		<WorkoutCalendar
+			:sessions="completedSessions"
+			:loading="completedSessionsLoading"
+			:error="completedSessionsError"
+			@retry="loadCompletedSessions()"
+		/>
 
 		<section class="mt-8" aria-labelledby="start-from-plan-heading">
 			<div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-border/80 pb-3">
