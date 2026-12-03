@@ -75,6 +75,15 @@ const skippedExerciseCount = computed(
 const queueComplete = computed(() => props.session.exercises.every((exercise) => exercise.status !== 'pending'))
 const savedSetCount = computed(() => props.sets.length)
 const hasPendingAction = computed(() => props.pendingAction !== null)
+const workoutCalorieExplanation = computed(() => {
+	if (workoutCalorieSummary.value.totalCalories === null) {
+		return 'Не розраховано: не вказана тривалість або маса тіла.'
+	}
+
+	return typeof props.session.estimated_calories === 'number'
+		? 'Приблизний розрахунок за загальною тривалістю, масою тіла та інтенсивністю.'
+		: 'Сума приблизних оцінок для окремих виконаних вправ.'
+})
 const calorieEstimate = computed<WorkoutCalorieEstimate | null>(() => {
 	if (!String(durationMinutes.value).trim()) return null
 	const durationValue = Number(durationMinutes.value)
@@ -357,13 +366,7 @@ function submitSet() {
 							<div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0C6A58] px-4 py-4 sm:px-5">
 								<div>
 									<p class="font-semibold text-[#F1F7E9]">Оцінка витрат</p>
-									<p class="mt-1 text-xs leading-5 text-[#C8E1D2]">
-										{{
-											workoutCalorieSummary.totalCalories === null
-												? 'Не розраховано: не вказана тривалість або маса тіла.'
-												: 'Приблизний розрахунок за загальною тривалістю, масою тіла та інтенсивністю.'
-										}}
-									</p>
+									<p class="mt-1 text-xs leading-5 text-[#C8E1D2]">{{ workoutCalorieExplanation }}</p>
 								</div>
 								<p class="text-xl font-bold tabular-nums text-[#D8F89B]">
 									{{
