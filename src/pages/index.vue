@@ -11,6 +11,15 @@
 					<span class="mr-1 text-xl leading-none">+</span>
 					Додати запис
 				</Button>
+				<NuxtLink
+					v-if="userId"
+					to="/training"
+					class="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#111715] text-[#C9F27A] transition-colors hover:bg-[#1B2921] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+					aria-label="Відкрити тренування"
+					title="Тренування"
+				>
+					<Dumbbell :size="20" :stroke-width="2.2" aria-hidden="true" />
+				</NuxtLink>
 				<Button
 					v-if="userId"
 					type="button"
@@ -476,9 +485,11 @@
 							</p>
 							<p class="mt-1 text-xs leading-5 text-white/70">
 								{{
-									workoutCalorieSummary.unestimatedExerciseCount
-										? 'Оцінка часткова: деякі вправи без даних.'
-										: 'Орієнтовний розрахунок за часом, масою тіла та інтенсивністю.'
+									workoutCalorieSummary.totalCalories === null
+										? 'Оцінку не розраховано: потрібні загальна тривалість і маса тіла.'
+										: workoutCalorieSummary.unestimatedExerciseCount
+											? 'Оцінка часткова: у попередніх тренуваннях бракує даних.'
+											: 'Орієнтовний розрахунок за загальною тривалістю, масою тіла та інтенсивністю.'
 								}}
 							</p>
 						</div>

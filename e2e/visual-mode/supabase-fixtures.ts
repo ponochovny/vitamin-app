@@ -32,7 +32,16 @@ interface VisualWorkoutSessionPayload {
 	user_id?: string
 	status?: string
 	completed_at?: string | null
+	duration_minutes?: number | null
+	body_weight_kg?: number | null
+	intensity?: string | null
+	estimated_calories?: number | null
 	updated_at?: string
+}
+
+interface VisualProfilePayload {
+	id: string
+	body_weight_kg: number | null
 }
 
 interface VisualWorkoutSetPayload {
@@ -80,7 +89,23 @@ function isVisualWorkoutSessionPayload(value: unknown): value is VisualWorkoutSe
 		(!('user_id' in value) || typeof value.user_id === 'string') &&
 		(!('status' in value) || typeof value.status === 'string') &&
 		(!('completed_at' in value) || value.completed_at === null || typeof value.completed_at === 'string') &&
+		(!('duration_minutes' in value) || value.duration_minutes === null || typeof value.duration_minutes === 'number') &&
+		(!('body_weight_kg' in value) || value.body_weight_kg === null || typeof value.body_weight_kg === 'number') &&
+		(!('intensity' in value) || value.intensity === null || typeof value.intensity === 'string') &&
+		(!('estimated_calories' in value) || value.estimated_calories === null || typeof value.estimated_calories === 'number') &&
 		(!('updated_at' in value) || typeof value.updated_at === 'string')
+	)
+}
+
+function isVisualProfilePayload(value: unknown): value is VisualProfilePayload {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		!Array.isArray(value) &&
+		'id' in value &&
+		typeof value.id === 'string' &&
+		'body_weight_kg' in value &&
+		(value.body_weight_kg === null || typeof value.body_weight_kg === 'number')
 	)
 }
 
@@ -115,6 +140,7 @@ export function createVisualSupabaseFetch(): typeof fetch {
 	let planSequence = 300
 	let sessionSequence = 100
 	let setSequence = 200
+	let visualBodyWeightKg: number | null = null
 
 	return async (input, init) => {
 		const request = input instanceof Request ? input : new Request(input, init)
@@ -124,6 +150,30 @@ export function createVisualSupabaseFetch(): typeof fetch {
 		if (!url.pathname.includes('/rest/v1/') || !table) {
 			return new Response(JSON.stringify({ message: 'Unknown visual fixture endpoint.' }), {
 				status: 404,
+				headers: { 'content-type': 'application/json' },
+			})
+		}
+
+		if (table === 'profiles' && request.method === 'POST') {
+			const body: unknown = await request.json()
+			if (!isVisualProfilePayload(body) || body.id !== VISUAL_USER_ID) {
+				return new Response(JSON.stringify({ message: 'Invalid visual profile fixture payload.' }), {
+					status: 400,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			const rows = rowsForTable('profiles')
+			const row = rows.find((profile) => profile.id === body.id)
+			if (!row) {
+				return new Response(JSON.stringify({ message: 'Visual profile not found.' }), {
+					status: 406,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			row.body_weight_kg = body.body_weight_kg
+			visualBodyWeightKg = body.body_weight_kg
+			return new Response(JSON.stringify(row), {
+				status: 200,
 				headers: { 'content-type': 'application/json' },
 			})
 		}
@@ -261,6 +311,10 @@ export function createVisualSupabaseFetch(): typeof fetch {
 					status: 'active',
 					started_at: timestamp,
 					completed_at: null,
+					duration_minutes: null,
+					body_weight_kg: null,
+					intensity: null,
+					estimated_calories: null,
 					created_at: timestamp,
 					updated_at: timestamp,
 				}
@@ -285,6 +339,10 @@ export function createVisualSupabaseFetch(): typeof fetch {
 			if (body.exercises) row.exercises = body.exercises
 			if (body.status) row.status = body.status
 			if (body.completed_at !== undefined) row.completed_at = body.completed_at
+			if (body.duration_minutes !== undefined) row.duration_minutes = body.duration_minutes
+			if (body.body_weight_kg !== undefined) row.body_weight_kg = body.body_weight_kg
+			if (body.intensity !== undefined) row.intensity = body.intensity
+			if (body.estimated_calories !== undefined) row.estimated_calories = body.estimated_calories
 			if (body.updated_at) row.updated_at = body.updated_at
 			return new Response(JSON.stringify(row), {
 				status: 200,
@@ -322,6 +380,7 @@ export function createVisualSupabaseFetch(): typeof fetch {
 		if (table === 'user_exercises') rows = userExercises
 		if (table === 'workout_sessions') rows = workoutSessions
 		if (table === 'workout_session_sets') rows = workoutSessionSets
+		if (table === 'profiles' && rows[0]) rows[0].body_weight_kg = visualBodyWeightKg
 		for (const key of ['user_id', 'id', 'kind', 'date', 'entry_date', 'status', 'session_id', 'exercise_id']) {
 			const filter = url.searchParams.get(key)
 			if (filter?.startsWith('eq.')) {
@@ -377,6 +436,7 @@ function rowsForTable(table: string): FixtureRow[] {
 		profiles: [
 			{
 				id: VISUAL_USER_ID,
+				body_weight_kg: null,
 				mood_periods: null,
 				consent_photos: false,
 				daily_targets: null,

@@ -44,8 +44,19 @@ const activeSession: WorkoutSession = {
 	status: 'active',
 	started_at: '2026-12-02T10:00:00.000Z',
 	completed_at: null,
+	duration_minutes: null,
+	body_weight_kg: null,
+	intensity: null,
+	estimated_calories: null,
 	created_at: '2026-12-02T10:00:00.000Z',
 	updated_at: '2026-12-02T10:00:00.000Z',
+}
+
+const sessionEstimate = {
+	durationMinutes: 10,
+	bodyWeightKg: 70,
+	intensity: 'moderate' as const,
+	calories: 61,
 }
 
 function createReadySession(): WorkoutSession {
@@ -72,6 +83,10 @@ function createCompletedSession(id: string): WorkoutSession {
 		id,
 		status: 'completed',
 		completed_at: '2026-12-02T10:30:00.000Z',
+		duration_minutes: 10,
+		body_weight_kg: 70,
+		intensity: 'moderate',
+		estimated_calories: 61,
 	}
 }
 
@@ -247,14 +262,32 @@ describe('completeWorkoutSession', () => {
 			.mockResolvedValueOnce(jsonResponse(completedSession))
 
 		await expect(
-			completeWorkoutSession(createSupabase(fetcher), 'user-1', activeSession),
+			completeWorkoutSession(createSupabase(fetcher), 'user-1', activeSession, sessionEstimate),
 		).resolves.toEqual({ ok: true, data: completedSession })
 
 		const updateUrl = new URL(String(fetcher.mock.calls[1]?.[0]))
 		expect(fetcher).toHaveBeenCalledTimes(2)
 		expect(fetcher.mock.calls[1]?.[1]?.method).toBe('PATCH')
+		expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toMatchObject({
+			duration_minutes: 10,
+			body_weight_kg: 70,
+			intensity: 'moderate',
+			estimated_calories: 61,
+		})
 		expect(updateUrl.searchParams.get('status')).toBe('eq.active')
 		expect(updateUrl.searchParams.get('updated_at')).toBe(`eq.${readySession.updated_at}`)
+	})
+
+	it('rejects a calorie estimate inconsistent with its saved inputs', async () => {
+		const fetcher = vi.fn<typeof fetch>()
+
+		await expect(
+			completeWorkoutSession(createSupabase(fetcher), 'user-1', activeSession, {
+				...sessionEstimate,
+				calories: 1,
+			}),
+		).resolves.toEqual({ ok: false, reason: 'invalid-input' })
+		expect(fetcher).not.toHaveBeenCalled()
 	})
 
 	it('does not complete if the session changed after checking its exercises', async () => {

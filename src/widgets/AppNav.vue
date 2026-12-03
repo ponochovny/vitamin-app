@@ -31,34 +31,16 @@
 				>
 			</NuxtLink>
 			<NuxtLink
-				to="/exercises"
-				class="flex min-h-11 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-			>
-				<Button
-					as="span"
-					:variant="route.path === '/exercises' ? 'default' : 'ghost'"
-					class="h-11 rounded-xl px-1 text-xs sm:px-4 sm:text-sm"
-					>Вправи</Button
-				>
-			</NuxtLink>
-			<NuxtLink
-				to="/workouts"
-				class="flex min-h-11 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-			>
-				<Button
-					as="span"
-					:variant="route.path === '/workouts' ? 'default' : 'ghost'"
-					class="h-11 rounded-xl px-1 text-xs sm:px-4 sm:text-sm"
-					>Плани</Button
-				>
-			</NuxtLink>
-			<NuxtLink
 				to="/training"
 				class="flex min-h-11 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 			>
 				<Button
 					as="span"
-					:variant="route.path === '/training' ? 'default' : 'ghost'"
+					:variant="
+						route.path.startsWith('/training') || route.path === '/workouts' || route.path === '/exercises'
+							? 'default'
+							: 'ghost'
+					"
 					class="h-11 rounded-xl px-1 text-xs sm:px-4 sm:text-sm"
 					>Тренування</Button
 				>

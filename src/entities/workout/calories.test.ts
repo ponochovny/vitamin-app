@@ -45,6 +45,38 @@ describe('getWorkoutLocalDate', () => {
 })
 
 describe('summarizeWorkoutDay', () => {
+	it('uses the saved workout-level estimate without requiring exercise durations', () => {
+		const sessions: WorkoutCalorieSessionInput[] = [
+			{
+				id: 'session-1',
+				name: 'План А',
+				completed_at: '2026-12-03T10:00:00.000Z',
+				duration_minutes: 30,
+				body_weight_kg: 70,
+				intensity: 'moderate',
+				estimated_calories: 184,
+				exercises: [{ ...completedExercise, calorieEstimate: null }],
+			},
+		]
+
+		expect(summarizeWorkoutDay(sessions)).toEqual({
+			sessions: [
+				{
+					id: 'session-1',
+					name: 'План А',
+					completedAt: '2026-12-03T10:00:00.000Z',
+					exercises: [{ id: 'exercise-1', name: 'Присідання', calories: null }],
+					calories: 184,
+					durationMinutes: 30,
+					unestimatedExerciseCount: 0,
+				},
+			],
+			totalCalories: 184,
+			totalExerciseCount: 1,
+			unestimatedExerciseCount: 0,
+		})
+	})
+
 	it('sums only completed estimates and marks legacy exercises without estimates', () => {
 		const sessions: WorkoutCalorieSessionInput[] = [
 			{

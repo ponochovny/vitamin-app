@@ -1,6 +1,6 @@
 begin;
 
-select plan(49);
+select plan(51);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -149,6 +149,33 @@ select is((select count(*)::int from public.workout_templates), 1, 'users only s
 select is((select count(*)::int from public.workout_sessions), 1, 'users only see their own workout sessions');
 select is((select count(*)::int from public.workout_session_sets), 1, 'users only see their own workout sets');
 select is((select count(*)::int from public.reaction_observations), 1, 'observations are limited to owned food logs');
+
+select throws_ok(
+	$$update public.profiles
+	  set body_weight_kg = 10
+	  where id = '10000000-0000-4000-8000-000000000001'$$,
+	'23514',
+	null,
+	'profile body weight must be within the supported range'
+);
+
+select throws_ok(
+	$$insert into public.workout_sessions (
+	    user_id, name, exercises, duration_minutes, body_weight_kg, intensity, estimated_calories
+	  )
+	  values (
+	    '10000000-0000-4000-8000-000000000001',
+	    'Неповна оцінка',
+	    '[{"id":"30000000-0000-4000-8000-000000000005","catalogId":"plank","name":"Планка","group":"core","targetSets":null,"targetReps":null,"targetWeightKg":null,"status":"pending"}]',
+	    30,
+	    80,
+	    'moderate',
+	    null
+	  )$$,
+	'23514',
+	null,
+	'workout estimate fields must be all null or all valid'
+);
 
 select lives_ok(
 	$$insert into public.user_drink_types (user_id, kind, name)

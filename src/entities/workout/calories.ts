@@ -20,6 +20,10 @@ export interface WorkoutCalorieSessionInput {
 	id: string
 	name: string
 	completed_at: string | null
+	duration_minutes?: number | null
+	body_weight_kg?: number | null
+	intensity?: WorkoutIntensity | null
+	estimated_calories?: number | null
 	exercises: readonly WorkoutSessionExercise[]
 }
 
@@ -113,11 +117,14 @@ export function summarizeWorkoutDay(sessions: readonly WorkoutCalorieSessionInpu
 			calories: exercise.calorieEstimate?.calories ?? null,
 		}))
 		const estimatedExercises = completedExercises.filter((exercise) => exercise.calorieEstimate)
-		const calories = estimatedExercises.reduce(
+		const legacyCalories = estimatedExercises.reduce(
 			(total, exercise) => total + (exercise.calorieEstimate?.calories ?? 0),
 			0,
 		)
-		const unestimatedExerciseCount = completedExercises.length - estimatedExercises.length
+		const sessionCalories = typeof session.estimated_calories === 'number' ? session.estimated_calories : null
+		const calories = sessionCalories ?? (estimatedExercises.length ? legacyCalories : null)
+		const unestimatedExerciseCount =
+			sessionCalories !== null ? 0 : completedExercises.length - estimatedExercises.length
 
 		return [
 			{
@@ -125,28 +132,30 @@ export function summarizeWorkoutDay(sessions: readonly WorkoutCalorieSessionInpu
 				name: session.name,
 				completedAt: session.completed_at,
 				exercises,
-				calories: estimatedExercises.length ? calories : null,
+				calories,
 				durationMinutes:
-					unestimatedExerciseCount === 0 && estimatedExercises.length
-						? estimatedExercises.reduce((total, exercise) => total + (exercise.calorieEstimate?.durationMinutes ?? 0), 0)
-						: null,
+					typeof session.duration_minutes === 'number'
+						? session.duration_minutes
+						: unestimatedExerciseCount === 0 && estimatedExercises.length
+							? estimatedExercises.reduce(
+									(total, exercise) => total + (exercise.calorieEstimate?.durationMinutes ?? 0),
+									0,
+								)
+							: null,
 				unestimatedExerciseCount,
 			},
 		]
 	})
 
-	const estimatedExercises = summaries.reduce(
-		(total, session) => total + session.exercises.filter((exercise) => exercise.calories !== null).length,
-		0,
-	)
+	const estimatedSessions = summaries.filter((session) => session.calories !== null)
 	const unestimatedExerciseCount = summaries.reduce((total, session) => total + session.unestimatedExerciseCount, 0)
 
 	return {
 		sessions: summaries.sort((left, right) => right.completedAt.localeCompare(left.completedAt)),
-		totalCalories: estimatedExercises
+		totalCalories: estimatedSessions.length
 			? summaries.reduce((total, session) => total + (session.calories ?? 0), 0)
 			: null,
-		totalExerciseCount: estimatedExercises + unestimatedExerciseCount,
+		totalExerciseCount: summaries.reduce((total, session) => total + session.exercises.length, 0),
 		unestimatedExerciseCount,
 	}
 }

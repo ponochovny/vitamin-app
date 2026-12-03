@@ -8,18 +8,25 @@ import {
 	type WorkoutSessionSet,
 	type WorkoutSessionSetDraft,
 } from '../sessionModel'
+import {
+	parseWorkoutCalorieEstimate,
+	type WorkoutCalorieEstimate,
+	type WorkoutIntensity,
+} from '../calories'
 
 type WorkoutSessionRow = Database['public']['Tables']['workout_sessions']['Row']
 
-export interface WorkoutSession extends Omit<WorkoutSessionRow, 'exercises'> {
+export interface WorkoutSession extends Omit<WorkoutSessionRow, 'exercises' | 'intensity'> {
 	exercises: WorkoutSessionExercise[]
+	intensity: WorkoutIntensity | null
 }
 
 export type WorkoutSessionApiResult<T, Reason extends string> =
 	| { ok: true; data: T }
 	| { ok: false; reason: Reason }
 
-const sessionSelect = 'id, user_id, name, exercises, status, started_at, completed_at, created_at, updated_at'
+const sessionSelect =
+	'id, user_id, name, exercises, status, started_at, completed_at, duration_minutes, body_weight_kg, intensity, estimated_calories, created_at, updated_at'
 const setSelect =
 	'id, user_id, session_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at'
 const completedSessionsPageSize = 1000
@@ -52,16 +59,36 @@ function serializeExercises(exercises: WorkoutSessionExercise[]): Json[] {
 
 function validateSession(row: WorkoutSessionRow): WorkoutSession | null {
 	const exercises = parseWorkoutSessionExercises(row.exercises)
+	const hasCalorieEstimate = [
+		row.duration_minutes,
+		row.body_weight_kg,
+		row.intensity,
+		row.estimated_calories,
+	].some((value) => value !== null)
+	const calorieEstimate = hasCalorieEstimate
+		? parseWorkoutCalorieEstimate({
+				durationMinutes: row.duration_minutes,
+				bodyWeightKg: row.body_weight_kg,
+				intensity: row.intensity,
+				calories: row.estimated_calories,
+			})
+		: null
 	if (
 		!isValidName(row.name) ||
 		(row.status !== 'active' && row.status !== 'completed') ||
 		(row.status === 'active' && row.completed_at !== null) ||
 		(row.status === 'completed' && row.completed_at === null) ||
+		(hasCalorieEstimate && !calorieEstimate) ||
 		!exercises
 	) {
 		return null
 	}
-	return { ...row, name: row.name.trim(), exercises }
+	return {
+		...row,
+		name: row.name.trim(),
+		exercises,
+		intensity: calorieEstimate?.intensity ?? null,
+	}
 }
 
 function validateSets(rows: unknown[]): WorkoutSessionSet[] | null {
@@ -276,7 +303,12 @@ export async function completeWorkoutSession(
 	supabase: SupabaseClient<Database>,
 	userId: string,
 	session: WorkoutSession,
+	calorieEstimate: WorkoutCalorieEstimate | null = null,
 ): Promise<WorkoutSessionApiResult<WorkoutSession, 'save' | 'invalid-input' | 'invalid-data'>> {
+	if (calorieEstimate && !parseWorkoutCalorieEstimate(calorieEstimate)) {
+		return { ok: false, reason: 'invalid-input' }
+	}
+
 	const { data: currentData, error: loadError } = await supabase
 		.from('workout_sessions')
 		.select(sessionSelect)
@@ -294,7 +326,15 @@ export async function completeWorkoutSession(
 	const completedAt = new Date().toISOString()
 	const { data, error } = await supabase
 		.from('workout_sessions')
-		.update({ status: 'completed', completed_at: completedAt, updated_at: completedAt })
+		.update({
+			status: 'completed',
+			completed_at: completedAt,
+			duration_minutes: calorieEstimate?.durationMinutes ?? null,
+			body_weight_kg: calorieEstimate?.bodyWeightKg ?? null,
+			intensity: calorieEstimate?.intensity ?? null,
+			estimated_calories: calorieEstimate?.calories ?? null,
+			updated_at: completedAt,
+		})
 		.eq('id', session.id)
 		.eq('user_id', userId)
 		.eq('status', 'active')

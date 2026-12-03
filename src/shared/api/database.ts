@@ -343,6 +343,7 @@ export type Database = {
 					daily_targets: Json
 					day_end: string
 					day_start: string
+					body_weight_kg: number | null
 					id: string
 					locale: string
 					mood_periods: Json
@@ -357,6 +358,7 @@ export type Database = {
 					daily_targets?: Json
 					day_end?: string
 					day_start?: string
+					body_weight_kg?: number | null
 					id: string
 					locale?: string
 					mood_periods?: Json
@@ -371,6 +373,7 @@ export type Database = {
 					daily_targets?: Json
 					day_end?: string
 					day_start?: string
+					body_weight_kg?: number | null
 					id?: string
 					locale?: string
 					mood_periods?: Json
@@ -538,10 +541,14 @@ export type Database = {
 			}
 			workout_sessions: {
 				Row: {
+					body_weight_kg: number | null
 					completed_at: string | null
 					created_at: string
+					duration_minutes: number | null
+					estimated_calories: number | null
 					exercises: Json
 					id: string
+					intensity: string | null
 					name: string
 					started_at: string
 					status: string
@@ -549,10 +556,14 @@ export type Database = {
 					user_id: string
 				}
 				Insert: {
+					body_weight_kg?: number | null
 					completed_at?: string | null
 					created_at?: string
+					duration_minutes?: number | null
+					estimated_calories?: number | null
 					exercises: Json
 					id?: string
+					intensity?: string | null
 					name: string
 					started_at?: string
 					status?: string
@@ -560,10 +571,14 @@ export type Database = {
 					user_id: string
 				}
 				Update: {
+					body_weight_kg?: number | null
 					completed_at?: string | null
 					created_at?: string
+					duration_minutes?: number | null
+					estimated_calories?: number | null
 					exercises?: Json
 					id?: string
+					intensity?: string | null
 					name?: string
 					started_at?: string
 					status?: string

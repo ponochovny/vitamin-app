@@ -15,6 +15,7 @@ import {
 	type WorkoutPlan,
 } from '~/src/entities/workout/api/workoutPlanApi'
 import type { WorkoutPlanDraft, WorkoutPlanExercise } from '~/src/entities/workout/model'
+import WorkoutSectionNav from '~/src/features/workouts/WorkoutSectionNav.vue'
 import { Button } from '~/src/shared/ui/button'
 
 const supabase = useSupabaseClient()
@@ -202,6 +203,7 @@ useSeoMeta({
 
 <template>
 	<main class="pb-12 pt-6 sm:pt-8">
+		<WorkoutSectionNav />
 		<header class="flex flex-wrap items-end justify-between gap-4">
 			<div>
 				<h1 class="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Плани тренувань</h1>

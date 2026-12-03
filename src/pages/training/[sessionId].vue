@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import TrainingSessionRunner from '~/src/features/workouts/TrainingSessionRunner.vue'
 import { getLocalDate } from '~/src/shared/date'
 import { useDashboardCache } from '~/src/features/dashboard/composables/useDashboardCache'
+import { getWorkoutProfileSettings } from '~/src/entities/workout/api/workoutProfileApi'
 import {
 	completeWorkoutSession,
 	getWorkoutSession,
@@ -16,6 +17,7 @@ import type {
 	WorkoutSessionSet,
 	WorkoutSessionSetDraft,
 } from '~/src/entities/workout/sessionModel'
+import type { WorkoutCalorieEstimate } from '~/src/entities/workout/calories'
 
 type PendingAction = 'saving-set' | 'saving-queue' | 'completing' | null
 
@@ -28,6 +30,8 @@ const userId = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const sessionId = computed(() => (typeof route.params.sessionId === 'string' ? route.params.sessionId : null))
 const session = shallowRef<WorkoutSession | null>(null)
 const sets = shallowRef<WorkoutSessionSet[]>([])
+const profileWeightKg = shallowRef<number | null>(null)
+const profileWeightError = shallowRef('')
 const loading = shallowRef(true)
 const pendingAction = shallowRef<PendingAction>(null)
 const loadError = shallowRef('')
@@ -38,6 +42,8 @@ watch(
 	([id, currentSessionId]) => {
 		session.value = null
 		sets.value = []
+		profileWeightKg.value = null
+		profileWeightError.value = ''
 		loadError.value = ''
 		actionError.value = ''
 		if (!id || !currentSessionId) {
@@ -54,11 +60,24 @@ async function loadSession(id: string, currentSessionId: string) {
 	loading.value = true
 	loadError.value = ''
 	try {
-		const [sessionResult, setResult] = await Promise.all([
+		const profileResultPromise = getWorkoutProfileSettings(supabase, id).catch((cause) => {
+			console.error('Не вдалося завантажити масу тіла для тренування.', cause)
+			return { ok: false as const, reason: 'load' as const }
+		})
+		const [sessionResult, setResult, profileResult] = await Promise.all([
 			getWorkoutSession(supabase, id, currentSessionId),
 			listWorkoutSessionSets(supabase, id, currentSessionId),
+			profileResultPromise,
 		])
 		if (userId.value !== id || sessionId.value !== currentSessionId) return
+		if (profileResult.ok) {
+			profileWeightKg.value = profileResult.data.bodyWeightKg
+		} else {
+			profileWeightError.value =
+				profileResult.reason === 'invalid-data'
+					? 'У профілі збережена некоректна маса тіла.'
+					: 'Не вдалося завантажити масу тіла з профілю.'
+		}
 		if (!sessionResult.ok) {
 			loadError.value =
 				sessionResult.reason === 'not-found'
@@ -156,19 +175,19 @@ async function updateExercises(exercises: WorkoutSessionExercise[]) {
 	}
 }
 
-async function completeSession() {
+async function completeSession(calorieEstimate: WorkoutCalorieEstimate | null) {
 	const id = userId.value
 	const currentSession = session.value
 	if (!id || !currentSession || currentSession.status !== 'active' || pendingAction.value) return
 	pendingAction.value = 'completing'
 	actionError.value = ''
 	try {
-		const result = await completeWorkoutSession(supabase, id, currentSession)
+		const result = await completeWorkoutSession(supabase, id, currentSession, calorieEstimate)
 		if (userId.value !== id || session.value?.id !== currentSession.id) return
 		if (!result.ok) {
 			actionError.value =
 				result.reason === 'invalid-input'
-					? 'Завершіть або пропустіть решту вправ перед підсумком.'
+					? 'Завершіть або пропустіть решту вправ і перевірте дані для оцінки.'
 					: result.reason === 'invalid-data'
 						? 'Сервер повернув некоректний підсумок. Зверніться до підтримки.'
 						: 'Тренування не завершено. Перевірте з’єднання та спробуйте ще раз.'
@@ -229,6 +248,8 @@ useSeoMeta({
 				:key="session.id"
 				:session="session"
 				:sets="sets"
+				:profile-weight-kg="profileWeightKg"
+				:profile-weight-error="profileWeightError"
 				:pending-action="pendingAction"
 				:error="actionError"
 				@save-set="saveSet"

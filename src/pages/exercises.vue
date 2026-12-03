@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { Search, Plus, X } from '@lucide/vue'
 import { Input } from '~/src/shared/ui/input'
 import { Button } from '~/src/shared/ui/button'
+import WorkoutSectionNav from '~/src/features/workouts/WorkoutSectionNav.vue'
 import {
 	EXERCISE_GROUPS,
 	STANDARD_EXERCISES,
@@ -169,6 +170,7 @@ useSeoMeta({
 
 <template>
 	<main class="pb-12 pt-6 sm:pt-8">
+		<WorkoutSectionNav />
 		<header class="flex flex-wrap items-end justify-between gap-4">
 			<div>
 				<h1 class="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Каталог вправ</h1>

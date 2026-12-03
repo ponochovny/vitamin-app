@@ -9,6 +9,7 @@ import {
 	type WorkoutSession,
 } from '~/src/entities/workout/api/workoutSessionApi'
 import { createWorkoutSessionExercises } from '~/src/entities/workout/sessionModel'
+import WorkoutSectionNav from '~/src/features/workouts/WorkoutSectionNav.vue'
 import { Button } from '~/src/shared/ui/button'
 
 const supabase = useSupabaseClient()
@@ -190,6 +191,7 @@ useSeoMeta({
 
 <template>
 	<main class="pb-12 pt-6 sm:pt-8">
+		<WorkoutSectionNav />
 		<header class="max-w-2xl">
 			<h1 class="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Тренування</h1>
 			<p class="mt-2 text-sm leading-6 text-muted-foreground">
