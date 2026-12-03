@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { getWorkoutLocalDate, summarizeWorkoutDay } from '~/src/entities/workout/calories'
 import { buildWorkoutCalendarWeek, shiftWorkoutCalendarWeek } from '~/src/entities/workout/calendar'
@@ -18,10 +18,10 @@ const emit = defineEmits<{
 	retry: []
 }>()
 
-const todayDate = getLocalDate()
-const currentWeekStart = buildWorkoutCalendarWeek(todayDate).startDate
-const weekStart = shallowRef(currentWeekStart)
-const selectedDate = shallowRef(todayDate)
+const todayDate = shallowRef(getLocalDate())
+const currentWeekStart = computed(() => buildWorkoutCalendarWeek(todayDate.value).startDate)
+const weekStart = shallowRef(currentWeekStart.value)
+const selectedDate = shallowRef(todayDate.value)
 const calendarWeek = computed(() => buildWorkoutCalendarWeek(weekStart.value))
 const weekLabel = computed(() => {
 	const formatter = new Intl.DateTimeFormat('uk-UA', {
@@ -35,7 +35,7 @@ const weekLabel = computed(() => {
 	return `${start} — ${end}`
 })
 const canGoPrevious = computed(() => weekStart.value > '0001-01-01')
-const canGoNext = computed(() => weekStart.value < currentWeekStart)
+const canGoNext = computed(() => weekStart.value < currentWeekStart.value)
 type CompletedWorkoutSession = WorkoutSession & { completed_at: string }
 const completedSessions = computed(() =>
 	props.sessions.filter(
@@ -72,6 +72,94 @@ const selectedDateLabel = computed(() =>
 		timeZone: 'UTC',
 	}).format(new Date(`${selectedDate.value}T12:00:00.000Z`)),
 )
+
+let midnightRefreshTimeout: number | undefined
+
+function millisecondsUntilNextKyivMidnight(now: Date): number {
+	const formatter = new Intl.DateTimeFormat('en-CA', {
+		timeZone: 'Europe/Kyiv',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit',
+		hourCycle: 'h23',
+	})
+	const getLocalTimestamp = (date: Date) => {
+		const values = Object.fromEntries(
+			formatter
+				.formatToParts(date)
+				.filter((part) => part.type !== 'literal')
+				.map((part) => [part.type, part.value]),
+		)
+		return Date.UTC(
+			Number(values.year),
+			Number(values.month) - 1,
+			Number(values.day),
+			Number(values.hour),
+			Number(values.minute),
+			Number(values.second),
+		)
+	}
+
+	const localNow = new Date(getLocalTimestamp(now))
+	const nextLocalMidnight = Date.UTC(
+		localNow.getUTCFullYear(),
+		localNow.getUTCMonth(),
+		localNow.getUTCDate() + 1,
+	)
+	let nextMidnight = nextLocalMidnight
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const offset = getLocalTimestamp(new Date(nextMidnight)) - nextMidnight
+		nextMidnight = nextLocalMidnight - offset
+	}
+
+	return Math.max(0, nextMidnight - now.getTime())
+}
+
+function updateTodayDate() {
+	const updatedDate = getLocalDate()
+	if (updatedDate === todayDate.value) return
+
+	const previousCurrentWeekStart = currentWeekStart.value
+	todayDate.value = updatedDate
+	if (weekStart.value === previousCurrentWeekStart) {
+		weekStart.value = currentWeekStart.value
+		selectedDate.value = updatedDate
+	}
+}
+
+function refreshDateAndSchedule() {
+	updateTodayDate()
+	if (midnightRefreshTimeout !== undefined) {
+		window.clearTimeout(midnightRefreshTimeout)
+	}
+	midnightRefreshTimeout = window.setTimeout(
+		refreshDateAndSchedule,
+		millisecondsUntilNextKyivMidnight(new Date()),
+	)
+}
+
+function handleVisibilityChange() {
+	if (document.visibilityState === 'visible') refreshDateAndSchedule()
+}
+
+function handlePageFocus() {
+	refreshDateAndSchedule()
+}
+
+onMounted(() => {
+	document.addEventListener('visibilitychange', handleVisibilityChange)
+	window.addEventListener('focus', handlePageFocus)
+	refreshDateAndSchedule()
+})
+
+onUnmounted(() => {
+	document.removeEventListener('visibilitychange', handleVisibilityChange)
+	window.removeEventListener('focus', handlePageFocus)
+	if (midnightRefreshTimeout !== undefined) window.clearTimeout(midnightRefreshTimeout)
+})
 
 function workoutCountLabel(count: number): string {
 	const remainder = count % 10
@@ -123,7 +211,7 @@ function peakHeight(count: number): number {
 
 function changeWeek(direction: -1 | 1) {
 	weekStart.value = shiftWorkoutCalendarWeek(weekStart.value, direction)
-	selectedDate.value = weekStart.value === currentWeekStart ? todayDate : weekStart.value
+	selectedDate.value = weekStart.value === currentWeekStart.value ? todayDate.value : weekStart.value
 }
 </script>
 
