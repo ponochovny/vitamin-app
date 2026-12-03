@@ -30,6 +30,8 @@ const sessionSelect =
 const setSelect =
 	'id, user_id, session_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at'
 const completedSessionsPageSize = 1000
+const workoutSetSessionBatchSize = 100
+const workoutSetPageSize = 1000
 
 function isValidName(name: string): boolean {
 	const trimmedName = name.trim()
@@ -202,6 +204,48 @@ export async function listWorkoutSessionSets(
 	const sets = validateSets(data ?? [])
 	if (!sets) return { ok: false, reason: 'invalid-data' }
 	return { ok: true, data: sets }
+}
+
+export async function listWorkoutSessionSetsForSessions(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	sessionIds: readonly string[],
+): Promise<WorkoutSessionApiResult<WorkoutSessionSet[], 'load' | 'invalid-data'>> {
+	const uniqueSessionIds = [...new Set(sessionIds)]
+	if (!uniqueSessionIds.length) return { ok: true, data: [] }
+
+	const sets: WorkoutSessionSet[] = []
+	for (let batchOffset = 0; batchOffset < uniqueSessionIds.length; batchOffset += workoutSetSessionBatchSize) {
+		const sessionIdBatch = uniqueSessionIds.slice(batchOffset, batchOffset + workoutSetSessionBatchSize)
+		let pageOffset = 0
+		while (true) {
+			const { data, error } = await supabase
+				.from('workout_session_sets')
+				.select(setSelect)
+				.eq('user_id', userId)
+				.in('session_id', sessionIdBatch)
+				.order('completed_at', { ascending: true })
+				.order('set_number', { ascending: true })
+				.range(pageOffset, pageOffset + workoutSetPageSize - 1)
+			if (error) return { ok: false, reason: 'load' }
+
+			const pageSets = validateSets(data ?? [])
+			if (!pageSets) return { ok: false, reason: 'invalid-data' }
+			sets.push(...pageSets)
+			if (pageSets.length < workoutSetPageSize) break
+			pageOffset += workoutSetPageSize
+		}
+	}
+
+	return {
+		ok: true,
+		data: sets.sort(
+			(left, right) =>
+				left.completed_at.localeCompare(right.completed_at) ||
+				left.session_id.localeCompare(right.session_id) ||
+				left.set_number - right.set_number,
+		),
+	}
 }
 
 export async function startWorkoutSession(

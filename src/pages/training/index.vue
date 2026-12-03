@@ -6,13 +6,18 @@ import {
 	deleteActiveWorkoutSession,
 	listActiveWorkoutSessions,
 	listCompletedWorkoutSessions,
+	listWorkoutSessionSetsForSessions,
 	startWorkoutSession,
 	type WorkoutSession,
 } from '~/src/entities/workout/api/workoutSessionApi'
 import { createWorkoutSessionExercises } from '~/src/entities/workout/sessionModel'
+import type { WorkoutSessionSet } from '~/src/entities/workout/sessionModel'
+import { getWorkoutProgressSessions } from '~/src/entities/workout/progress'
 import WorkoutCalendar from '~/src/features/workouts/WorkoutCalendar.vue'
+import WorkoutProgress from '~/src/features/workouts/WorkoutProgress.vue'
 import WorkoutSectionNav from '~/src/features/workouts/WorkoutSectionNav.vue'
 import { Button } from '~/src/shared/ui/button'
+import { getLocalDate } from '~/src/shared/date'
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
@@ -20,14 +25,17 @@ const userId = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const plans = shallowRef<WorkoutPlan[]>([])
 const sessions = shallowRef<WorkoutSession[]>([])
 const completedSessions = shallowRef<WorkoutSession[]>([])
+const progressSets = shallowRef<WorkoutSessionSet[]>([])
 const plansLoading = shallowRef(true)
 const sessionsLoading = shallowRef(true)
 const completedSessionsLoading = shallowRef(true)
+const progressSetsLoading = shallowRef(true)
 const pendingPlanId = shallowRef<string | null>(null)
 const pendingDeleteSessionId = shallowRef<string | null>(null)
 const plansError = shallowRef('')
 const sessionsError = shallowRef('')
 const completedSessionsError = shallowRef('')
+const progressSetsError = shallowRef('')
 const startError = shallowRef('')
 const deleteError = shallowRef('')
 
@@ -37,15 +45,18 @@ watch(
 		plans.value = []
 		sessions.value = []
 		completedSessions.value = []
+		progressSets.value = []
 		plansError.value = ''
 		sessionsError.value = ''
 		completedSessionsError.value = ''
+		progressSetsError.value = ''
 		deleteError.value = ''
 		pendingDeleteSessionId.value = null
 		if (!id) {
 			plansLoading.value = false
 			sessionsLoading.value = false
 			completedSessionsLoading.value = false
+			progressSetsLoading.value = false
 			return
 		}
 		plansLoading.value = true
@@ -111,7 +122,9 @@ async function loadSessions(id = userId.value) {
 async function loadCompletedSessions(id = userId.value) {
 	if (!id) return
 	completedSessionsLoading.value = true
+	progressSetsLoading.value = true
 	completedSessionsError.value = ''
+	progressSetsError.value = ''
 	try {
 		const result = await listCompletedWorkoutSessions(supabase, id)
 		if (userId.value !== id) return
@@ -120,17 +133,39 @@ async function loadCompletedSessions(id = userId.value) {
 				result.reason === 'invalid-data'
 					? 'Завершене тренування містить некоректні дані. Оновіть сторінку або зверніться до підтримки.'
 					: 'Не вдалося завантажити календар тренувань. Перевірте з’єднання та спробуйте ще раз.'
+			progressSetsError.value = 'Не вдалося завантажити завершені тренування для графіків прогресу.'
 			return
 		}
 		completedSessions.value = result.data
+		completedSessionsLoading.value = false
+
+		const progressSessions = getWorkoutProgressSessions(result.data, getLocalDate(), 365)
+		const setsResult = await listWorkoutSessionSetsForSessions(
+			supabase,
+			id,
+			progressSessions.map((session) => session.id),
+		)
+		if (userId.value !== id) return
+		if (!setsResult.ok) {
+			progressSetsError.value =
+				setsResult.reason === 'invalid-data'
+					? 'Записи підходів містять некоректні дані. Оновіть сторінку або зверніться до підтримки.'
+					: 'Не вдалося завантажити підходи для графіків прогресу. Перевірте з’єднання та спробуйте ще раз.'
+			return
+		}
+		progressSets.value = setsResult.data
 	} catch (cause) {
 		if (userId.value === id) {
 			console.error('Не вдалося завантажити календар тренувань.', cause)
 			completedSessionsError.value =
 				'Не вдалося завантажити календар тренувань. Перевірте з’єднання та спробуйте ще раз.'
+			progressSetsError.value = 'Не вдалося завантажити дані для графіків прогресу. Перевірте з’єднання та спробуйте ще раз.'
 		}
 	} finally {
-		if (userId.value === id) completedSessionsLoading.value = false
+		if (userId.value === id) {
+			completedSessionsLoading.value = false
+			progressSetsLoading.value = false
+		}
 	}
 }
 
@@ -301,6 +336,14 @@ useSeoMeta({
 			:sessions="completedSessions"
 			:loading="completedSessionsLoading"
 			:error="completedSessionsError"
+			@retry="loadCompletedSessions()"
+		/>
+
+		<WorkoutProgress
+			:sessions="completedSessions"
+			:sets="progressSets"
+			:loading="progressSetsLoading"
+			:error="progressSetsError"
 			@retry="loadCompletedSessions()"
 		/>
 

@@ -6,6 +6,7 @@ import {
 	deleteActiveWorkoutSession,
 	listActiveWorkoutSessions,
 	listCompletedWorkoutSessions,
+	listWorkoutSessionSetsForSessions,
 	saveWorkoutSessionSet,
 	startWorkoutSession,
 } from './workoutSessionApi'
@@ -184,6 +185,47 @@ describe('listCompletedWorkoutSessions', () => {
 			ok: false,
 			reason: 'load',
 		})
+	})
+})
+
+describe('listWorkoutSessionSetsForSessions', () => {
+	it('loads session-owned sets in chronological order', async () => {
+		const laterSet = {
+			id: 'set-2',
+			user_id: 'user-1',
+			session_id: 'session-2',
+			exercise_id: 'item-2',
+			exercise_name: 'Віджимання',
+			set_number: 1,
+			reps: 8,
+			weight_kg: null,
+			completed_at: '2026-12-03T11:00:00.000Z',
+		}
+		const earlierSet = {
+			...laterSet,
+			id: 'set-1',
+			session_id: 'session-1',
+			completed_at: '2026-12-02T11:00:00.000Z',
+		}
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse([laterSet, earlierSet]))
+
+		await expect(
+			listWorkoutSessionSetsForSessions(createSupabase(fetcher), 'user-1', ['session-1', 'session-2']),
+		).resolves.toEqual({ ok: true, data: [earlierSet, laterSet] })
+
+		const requestUrl = new URL(String(fetcher.mock.calls[0]?.[0]))
+		expect(requestUrl.searchParams.get('user_id')).toBe('eq.user-1')
+		expect(requestUrl.searchParams.get('session_id')).toBe('in.(session-1,session-2)')
+	})
+
+	it('does not request sets when no completed sessions are available', async () => {
+		const fetcher = vi.fn<typeof fetch>()
+
+		await expect(listWorkoutSessionSetsForSessions(createSupabase(fetcher), 'user-1', [])).resolves.toEqual({
+			ok: true,
+			data: [],
+		})
+		expect(fetcher).not.toHaveBeenCalled()
 	})
 })
 

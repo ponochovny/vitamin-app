@@ -388,15 +388,25 @@ export function createVisualSupabaseFetch(): typeof fetch {
 				rows = rows.filter((row) => String(row[key]) === value)
 			}
 		}
+		const sessionIdFilter = url.searchParams.get('session_id')
+		const sessionIds = sessionIdFilter?.match(/^in\.\((.*)\)$/)?.[1]
+		if (sessionIds !== undefined) {
+			const includedSessionIds = new Set(sessionIds.split(','))
+			rows = rows.filter((row) => includedSessionIds.has(String(row.session_id)))
+		}
 
+		const rowCount = rows.length
+		const offset = Number(url.searchParams.get('offset') ?? 0)
+		const limit = Number(url.searchParams.get('limit') ?? rowCount)
+		const pageRows = rows.slice(offset, offset + limit)
 		const headers = new Headers({
 			'content-type': 'application/json',
-			'content-range': `0-${Math.max(rows.length - 1, 0)}/${rows.length}`,
+			'content-range': `${offset}-${Math.max(offset + pageRows.length - 1, offset)}/${rowCount}`,
 		})
 		if (request.method === 'HEAD') return new Response(null, { headers })
 
 		const isSingleRow = request.headers.get('accept')?.includes('application/vnd.pgrst.object+json')
-		const body = JSON.stringify(isSingleRow ? (rows[0] ?? null) : rows)
+		const body = JSON.stringify(isSingleRow ? (pageRows[0] ?? null) : pageRows)
 		return new Response(body, { headers })
 	}
 }
