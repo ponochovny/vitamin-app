@@ -455,6 +455,41 @@
 						@saved="saveSleepEntry"
 					/>
 				</div>
+
+				<article
+					v-if="workoutCalorieSummary.sessions.length"
+					class="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#153E35]/75 px-4 py-4 sm:px-5"
+					aria-label="Витрати енергії під час тренувань"
+				>
+					<div class="flex min-w-0 items-center gap-3">
+						<span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-secondary">
+							<Dumbbell :size="19" aria-hidden="true" />
+						</span>
+						<div class="min-w-0">
+							<p class="text-sm font-semibold text-white/90">Витрати під час тренувань</p>
+							<p class="mt-1 text-xl font-bold tabular-nums text-secondary">
+								{{
+									workoutCalorieSummary.totalCalories === null
+										? 'Оцінки немає'
+										: `≈ ${formatNumber(workoutCalorieSummary.totalCalories)} ккал`
+								}}
+							</p>
+							<p class="mt-1 text-xs leading-5 text-white/70">
+								{{
+									workoutCalorieSummary.unestimatedExerciseCount
+										? 'Оцінка часткова: деякі вправи без даних.'
+										: 'Орієнтовний розрахунок за часом, масою тіла та інтенсивністю.'
+								}}
+							</p>
+						</div>
+					</div>
+					<NuxtLink
+						to="/training"
+						class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-white/85 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+					>
+						Тренування
+					</NuxtLink>
+				</article>
 			</section>
 
 			<FoodSuggestionsSection
@@ -479,8 +514,11 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { Dumbbell } from '@lucide/vue'
 import { formatNumber, formatVolume } from '~/src/shared/numbers'
 import { getLocalDate } from '~/src/shared/date'
+import { getWorkoutLocalDate, summarizeWorkoutDay } from '~/src/entities/workout/calories'
+import { listCompletedWorkoutSessions, type WorkoutSession } from '~/src/entities/workout/api/workoutSessionApi'
 import FoodSuggestionsSection from '~/src/features/dashboard/FoodSuggestionsSection.vue'
 import DiaryRecordsSection from '~/src/features/dashboard/DiaryRecordsSection.vue'
 import {
@@ -605,6 +643,7 @@ const foodLogs = shallowRef<FoodLog[]>([])
 const selectedFoodSuggestionId = shallowRef<string | null>(null)
 const drinkLogs = shallowRef<DrinkLog[]>([])
 const activityLogs = shallowRef<ActivityLog[]>([])
+const workoutSessions = shallowRef<WorkoutSession[]>([])
 const drinkTypes = shallowRef<DrinkTypeProfile[]>([])
 const wellbeingEntries = shallowRef<WellbeingEntry[]>([])
 const sleepEntry = shallowRef<{ id: string; value: SleepEntryValue } | null>(null)
@@ -686,6 +725,7 @@ const guestGoalPreview = [
 ] as const
 
 const nutrition = computed(() => summarizeFoodNutrition(foodLogs.value))
+const workoutCalorieSummary = computed(() => summarizeWorkoutDay(workoutSessions.value))
 const hasRemainingMacroGoals = computed(() => FOOD_MACRO_KEYS.some((key) => targets.value[key] > nutrition.value[key]))
 const foodSuggestions = computed(() => getFoodSuggestions(products.value, nutrition.value, targets.value))
 const selectedFoodSuggestion = computed(() => {
@@ -1021,6 +1061,7 @@ function restoreDashboardSnapshot(cached: DashboardSnapshot) {
 	foodLogs.value = cached.foodLogs
 	drinkLogs.value = cached.drinkLogs
 	activityLogs.value = cached.activityLogs ?? []
+	workoutSessions.value = cached.workoutSessions ?? []
 	drinkTypes.value = cached.drinkTypes ?? []
 	wellbeingEntries.value = cached.wellbeingEntries ?? []
 	sleepEntry.value = cached.sleepEntry ?? null
@@ -1037,6 +1078,7 @@ function cacheDashboardSnapshot(id: string) {
 		foodLogs: [...foodLogs.value],
 		drinkLogs: [...drinkLogs.value],
 		activityLogs: [...activityLogs.value],
+		workoutSessions: [...workoutSessions.value],
 		drinkTypes: [...drinkTypes.value],
 		wellbeingEntries: [...wellbeingEntries.value],
 		sleepEntry: sleepEntry.value,
@@ -1092,7 +1134,11 @@ async function loadRecentDrinks(id: string, generation: number): Promise<string 
 
 async function loadDayEntries(id: string, generation: number): Promise<string | null> {
 	const typeMutationGeneration = drinkTypeMutationGeneration
-	const result = await fetchDashboardDayEntries(supabase, id, getLocalDate())
+	const date = getLocalDate()
+	const [result, workoutResult] = await Promise.all([
+		fetchDashboardDayEntries(supabase, id, date),
+		listCompletedWorkoutSessions(supabase, id),
+	])
 	if (
 		userId.value !== id ||
 		generation !== dashboardLoadGeneration ||
@@ -1101,9 +1147,11 @@ async function loadDayEntries(id: string, generation: number): Promise<string | 
 		return null
 	}
 	if (!result.ok) return result.error
+	if (!workoutResult.ok) return 'Не вдалося завантажити підсумок тренувань. Оновіть сторінку та спробуйте ще раз.'
 	foodLogs.value = result.data.foodLogs
 	drinkLogs.value = result.data.drinkLogs
 	activityLogs.value = result.data.activityLogs
+	workoutSessions.value = workoutResult.data.filter((session) => getWorkoutLocalDate(session.completed_at) === date)
 	return null
 }
 

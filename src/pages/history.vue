@@ -235,8 +235,8 @@
 					</div>
 					<span class="flex shrink-0 items-center gap-3">
 						<span class="rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground">
-							{{ day.entries.length }}
-							{{ day.entries.length === 1 ? 'запис' : 'записи' }}
+							{{ day.entries.length + day.workouts.sessions.length }}
+							{{ day.entries.length + day.workouts.sessions.length === 1 ? 'запис' : 'записи' }}
 						</span>
 						<span
 							class="text-sm text-muted-foreground transition-transform"
@@ -402,6 +402,45 @@
 								<span v-else class="text-xs text-muted-foreground">Не позначено</span>
 							</div>
 						</div>
+
+						<section
+							v-if="day.workouts.sessions.length"
+							class="mt-6"
+							aria-label="Підсумок силових тренувань"
+						>
+							<div class="flex items-baseline justify-between gap-3">
+								<p class="text-sm font-bold">Тренування</p>
+								<p class="text-xs text-muted-foreground">
+									{{ day.workouts.sessions.length }}
+									{{ day.workouts.sessions.length === 1 ? 'сесія' : 'сесії' }}
+								</p>
+							</div>
+							<div class="mt-3 rounded-2xl bg-[#EAF1E5] p-4 text-[#20342C]">
+								<p class="text-xs font-medium text-[#67766F]">Орієнтовно витрачено</p>
+								<p class="mt-1 text-2xl font-bold tabular-nums">
+									{{
+										day.workouts.totalCalories === null
+											? 'Оцінки немає'
+											: `≈ ${formatNumber(day.workouts.totalCalories)} ккал`
+									}}
+								</p>
+								<p class="mt-1 text-xs leading-5 text-[#67766F]">
+									{{ day.workouts.unestimatedExerciseCount ? 'Сума часткова: не всі вправи мають оцінку.' : 'Локальна приблизна оцінка, не точне вимірювання.' }}
+								</p>
+							</div>
+							<ul class="mt-3 space-y-2">
+								<li
+									v-for="workout in day.workouts.sessions"
+									:key="workout.id"
+									class="flex items-start justify-between gap-3 text-sm"
+								>
+									<span class="min-w-0 font-medium">{{ workout.name }}</span>
+									<span class="shrink-0 text-right tabular-nums text-muted-foreground">
+										{{ workout.calories === null ? 'Без оцінки' : `≈ ${formatNumber(workout.calories)} ккал` }}
+									</span>
+								</li>
+							</ul>
+						</section>
 					</div>
 				</div>
 			</article>
@@ -414,6 +453,12 @@ import { computed, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { formatNumber } from '~/src/shared/numbers'
 import { formatLocalTime } from '~/src/shared/date'
+import {
+	getWorkoutLocalDate,
+	summarizeWorkoutDay,
+	type WorkoutCalorieSessionInput,
+	type WorkoutDayCalorieSummary,
+} from '~/src/entities/workout/calories'
 import { scaleNutrition } from '~/src/features/dashboard/targets'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/src/shared/ui/dialog'
 import ProductInfoDialog from '~/src/features/dashboard/ProductInfoDialog.vue'
@@ -465,6 +510,7 @@ interface HistoryDay {
 	entries: HistoryEntry[]
 	moods: Partial<Record<PeriodKey, { emoji: string; label: string; score: number; recordedAt: string }>>
 	sleep: { value: SleepEntryValue } | null
+	workouts: WorkoutDayCalorieSummary
 }
 
 const supabase = useSupabaseClient()
@@ -478,6 +524,7 @@ const {
 	moodSettingsError,
 	foodLogs,
 	drinkLogs,
+	workoutSessions,
 	moodEntries,
 	sleepEntries,
 	reactions,
@@ -649,7 +696,16 @@ const days = computed<HistoryDay[]>(() => {
 		sleepGrouped.set(date, { value })
 	}
 
-	const dates = new Set([...grouped.keys(), ...moodGrouped.keys(), ...sleepGrouped.keys()])
+	const workoutsGrouped = new Map<string, WorkoutCalorieSessionInput[]>()
+	for (const session of workoutSessions.value) {
+		const date = getWorkoutLocalDate(session.completed_at)
+		if (!date) continue
+		const entries = workoutsGrouped.get(date) ?? []
+		entries.push(session)
+		workoutsGrouped.set(date, entries)
+	}
+
+	const dates = new Set([...grouped.keys(), ...moodGrouped.keys(), ...sleepGrouped.keys(), ...workoutsGrouped.keys()])
 
 	return [...dates]
 		.sort((a, b) => b.localeCompare(a))
@@ -660,6 +716,7 @@ const days = computed<HistoryDay[]>(() => {
 			entries: (grouped.get(date) ?? []).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 			moods: moodGrouped.get(date) ?? {},
 			sleep: sleepGrouped.get(date) ?? null,
+			workouts: summarizeWorkoutDay(workoutsGrouped.get(date) ?? []),
 		}))
 })
 

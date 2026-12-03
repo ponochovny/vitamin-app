@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Database } from '~/src/shared/api/database'
 import {
 	completeWorkoutSession,
+	deleteActiveWorkoutSession,
 	listActiveWorkoutSessions,
+	listCompletedWorkoutSessions,
 	saveWorkoutSessionSet,
 	startWorkoutSession,
 } from './workoutSessionApi'
@@ -64,6 +66,62 @@ describe('listActiveWorkoutSessions', () => {
 		})
 		expect(String(fetcher.mock.calls[0]?.[0])).toContain('user_id=eq.user-1')
 		expect(String(fetcher.mock.calls[0]?.[0])).toContain('status=eq.active')
+	})
+})
+
+describe('deleteActiveWorkoutSession', () => {
+	it('deletes only the selected active session owned by the user', async () => {
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ id: 'session-1' }))
+
+		await expect(deleteActiveWorkoutSession(createSupabase(fetcher), 'user-1', 'session-1')).resolves.toEqual({
+			ok: true,
+			data: undefined,
+		})
+		const requestUrl = new URL(String(fetcher.mock.calls[0]?.[0]))
+		expect(fetcher.mock.calls[0]?.[1]?.method).toBe('DELETE')
+		expect(requestUrl.searchParams.get('id')).toBe('eq.session-1')
+		expect(requestUrl.searchParams.get('user_id')).toBe('eq.user-1')
+		expect(requestUrl.searchParams.get('status')).toBe('eq.active')
+	})
+
+	it('reports when no matching active session exists', async () => {
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(null))
+
+		await expect(deleteActiveWorkoutSession(createSupabase(fetcher), 'user-1', 'session-1')).resolves.toEqual({
+			ok: false,
+			reason: 'not-found',
+		})
+	})
+})
+
+describe('listCompletedWorkoutSessions', () => {
+	it('loads completed sessions for the requested owner ordered by completion time', async () => {
+		const completedSession = {
+			...activeSession,
+			status: 'completed',
+			completed_at: '2026-12-02T10:30:00.000Z',
+			exercises: [
+				{
+					...exercise,
+					status: 'completed',
+					calorieEstimate: {
+						durationMinutes: 10,
+						bodyWeightKg: 70,
+						intensity: 'moderate',
+						calories: 61,
+					},
+				},
+			],
+		}
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse([completedSession]))
+
+		await expect(listCompletedWorkoutSessions(createSupabase(fetcher), 'user-1')).resolves.toMatchObject({
+			ok: true,
+			data: [{ id: 'session-1', status: 'completed' }],
+		})
+		expect(String(fetcher.mock.calls[0]?.[0])).toContain('user_id=eq.user-1')
+		expect(String(fetcher.mock.calls[0]?.[0])).toContain('status=eq.completed')
+		expect(String(fetcher.mock.calls[0]?.[0])).toContain('order=completed_at.desc')
 	})
 })
 

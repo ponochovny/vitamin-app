@@ -196,6 +196,37 @@ export function createVisualSupabaseFetch(): typeof fetch {
 			})
 		}
 
+		if (table === 'workout_sessions' && request.method === 'DELETE') {
+			const idFilter = url.searchParams.get('id')
+			const ownerFilter = url.searchParams.get('user_id')
+			const statusFilter = url.searchParams.get('status')
+			const sessionId = idFilter?.startsWith('eq.') ? idFilter.slice(3) : ''
+			const ownerId = ownerFilter?.startsWith('eq.') ? ownerFilter.slice(3) : ''
+			const status = statusFilter?.startsWith('eq.') ? statusFilter.slice(3) : ''
+			const sessionIndex = workoutSessions.findIndex(
+				(session) => session.id === sessionId && session.user_id === ownerId && session.status === status,
+			)
+			if (sessionIndex < 0) {
+				return new Response('null', {
+					status: 200,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+
+			const [deletedSession] = workoutSessions.splice(sessionIndex, 1)
+			if (deletedSession) {
+				for (let index = workoutSessionSets.length - 1; index >= 0; index--) {
+					if (workoutSessionSets[index]?.session_id === deletedSession.id) {
+						workoutSessionSets.splice(index, 1)
+					}
+				}
+			}
+			return new Response(JSON.stringify(deletedSession ? { id: deletedSession.id } : null), {
+				status: 200,
+				headers: { 'content-type': 'application/json' },
+			})
+		}
+
 		if (table === 'workout_sessions' && ['POST', 'PATCH'].includes(request.method)) {
 			const body: unknown = await request.json()
 			if (!isVisualWorkoutSessionPayload(body)) {

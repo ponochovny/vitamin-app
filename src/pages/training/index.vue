@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import { toast } from 'vue-sonner'
 import { listWorkoutPlans, type WorkoutPlan } from '~/src/entities/workout/api/workoutPlanApi'
 import {
+	deleteActiveWorkoutSession,
 	listActiveWorkoutSessions,
 	startWorkoutSession,
 	type WorkoutSession,
@@ -17,9 +19,11 @@ const sessions = shallowRef<WorkoutSession[]>([])
 const plansLoading = shallowRef(true)
 const sessionsLoading = shallowRef(true)
 const pendingPlanId = shallowRef<string | null>(null)
+const pendingDeleteSessionId = shallowRef<string | null>(null)
 const plansError = shallowRef('')
 const sessionsError = shallowRef('')
 const startError = shallowRef('')
+const deleteError = shallowRef('')
 
 watch(
 	userId,
@@ -28,6 +32,8 @@ watch(
 		sessions.value = []
 		plansError.value = ''
 		sessionsError.value = ''
+		deleteError.value = ''
+		pendingDeleteSessionId.value = null
 		if (!id) {
 			plansLoading.value = false
 			sessionsLoading.value = false
@@ -86,6 +92,41 @@ async function loadSessions(id = userId.value) {
 		}
 	} finally {
 		if (userId.value === id) sessionsLoading.value = false
+	}
+}
+
+async function deleteSession(session: WorkoutSession) {
+	const id = userId.value
+	if (!id || pendingDeleteSessionId.value) return
+	if (
+		!window.confirm(
+			`Видалити незавершене тренування «${session.name}»? Усі збережені підходи буде видалено. Цю дію не можна скасувати.`,
+		)
+	) {
+		return
+	}
+
+	pendingDeleteSessionId.value = session.id
+	deleteError.value = ''
+	try {
+		const result = await deleteActiveWorkoutSession(supabase, id, session.id)
+		if (userId.value !== id) return
+		if (!result.ok) {
+			deleteError.value =
+				result.reason === 'not-found'
+					? 'Тренування вже видалено або завершено. Оновіть сторінку.'
+					: 'Не вдалося видалити тренування. Перевірте з’єднання та спробуйте ще раз.'
+			return
+		}
+		sessions.value = sessions.value.filter((item) => item.id !== session.id)
+		toast.success('Незавершене тренування видалено.')
+	} catch (cause) {
+		if (userId.value === id) {
+			console.error('Не вдалося видалити незавершене тренування.', cause)
+			deleteError.value = 'Не вдалося видалити тренування. Перевірте з’єднання та спробуйте ще раз.'
+		}
+	} finally {
+		if (userId.value === id) pendingDeleteSessionId.value = null
 	}
 }
 
@@ -186,14 +227,34 @@ useSeoMeta({
 							{{ pendingExerciseCount(session) }} {{ exerciseCountLabel(pendingExerciseCount(session)) }} залишилося
 						</p>
 					</div>
-					<NuxtLink
-						:to="`/training/${session.id}`"
-						class="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-					>
-						Продовжити
-					</NuxtLink>
+					<div class="flex flex-col gap-2 sm:flex-row">
+						<NuxtLink
+							v-if="pendingDeleteSessionId !== session.id"
+							:to="`/training/${session.id}`"
+							class="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+						>
+							Продовжити
+						</NuxtLink>
+						<p
+							v-else
+							role="status"
+							class="sr-only"
+						>
+							Тренування видаляється…
+						</p>
+						<Button
+							type="button"
+							variant="ghost"
+							class="min-h-11 rounded-xl text-destructive hover:bg-destructive/5"
+							:disabled="pendingDeleteSessionId !== null"
+							@click="deleteSession(session)"
+						>
+							{{ pendingDeleteSessionId === session.id ? 'Видаляємо…' : 'Видалити' }}
+						</Button>
+					</div>
 				</li>
 			</ul>
+			<p v-if="deleteError" role="alert" class="mt-3 text-sm text-destructive">{{ deleteError }}</p>
 		</section>
 
 		<section class="mt-8" aria-labelledby="start-from-plan-heading">

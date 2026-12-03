@@ -1,9 +1,12 @@
 import { parseWorkoutPlanExercises, type WorkoutPlanExercise } from './model'
+import { parseWorkoutCalorieEstimate } from './calories'
+import type { WorkoutCalorieEstimate } from './calories'
 
 export type WorkoutSessionExerciseStatus = 'pending' | 'completed' | 'skipped'
 
 export interface WorkoutSessionExercise extends WorkoutPlanExercise {
 	status: WorkoutSessionExerciseStatus
+	calorieEstimate?: WorkoutCalorieEstimate | null
 }
 
 export interface WorkoutSessionDraft {
@@ -49,7 +52,7 @@ export function parseWorkoutSessionExercises(value: unknown): WorkoutSessionExer
 	const planExercises = parseWorkoutPlanExercises(
 		value.map((item) => {
 			if (!isRecord(item)) return item
-			const { status: _status, ...exercise } = item
+			const { status: _status, calorieEstimate: _calorieEstimate, ...exercise } = item
 			return exercise
 		}),
 	)
@@ -61,7 +64,17 @@ export function parseWorkoutSessionExercises(value: unknown): WorkoutSessionExer
 		const exercise = planExercises[index]
 		if (!isRecord(item) || !exercise) return null
 		if (!isSessionExerciseStatus(item.status)) return null
-		exercises.push({ ...exercise, status: item.status })
+		const hasCalorieEstimate = Object.prototype.hasOwnProperty.call(item, 'calorieEstimate')
+		const calorieEstimate =
+			item.calorieEstimate === null || item.calorieEstimate === undefined
+				? null
+				: parseWorkoutCalorieEstimate(item.calorieEstimate)
+		if (item.calorieEstimate !== null && item.calorieEstimate !== undefined && !calorieEstimate) return null
+		exercises.push({
+			...exercise,
+			status: item.status,
+			...(hasCalorieEstimate ? { calorieEstimate } : {}),
+		})
 	}
 
 	return exercises
@@ -157,5 +170,6 @@ export function createWorkoutSessionExercises(
 		...exercise,
 		id: createId(),
 		status: 'pending',
+		calorieEstimate: null,
 	}))
 }

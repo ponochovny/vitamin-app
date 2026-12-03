@@ -38,6 +38,14 @@ function serializeExercises(exercises: WorkoutSessionExercise[]): Json[] {
 		targetReps: exercise.targetReps,
 		targetWeightKg: exercise.targetWeightKg,
 		status: exercise.status,
+		calorieEstimate: exercise.calorieEstimate
+			? {
+					durationMinutes: exercise.calorieEstimate.durationMinutes,
+					bodyWeightKg: exercise.calorieEstimate.bodyWeightKg,
+					intensity: exercise.calorieEstimate.intensity,
+					calories: exercise.calorieEstimate.calories,
+				}
+			: null,
 	}))
 }
 
@@ -75,6 +83,45 @@ export async function listActiveWorkoutSessions(
 		.eq('user_id', userId)
 		.eq('status', 'active')
 		.order('started_at', { ascending: false })
+	if (error) return { ok: false, reason: 'load' }
+
+	const sessions: WorkoutSession[] = []
+	for (const row of data ?? []) {
+		const session = validateSession(row)
+		if (!session) return { ok: false, reason: 'invalid-data' }
+		sessions.push(session)
+	}
+	return { ok: true, data: sessions }
+}
+
+export async function deleteActiveWorkoutSession(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	sessionId: string,
+): Promise<WorkoutSessionApiResult<void, 'delete' | 'not-found'>> {
+	const { data, error } = await supabase
+		.from('workout_sessions')
+		.delete()
+		.eq('id', sessionId)
+		.eq('user_id', userId)
+		.eq('status', 'active')
+		.select('id')
+		.maybeSingle()
+	if (error) return { ok: false, reason: 'delete' }
+	if (!data) return { ok: false, reason: 'not-found' }
+	return { ok: true, data: undefined }
+}
+
+export async function listCompletedWorkoutSessions(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+): Promise<WorkoutSessionApiResult<WorkoutSession[], 'load' | 'invalid-data'>> {
+	const { data, error } = await supabase
+		.from('workout_sessions')
+		.select(sessionSelect)
+		.eq('user_id', userId)
+		.eq('status', 'completed')
+		.order('completed_at', { ascending: false })
 	if (error) return { ok: false, reason: 'load' }
 
 	const sessions: WorkoutSession[] = []

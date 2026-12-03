@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/src/shared/api/database'
+import { listCompletedWorkoutSessions } from '~/src/entities/workout/api/workoutSessionApi'
+import type { WorkoutSession } from '~/src/entities/workout/api/workoutSessionApi'
 import type { FoodProductInfo } from '~/src/features/dashboard/foodProduct'
 import { normalizePackageUnit, parseFoodProductChars } from '~/src/features/dashboard/foodProduct'
 import type { MoodPeriodKey, MoodPeriodSettings } from '~/src/features/dashboard/moodPeriods'
@@ -63,6 +65,7 @@ export interface ReactionObservation {
 export interface HistoryRecords {
 	foodLogs: FoodLog[]
 	drinkLogs: DrinkLog[]
+	workoutSessions: WorkoutSession[]
 	moodEntries: MoodEntry[]
 	sleepEntries: SleepEntry[]
 	reactions: ReactionObservation[]
@@ -90,7 +93,7 @@ const HISTORY_LOAD_ERROR = 'Не вдалося завантажити журн�
 const MOOD_SETTINGS_LOAD_ERROR = 'Не вдалося завантажити налаштування моментів настрою. Показано стандартні назви.'
 
 export async function fetchHistoryData(supabase: SupabaseClient<Database>, userId: string): Promise<HistoryDataResult> {
-	const [foods, drinks, moods, reactionRows, profile] = await Promise.all([
+	const [foods, drinks, moods, reactionRows, profile, workoutResult] = await Promise.all([
 		supabase
 			.from('logs')
 			.select(
@@ -117,11 +120,12 @@ export async function fetchHistoryData(supabase: SupabaseClient<Database>, userI
 			.eq('user_id', userId)
 			.order('observed_at', { ascending: false }),
 		supabase.from('profiles').select('mood_periods').eq('id', userId).maybeSingle(),
+		listCompletedWorkoutSessions(supabase, userId),
 	])
 
 	const moodSettingsError = profile.error ? MOOD_SETTINGS_LOAD_ERROR : ''
 
-	if (foods.error || drinks.error || moods.error || reactionRows.error) {
+	if (foods.error || drinks.error || moods.error || reactionRows.error || !workoutResult.ok) {
 		return {
 			ok: false,
 			error: HISTORY_LOAD_ERROR,
@@ -158,6 +162,7 @@ export async function fetchHistoryData(supabase: SupabaseClient<Database>, userI
 		records: {
 			foodLogs,
 			drinkLogs,
+			workoutSessions: workoutResult.data,
 			moodEntries: wellbeingRows.filter((entry) => entry.kind === 'mood').map((entry) => entry as unknown as MoodEntry),
 			sleepEntries: wellbeingRows
 				.filter((entry) => entry.kind === 'sleep')

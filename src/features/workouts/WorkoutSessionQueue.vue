@@ -188,7 +188,9 @@ function clearDragState() {
 					<p class="mt-1 text-xs text-[#87968D]">
 						{{ exerciseSetCount(exercise.id) }} підходів
 						<span v-if="exercise.status === 'skipped'"> · пропущено</span>
-						<span v-else-if="exercise.status === 'completed'"> · виконано</span>
+						<span v-else-if="exercise.status === 'completed'">
+							· виконано<span v-if="exercise.calorieEstimate"> · ≈ {{ exercise.calorieEstimate.calories }} ккал</span>
+						</span>
 						<span v-else-if="exercise.id === selectedExerciseId"> · обрано</span>
 					</p>
 				</button>

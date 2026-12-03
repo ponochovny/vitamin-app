@@ -237,7 +237,9 @@ test('workout plans preserve exercise order and optional targets', async ({ page
 
 test('workout sessions resume through a dark runner and save each set before advancing', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
-	await page.goto('/workouts')
+	await page.goto('/')
+	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
+	await page.getByRole('link', { name: 'Плани' }).click()
 	await page.getByRole('button', { name: 'Створити план' }).first().click()
 	await page.getByRole('textbox', { name: 'Назва плану' }).fill('Сесія для перевірки')
 
@@ -301,10 +303,15 @@ test('workout sessions resume through a dark runner and save each set before adv
 	await expect(formActions.nth(1)).toHaveCSS('background-color', 'rgb(38, 54, 44)')
 	await expect(formActions.nth(2)).toHaveCSS('background-color', 'rgb(201, 242, 122)')
 	await expect(reps).toHaveValue('8')
+	await expect(page.getByRole('combobox', { name: 'Інтенсивність вправи' })).toHaveValue('moderate')
 	await reps.fill('10')
 	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
 	const savedSets = page.getByRole('region', { name: 'Збережені підходи' }).getByRole('listitem')
 	await expect(savedSets).toHaveCount(1)
+	const duration = page.getByRole('spinbutton', { name: 'Тривалість вправи, хвилини' })
+	await expect(page.getByRole('button', { name: 'Завершити вправу' })).toBeDisabled()
+	await duration.fill('10')
+	await expect(page.getByText('≈ 61 ккал', { exact: true })).toBeVisible()
 	await page.getByRole('button', { name: 'Завершити вправу' }).click()
 	await expect(page.getByRole('heading', { name: 'Віджимання', level: 1 })).toBeVisible()
 
@@ -318,6 +325,8 @@ test('workout sessions resume through a dark runner and save each set before adv
 	await expect(queue.getByRole('button', { name: 'Обрати Віджимання', exact: true })).toBeVisible()
 	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('6')
 	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
+	await expect(page.getByRole('button', { name: 'Завершити вправу' })).toBeDisabled()
+	await duration.fill('10')
 	await expect(page.getByRole('button', { name: 'Завершити вправу' })).toBeEnabled()
 	await page.getByRole('button', { name: 'Завершити вправу' }).click()
 	await expect(queue.getByRole('button', { name: 'Обрати Віджимання, виконано' })).toBeVisible()
@@ -333,12 +342,74 @@ test('workout sessions resume through a dark runner and save each set before adv
 	await page.getByRole('spinbutton', { name: 'Фактична вага, кг' }).fill('30')
 	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
 	await expect(savedSets).toHaveCount(1)
+	await page.getByRole('spinbutton', { name: 'Тривалість вправи, хвилини' }).fill('10')
 	await page.getByRole('button', { name: 'Завершити вправу' }).click()
 	await page.getByRole('button', { name: 'Завершити тренування' }).click()
 
 	await expect(page.getByRole('heading', { name: 'Гарна робота' })).toBeVisible()
 	await expect(page.getByText('Записано підходів')).toBeVisible()
 	await expect(page.getByText('Пропущено вправ')).toBeVisible()
+	await expect(page.getByText('≈ 183 ккал', { exact: true })).toBeVisible()
+	await expect(page.getByText('≈ 61 ккал', { exact: true })).toHaveCount(3)
+
+	await page.locator('header').getByRole('link', { name: 'До тренувань' }).click()
+	await page.getByRole('link', { name: 'Сьогодні' }).click()
+	const workoutTile = page.getByRole('article', { name: 'Витрати енергії під час тренувань' })
+	await expect(workoutTile).toContainText('≈ 183 ккал')
+
+	await page.getByRole('link', { name: 'Журнал' }).click()
+	await page.getByRole('button', { name: /Сьогодні/ }).click()
+	const historyWorkoutTile = page.getByRole('region', { name: 'Підсумок силових тренувань' })
+	await expect(historyWorkoutTile).toContainText('Сесія для перевірки')
+	await expect(historyWorkoutTile).toContainText('≈ 183 ккал')
+})
+
+test('unfinished workouts can be permanently deleted with their saved sets', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 })
+	await page.goto('/workouts')
+	await page.getByRole('button', { name: 'Створити план' }).first().click()
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('План для видалення')
+	const search = page.getByRole('searchbox', { name: 'Пошук вправ для плану' })
+	await search.fill('Планка')
+	await page.getByRole('button', { name: 'Додати Планка' }).click()
+	await page.getByRole('button', { name: 'Зберегти план' }).click()
+	await expect(page.getByRole('status').getByText('План тренування збережено.')).toBeVisible()
+
+	await page.getByRole('link', { name: 'Тренування' }).click()
+	await page.getByRole('button', { name: 'Почати', exact: true }).click()
+	await expect(page).toHaveURL(/\/training\/[0-9a-f-]+$/)
+	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('10')
+	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
+	await expect(page.getByRole('region', { name: 'Збережені підходи' }).getByRole('listitem')).toHaveCount(1)
+	await page.getByRole('link', { name: 'До тренувань' }).click()
+
+	const sessionCard = page
+		.getByRole('region', { name: 'Незавершені тренування' })
+		.getByRole('listitem')
+		.filter({ hasText: 'План для видалення' })
+	await expect(sessionCard).toBeVisible()
+
+	await page.setViewportSize({ width: 390, height: 844 })
+	expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false)
+
+	const cancelConfirmation = page.waitForEvent('dialog').then(async (dialog) => {
+		const message = dialog.message()
+		await dialog.dismiss()
+		return message
+	})
+	await sessionCard.getByRole('button', { name: 'Видалити' }).click()
+	expect(await cancelConfirmation).toContain('Усі збережені підходи буде видалено')
+	await expect(sessionCard).toBeVisible()
+
+	const deleteConfirmation = page.waitForEvent('dialog').then(async (dialog) => {
+		const message = dialog.message()
+		await dialog.accept()
+		return message
+	})
+	await sessionCard.getByRole('button', { name: 'Видалити' }).click()
+	expect(await deleteConfirmation).toContain('Усі збережені підходи буде видалено')
+
+	await expect(page.getByText('Незавершених тренувань немає.')).toBeVisible()
 })
 
 test('quick drink logging requires confirmation and supports custom drink types', async ({ page }) => {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import TrainingSessionRunner from '~/src/features/workouts/TrainingSessionRunner.vue'
+import { getLocalDate } from '~/src/shared/date'
+import { useDashboardCache } from '~/src/features/dashboard/composables/useDashboardCache'
 import {
 	completeWorkoutSession,
 	getWorkoutSession,
@@ -20,6 +22,8 @@ type PendingAction = 'saving-set' | 'saving-queue' | 'completing' | null
 const route = useRoute()
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
+const dashboardCache = useDashboardCache()
+const historyCache = useState<Record<string, unknown>>('history-cache', () => ({}))
 const userId = computed(() => user.value?.sub ?? user.value?.id ?? null)
 const sessionId = computed(() => (typeof route.params.sessionId === 'string' ? route.params.sessionId : null))
 const session = shallowRef<WorkoutSession | null>(null)
@@ -141,6 +145,7 @@ async function updateExercises(exercises: WorkoutSessionExercise[]) {
 			return
 		}
 		session.value = result.data
+		invalidateWorkoutReadCaches(id)
 	} catch (cause) {
 		if (userId.value === id && session.value?.id === currentSession.id) {
 			console.error('Не вдалося зберегти чергу вправ.', cause)
@@ -170,6 +175,7 @@ async function completeSession() {
 			return
 		}
 		session.value = result.data
+		invalidateWorkoutReadCaches(id)
 	} catch (cause) {
 		if (userId.value === id && session.value?.id === currentSession.id) {
 			console.error('Не вдалося завершити тренування.', cause)
@@ -178,6 +184,12 @@ async function completeSession() {
 	} finally {
 		pendingAction.value = null
 	}
+}
+
+function invalidateWorkoutReadCaches(id: string) {
+	dashboardCache.invalidate(id, getLocalDate())
+	const { [id]: _removed, ...remainingHistory } = historyCache.value
+	historyCache.value = remainingHistory
 }
 
 useSeoMeta({

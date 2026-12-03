@@ -60,6 +60,28 @@ describe('parseWorkoutSessionExercises', () => {
 			parseWorkoutSessionExercises([{ ...exercises[0], status: 'in-progress' }]),
 		).toBeNull()
 	})
+
+	it('preserves a valid estimate and rejects inconsistent persisted calorie data', () => {
+		const estimate = {
+			durationMinutes: 10,
+			bodyWeightKg: 70,
+			intensity: 'moderate',
+			calories: 61,
+		}
+		expect(
+			parseWorkoutSessionExercises([{ ...exercises[0], calorieEstimate: estimate }])?.[0]?.calorieEstimate,
+		).toEqual(estimate)
+		expect(
+			parseWorkoutSessionExercises([
+				{ ...exercises[0], calorieEstimate: { ...estimate, durationMinutes: 0 } },
+			]),
+		).toBeNull()
+		expect(
+			parseWorkoutSessionExercises([
+				{ ...exercises[0], calorieEstimate: { ...estimate, calories: 100 } },
+			]),
+		).toBeNull()
+	})
 })
 
 describe('movePendingWorkoutExercise', () => {

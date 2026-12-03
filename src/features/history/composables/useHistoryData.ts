@@ -11,6 +11,7 @@ import {
 	type SleepEntry,
 	type DrinkLog,
 } from '../api/fetchHistoryData'
+import type { WorkoutSession } from '~/src/entities/workout/api/workoutSessionApi'
 import { normalizeMoodPeriodSettings, type MoodPeriodSettings } from '../../dashboard/moodPeriods'
 
 const HISTORY_CACHE_TTL_MS = 5 * 60 * 1000
@@ -22,6 +23,7 @@ export function useHistoryData(supabase: SupabaseClient<Database>, userId: Reado
 	const moodSettingsError = shallowRef('')
 	const foodLogs = shallowRef<FoodLog[]>([])
 	const drinkLogs = shallowRef<DrinkLog[]>([])
+	const workoutSessions = shallowRef<WorkoutSession[]>([])
 	const moodEntries = shallowRef<MoodEntry[]>([])
 	const sleepEntries = shallowRef<SleepEntry[]>([])
 	const reactions = shallowRef<ReactionObservation[]>([])
@@ -85,6 +87,7 @@ export function useHistoryData(supabase: SupabaseClient<Database>, userId: Reado
 					cachedAt: Date.now(),
 					foodLogs: [...foodLogs.value],
 					drinkLogs: [...drinkLogs.value],
+					workoutSessions: [...workoutSessions.value],
 					moodEntries: [...moodEntries.value],
 					sleepEntries: [...sleepEntries.value],
 					reactions: [...reactions.value],
@@ -108,6 +111,7 @@ export function useHistoryData(supabase: SupabaseClient<Database>, userId: Reado
 	function clearRecords() {
 		foodLogs.value = []
 		drinkLogs.value = []
+		workoutSessions.value = []
 		moodEntries.value = []
 		sleepEntries.value = []
 		reactions.value = []
@@ -117,6 +121,7 @@ export function useHistoryData(supabase: SupabaseClient<Database>, userId: Reado
 	function setRecords(records: HistoryRecords) {
 		foodLogs.value = records.foodLogs
 		drinkLogs.value = records.drinkLogs
+		workoutSessions.value = records.workoutSessions
 		moodEntries.value = records.moodEntries
 		sleepEntries.value = records.sleepEntries
 		reactions.value = records.reactions
@@ -126,6 +131,7 @@ export function useHistoryData(supabase: SupabaseClient<Database>, userId: Reado
 	function restoreSnapshot(snapshot: HistorySnapshot) {
 		foodLogs.value = snapshot.foodLogs
 		drinkLogs.value = snapshot.drinkLogs
+		workoutSessions.value = snapshot.workoutSessions ?? []
 		moodEntries.value = snapshot.moodEntries
 		sleepEntries.value = snapshot.sleepEntries ?? []
 		reactions.value = snapshot.reactions
@@ -139,6 +145,7 @@ export function useHistoryData(supabase: SupabaseClient<Database>, userId: Reado
 		moodSettingsError: shallowReadonly(moodSettingsError),
 		foodLogs: shallowReadonly(foodLogs),
 		drinkLogs: shallowReadonly(drinkLogs),
+		workoutSessions: shallowReadonly(workoutSessions),
 		moodEntries: shallowReadonly(moodEntries),
 		sleepEntries: shallowReadonly(sleepEntries),
 		reactions: shallowReadonly(reactions),

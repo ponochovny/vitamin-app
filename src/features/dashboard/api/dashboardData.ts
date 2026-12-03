@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '~/src/shared/api/database'
+import type { WorkoutSession } from '~/src/entities/workout/api/workoutSessionApi'
 import { getRecentFoods } from '../diary'
 import { normalizePackageUnit, parseFoodProductChars, type FoodProductInfo } from '../foodProduct'
 import { normalizeMoodPeriodSettings, type MoodPeriodKey, type MoodPeriodSettings } from '../moodPeriods'
@@ -64,6 +65,7 @@ export interface DashboardSnapshot {
 	foodLogs: DashboardFoodLog[]
 	drinkLogs: DashboardDrinkLog[]
 	activityLogs?: DashboardActivityLog[]
+	workoutSessions: WorkoutSession[]
 	drinkTypes: DrinkTypeProfile[]
 	wellbeingEntries: DashboardWellbeingEntry[]
 	sleepEntry: { id: string; value: SleepEntryValue } | null

@@ -44,6 +44,7 @@ describe('useHistoryData', () => {
 
 		expect(fetchHistoryData).not.toHaveBeenCalled()
 		expect(history.foodLogs.value).toEqual(records.foodLogs)
+		expect(history.workoutSessions.value).toEqual(records.workoutSessions)
 		expect(history.loading.value).toBe(false)
 	})
 
@@ -79,6 +80,7 @@ function createRecords(id: string): HistoryRecords {
 	return {
 		foodLogs: [createFoodLog(id)],
 		drinkLogs: [],
+		workoutSessions: [],
 		moodEntries: [],
 		sleepEntries: [],
 		reactions: [],

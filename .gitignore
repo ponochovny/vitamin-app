@@ -2,6 +2,7 @@
 .output
 .data
 .nuxt
+.nuxt-visual
 .nitro
 .cache
 dist

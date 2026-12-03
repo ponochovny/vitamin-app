@@ -8,6 +8,11 @@ import {
 	type WorkoutSessionSet,
 	type WorkoutSessionSetDraft,
 } from '~/src/entities/workout/sessionModel'
+import {
+	estimateWorkoutCalories,
+	summarizeWorkoutDay,
+	type WorkoutIntensity,
+} from '~/src/entities/workout/calories'
 import type { WorkoutSession } from '~/src/entities/workout/api/workoutSessionApi'
 import WorkoutSessionQueue from './WorkoutSessionQueue.vue'
 
@@ -27,6 +32,13 @@ const emit = defineEmits<{
 
 const reps = shallowRef<string | number>('')
 const weightKg = shallowRef<string | number>('')
+const previousCalorieEstimate = props.session.exercises
+	.slice()
+	.reverse()
+	.find((exercise) => exercise.calorieEstimate)?.calorieEstimate
+const durationMinutes = shallowRef<string | number>('')
+const bodyWeightKg = shallowRef<string | number>(previousCalorieEstimate?.bodyWeightKg ?? 70)
+const intensity = shallowRef<WorkoutIntensity>(previousCalorieEstimate?.intensity ?? 'moderate')
 const selectedExerciseId = shallowRef<string | null>(null)
 const setDraftMode = shallowRef<'new' | 'edit' | null>(null)
 const editingSetNumber = shallowRef<number | null>(null)
@@ -58,6 +70,9 @@ const skippedExerciseCount = computed(
 const queueComplete = computed(() => props.session.exercises.every((exercise) => exercise.status !== 'pending'))
 const savedSetCount = computed(() => props.sets.length)
 const hasPendingAction = computed(() => props.pendingAction !== null)
+const estimatedCalories = computed(() =>
+	estimateWorkoutCalories(Number(durationMinutes.value), Number(bodyWeightKg.value), intensity.value),
+)
 const canSaveSet = computed(() => {
 	const repsValue = Number(reps.value)
 	const weightValue = String(weightKg.value).trim()
@@ -71,6 +86,15 @@ const canSaveSet = computed(() => {
 		(!weightValue || (Number.isFinite(Number(weightValue)) && Number(weightValue) >= 0))
 	)
 })
+const canCompleteExercise = computed(
+	() =>
+		currentExercise.value?.status === 'pending' &&
+		currentExerciseSets.value.length > 0 &&
+		setDraftMode.value !== 'edit' &&
+		estimatedCalories.value !== null &&
+		!hasPendingAction.value,
+)
+const workoutCalorieSummary = computed(() => summarizeWorkoutDay([props.session]))
 const targetSummary = computed(() => {
 	if (!currentExercise.value) return ''
 	const targets: string[] = []
@@ -110,6 +134,11 @@ watch(
 			lastSet?.weight_kg !== null && lastSet?.weight_kg !== undefined
 				? String(lastSet.weight_kg)
 				: String(currentExercise.value?.targetWeightKg ?? '')
+		durationMinutes.value = String(currentExercise.value?.calorieEstimate?.durationMinutes ?? '')
+		if (currentExercise.value?.calorieEstimate) {
+			bodyWeightKg.value = String(currentExercise.value.calorieEstimate.bodyWeightKg)
+			intensity.value = currentExercise.value.calorieEstimate.intensity
+		}
 	},
 	{ immediate: true },
 )
@@ -181,11 +210,19 @@ function addSet() {
 }
 
 function markCurrentComplete() {
-	if (!currentExercise.value || !currentExerciseSets.value.length || hasPendingAction.value) return
+	if (!currentExercise.value || !canCompleteExercise.value || estimatedCalories.value === null) return
+	const calorieEstimate = {
+		durationMinutes: Number(durationMinutes.value),
+		bodyWeightKg: Number(bodyWeightKg.value),
+		intensity: intensity.value,
+		calories: estimatedCalories.value,
+	}
 	emit(
 		'updateExercises',
 		props.session.exercises.map((exercise) =>
-			exercise.id === currentExercise.value?.id ? { ...exercise, status: 'completed' } : exercise,
+			exercise.id === currentExercise.value?.id
+				? { ...exercise, status: 'completed', calorieEstimate }
+				: exercise,
 		),
 	)
 }
@@ -301,15 +338,40 @@ function submitSet() {
 								</div>
 							</div>
 
+							<div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0C6A58] px-4 py-4 sm:px-5">
+								<div>
+									<p class="font-semibold text-[#F1F7E9]">Орієнтовно витрачено</p>
+									<p class="mt-1 text-xs leading-5 text-[#C8E1D2]">
+										Розрахунок за тривалістю, масою тіла та інтенсивністю
+									</p>
+								</div>
+								<p class="text-xl font-bold tabular-nums text-[#D8F89B]">
+									{{
+										workoutCalorieSummary.totalCalories === null
+											? 'Оцінки немає'
+											: `≈ ${workoutCalorieSummary.totalCalories} ккал`
+									}}
+								</p>
+							</div>
+
 							<ol class="mt-5 divide-y divide-[#304037]">
 								<li v-for="exercise in session.exercises" :key="exercise.id" class="flex items-start justify-between gap-4 py-4">
 									<div>
 										<p class="font-semibold">{{ exercise.name }}</p>
 										<p class="mt-1 text-sm text-[#9BAAA0]">
-											{{ exercise.status === 'skipped' ? 'Пропущено' : `${exerciseSets(exercise.id).length} підходів` }}
+											{{
+												exercise.status === 'skipped'
+													? 'Пропущено'
+													: `${exerciseSets(exercise.id).length} підходів`
+											}}
 										</p>
 									</div>
-									<span class="pt-1 text-right text-xs text-[#9BAAA0]">{{ groupLabel(exercise.group) }}</span>
+									<div class="pt-1 text-right">
+										<p class="text-xs text-[#9BAAA0]">{{ groupLabel(exercise.group) }}</p>
+										<p v-if="exercise.calorieEstimate" class="mt-1 text-sm font-semibold tabular-nums text-[#D8F89B]">
+											≈ {{ exercise.calorieEstimate.calories }} ккал
+										</p>
+									</div>
 								</li>
 							</ol>
 
@@ -459,6 +521,71 @@ function submitSet() {
 										>
 									</label>
 								</div>
+
+								<section
+									v-if="currentExercise.status === 'pending'"
+									class="mt-5 border-t border-[#2B3D32] pt-4"
+									aria-label="Оцінка витрат калорій"
+								>
+									<div class="flex flex-wrap items-start justify-between gap-3">
+										<div>
+											<p class="text-sm font-semibold text-[#E4EAE4]">Оцінка витрат</p>
+											<p class="mt-1 text-xs leading-5 text-[#98A89E]">
+												Вкажіть час разом із паузами, щоб завершити вправу. Оцінка приблизна.
+											</p>
+										</div>
+										<p v-if="estimatedCalories !== null" class="text-lg font-bold tabular-nums text-[#D8F89B]">
+											≈ {{ estimatedCalories }} ккал
+										</p>
+									</div>
+									<div class="mt-3 grid gap-3 sm:grid-cols-2">
+										<label class="min-w-0 space-y-2 text-sm font-medium text-[#B7C4BA]">
+											<span>Тривалість вправи, хв</span>
+											<input
+												v-model="durationMinutes"
+												type="number"
+												min="1"
+												max="600"
+												step="1"
+												required
+												:disabled="hasPendingAction"
+												class="h-12 w-full rounded-lg border-0 border-b-2 border-transparent bg-[#1A251E] px-4 text-base font-semibold tabular-nums text-[#F3F4EF] outline-none transition-colors focus:border-[#C9F27A] focus:bg-[#202D24] focus:ring-0 disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none"
+												aria-label="Тривалість вправи, хвилини"
+											>
+										</label>
+										<label class="min-w-0 space-y-2 text-sm font-medium text-[#B7C4BA]">
+											<span>Маса тіла, кг</span>
+											<input
+												v-model="bodyWeightKg"
+												type="number"
+												min="20"
+												max="400"
+												step="0.1"
+												required
+												:disabled="hasPendingAction"
+												class="h-12 w-full rounded-lg border-0 border-b-2 border-transparent bg-[#1A251E] px-4 text-base font-semibold tabular-nums text-[#F3F4EF] outline-none transition-colors focus:border-[#C9F27A] focus:bg-[#202D24] focus:ring-0 disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none"
+												aria-label="Маса тіла, кг"
+											>
+										</label>
+									</div>
+									<label class="mt-3 block space-y-2 text-sm font-medium text-[#B7C4BA]">
+										<span>Інтенсивність</span>
+										<select
+											v-model="intensity"
+											:disabled="hasPendingAction"
+											class="h-12 w-full rounded-lg border-0 bg-[#1A251E] px-4 text-base font-semibold text-[#F3F4EF] outline-none focus-visible:ring-2 focus-visible:ring-[#C9F27A] disabled:cursor-not-allowed disabled:opacity-55"
+											aria-label="Інтенсивність вправи"
+										>
+											<option value="light">Легка</option>
+											<option value="moderate">Помірна</option>
+											<option value="vigorous">Інтенсивна</option>
+										</select>
+									</label>
+									<p class="mt-2 text-xs leading-5 text-[#819187]">
+										Стартове значення маси — 70 кг. Змініть його для точнішої особистої оцінки.
+									</p>
+								</section>
+
 								<div class="mt-4 flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center">
 									<button
 										v-if="currentExercise.status === 'pending'"
@@ -472,6 +599,7 @@ function submitSet() {
 									</button>
 									<button
 										type="submit"
+										formnovalidate
 										class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#26362C] px-4 text-sm font-semibold text-[#C9D9CB] transition-colors hover:bg-[#304236] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9F27A] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none sm:ml-auto"
 										:disabled="!canSaveSet"
 									>
@@ -489,7 +617,7 @@ function submitSet() {
 									v-if="currentExercise.status === 'pending'"
 									type="button"
 									class="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#C9F27A] px-5 text-base font-bold text-[#17211A] transition-colors hover:bg-[#D8F89B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EAF7D4] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none"
-									:disabled="!currentExerciseSets.length || hasPendingAction"
+									:disabled="!canCompleteExercise"
 									@click="markCurrentComplete"
 								>
 									<Check :size="19" :stroke-width="2.5" aria-hidden="true" />
