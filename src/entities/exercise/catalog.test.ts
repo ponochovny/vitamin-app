@@ -3,8 +3,26 @@ import {
 	EXERCISE_GROUPS,
 	STANDARD_EXERCISES,
 	filterExerciseCatalog,
+	mapUserExercisesToCatalogItems,
 	normalizeExerciseName,
 } from './catalog'
+
+describe('mapUserExercisesToCatalogItems', () => {
+	it('preserves the custom exercise fields and prefixes its ID', () => {
+		expect(
+			mapUserExercisesToCatalogItems([
+				{ id: 'exercise-1', name: 'Тяга гумової стрічки', group_key: 'back' },
+			]),
+		).toEqual([
+			{
+				id: 'custom-exercise-1',
+				name: 'Тяга гумової стрічки',
+				group: 'back',
+				source: 'custom',
+			},
+		])
+	})
+})
 
 describe('filterExerciseCatalog', () => {
 	it('searches exercise names without case sensitivity and filters by group', () => {

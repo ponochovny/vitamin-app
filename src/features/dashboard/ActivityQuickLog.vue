@@ -89,7 +89,7 @@ const formValid = computed(() =>
 		entryDate.value <= getLocalDate() &&
 		durationValid.value &&
 		measurementValid.value &&
-		exercisesValid.value,
+		(!exerciseDetailsVisible.value || exercisesValid.value),
 )
 const saveGuidance = computed(() => {
 		if (props.pending || formValid.value) return null
@@ -207,7 +207,7 @@ function submit() {
 					max="600"
 					:step="1"
 					:required="durationRequired"
-					:placeholder="exerciseDetailsVisible ? 'Сума часу вправ' : 'Необов’язково'"
+					:placeholder="exerciseDetailsVisible ? 'Сума часу вправ' : kind === 'walk' ? 'Необов’язково' : 'Вкажіть тривалість'"
 				/>
 			</label>
 			<label class="block space-y-1.5 text-sm font-semibold">

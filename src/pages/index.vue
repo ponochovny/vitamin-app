@@ -1147,10 +1147,10 @@ async function loadDayEntries(id: string, generation: number): Promise<string | 
 		return null
 	}
 	if (!result.ok) return result.error
-	if (!workoutResult.ok) return 'Не вдалося завантажити підсумок тренувань. Оновіть сторінку та спробуйте ще раз.'
 	foodLogs.value = result.data.foodLogs
 	drinkLogs.value = result.data.drinkLogs
 	activityLogs.value = result.data.activityLogs
+	if (!workoutResult.ok) return 'Не вдалося завантажити підсумок тренувань. Оновіть сторінку та спробуйте ще раз.'
 	workoutSessions.value = workoutResult.data.filter((session) => getWorkoutLocalDate(session.completed_at) === date)
 	return null
 }

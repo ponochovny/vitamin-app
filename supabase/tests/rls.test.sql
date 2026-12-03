@@ -1,6 +1,6 @@
 begin;
 
-select plan(48);
+select plan(49);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -227,6 +227,16 @@ select lives_ok(
 	'users can update their own workout plans'
 );
 
+select is(
+	(
+		select count(*)::int
+		from public.workout_templates
+		where name = 'Силове тренування оновлено'
+	),
+	1,
+	'users update exactly one of their own workout plans'
+);
+
 select lives_ok(
 	$$insert into public.workout_sessions (user_id, name, exercises)
 	  values (
@@ -308,30 +318,26 @@ select throws_ok(
 	'users cannot add sets to a completed workout session'
 );
 
+with updated as (
+	update public.workout_sessions
+	set name = 'Змінена чужа сесія'
+	where user_id = '10000000-0000-4000-8000-000000000002'
+	returning id
+)
 select is(
-	(
-		with updated as (
-			update public.workout_sessions
-			set name = 'Змінена чужа сесія'
-			where user_id = '10000000-0000-4000-8000-000000000002'
-			returning id
-		)
-		select count(*)::int from updated
-	),
+	(select count(*)::int from updated),
 	0,
 	'users cannot update another user’s workout sessions'
 );
 
+with updated as (
+	update public.workout_templates
+	set name = 'Змінений чужий план'
+	where user_id = '10000000-0000-4000-8000-000000000002'
+	returning id
+)
 select is(
-	(
-		with updated as (
-			update public.workout_templates
-			set name = 'Змінений чужий план'
-			where user_id = '10000000-0000-4000-8000-000000000002'
-			returning id
-		)
-		select count(*)::int from updated
-	),
+	(select count(*)::int from updated),
 	0,
 	'users cannot update another user’s workout plans'
 );

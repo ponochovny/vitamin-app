@@ -22,6 +22,7 @@ export type WorkoutSessionApiResult<T, Reason extends string> =
 const sessionSelect = 'id, user_id, name, exercises, status, started_at, completed_at, created_at, updated_at'
 const setSelect =
 	'id, user_id, session_id, exercise_id, exercise_name, set_number, reps, weight_kg, completed_at'
+const completedSessionsPageSize = 1000
 
 function isValidName(name: string): boolean {
 	const trimmedName = name.trim()
@@ -116,19 +117,26 @@ export async function listCompletedWorkoutSessions(
 	supabase: SupabaseClient<Database>,
 	userId: string,
 ): Promise<WorkoutSessionApiResult<WorkoutSession[], 'load' | 'invalid-data'>> {
-	const { data, error } = await supabase
-		.from('workout_sessions')
-		.select(sessionSelect)
-		.eq('user_id', userId)
-		.eq('status', 'completed')
-		.order('completed_at', { ascending: false })
-	if (error) return { ok: false, reason: 'load' }
-
 	const sessions: WorkoutSession[] = []
-	for (const row of data ?? []) {
-		const session = validateSession(row)
-		if (!session) return { ok: false, reason: 'invalid-data' }
-		sessions.push(session)
+	let offset = 0
+	while (true) {
+		const { data, error } = await supabase
+			.from('workout_sessions')
+			.select(sessionSelect)
+			.eq('user_id', userId)
+			.eq('status', 'completed')
+			.order('completed_at', { ascending: false })
+			.order('id', { ascending: true })
+			.range(offset, offset + completedSessionsPageSize - 1)
+		if (error) return { ok: false, reason: 'load' }
+
+		for (const row of data ?? []) {
+			const session = validateSession(row)
+			if (!session) return { ok: false, reason: 'invalid-data' }
+			sessions.push(session)
+		}
+		if ((data?.length ?? 0) < completedSessionsPageSize) break
+		offset += completedSessionsPageSize
 	}
 	return { ok: true, data: sessions }
 }
@@ -269,10 +277,17 @@ export async function completeWorkoutSession(
 	userId: string,
 	session: WorkoutSession,
 ): Promise<WorkoutSessionApiResult<WorkoutSession, 'save' | 'invalid-input' | 'invalid-data'>> {
-	if (
-		session.status !== 'active' ||
-		session.exercises.some((exercise) => exercise.status === 'pending')
-	) {
+	const { data: currentData, error: loadError } = await supabase
+		.from('workout_sessions')
+		.select(sessionSelect)
+		.eq('id', session.id)
+		.eq('user_id', userId)
+		.eq('status', 'active')
+		.single()
+	if (loadError) return { ok: false, reason: 'save' }
+	const currentSession = validateSession(currentData)
+	if (!currentSession) return { ok: false, reason: 'invalid-data' }
+	if (currentSession.exercises.some((exercise) => exercise.status === 'pending')) {
 		return { ok: false, reason: 'invalid-input' }
 	}
 
@@ -283,6 +298,7 @@ export async function completeWorkoutSession(
 		.eq('id', session.id)
 		.eq('user_id', userId)
 		.eq('status', 'active')
+		.eq('updated_at', currentSession.updated_at)
 		.select(sessionSelect)
 		.single()
 	if (error) return { ok: false, reason: 'save' }

@@ -412,7 +412,7 @@
 								<p class="text-sm font-bold">Тренування</p>
 								<p class="text-xs text-muted-foreground">
 									{{ day.workouts.sessions.length }}
-									{{ day.workouts.sessions.length === 1 ? 'сесія' : 'сесії' }}
+									{{ workoutSessionCountLabel(day.workouts.sessions.length) }}
 								</p>
 							</div>
 							<div class="mt-3 rounded-2xl bg-[#EAF1E5] p-4 text-[#20342C]">
@@ -474,6 +474,7 @@ import { buildWellbeingInsights } from '~/src/features/dashboard/wellbeingInsigh
 import { REACTION_NOTE_MAX_LENGTH, parseReactionDraft, toLocalDatetimeInput } from '~/src/features/dashboard/reaction'
 import type { ReactionObservation } from '~/src/features/history/api/fetchHistoryData'
 import { useHistoryData } from '~/src/features/history/composables/useHistoryData'
+import { workoutSessionCountLabel } from '~/src/features/history/workoutSessionCountLabel'
 
 useSeoMeta({
 	title: 'Журнал',

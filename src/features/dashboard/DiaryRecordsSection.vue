@@ -76,7 +76,7 @@ const recordsCountLabel = computed(() => {
 							formatLocalHour(record.createdAt)
 						}}</time>
 						<span class="mt-1 block text-sm font-bold">
-							{{ record.nutritionKnown ? `${formatNumber(record.calories)} ккал` : 'Состав не указан' }}
+							{{ record.nutritionKnown ? `${formatNumber(record.calories)} ккал` : 'Склад не вказано' }}
 						</span>
 					</span>
 				</button>

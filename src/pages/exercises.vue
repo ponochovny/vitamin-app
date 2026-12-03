@@ -7,6 +7,7 @@ import {
 	EXERCISE_GROUPS,
 	STANDARD_EXERCISES,
 	filterExerciseCatalog,
+	mapUserExercisesToCatalogItems,
 	normalizeExerciseName,
 	type ExerciseCatalogItem,
 	type ExerciseGroup,
@@ -15,6 +16,7 @@ import {
 import {
 	createUserExercise,
 	listUserExercises,
+	mergeUserExercises,
 	type UserExercise,
 } from '~/src/entities/exercise/api/exerciseApi'
 
@@ -35,12 +37,7 @@ const newExerciseGroup = shallowRef<ExerciseGroup>('other')
 
 const catalogExercises = computed<ExerciseCatalogItem[]>(() => [
 	...STANDARD_EXERCISES,
-	...userExercises.value.map((exercise) => ({
-		id: `custom-${exercise.id}`,
-		name: exercise.name,
-		group: exercise.group_key,
-		source: 'custom' as const,
-	})),
+	...mapUserExercisesToCatalogItems(userExercises.value),
 ])
 const duplicateName = computed(() => {
 	const normalizedName = normalizeExerciseName(newExerciseName.value)
@@ -102,7 +99,7 @@ async function loadExercises(id = userId.value) {
 					: 'Не вдалося завантажити ваші вправи. Перевірте з’єднання та спробуйте ще раз.'
 			return
 		}
-		userExercises.value = result.data
+		userExercises.value = mergeUserExercises(result.data, userExercises.value)
 	} catch (cause) {
 		if (userId.value === id) {
 			console.error('Не вдалося завантажити каталог власних вправ.', cause)
@@ -120,6 +117,7 @@ function openCreateForm() {
 }
 
 function closeCreateForm() {
+	if (pending.value) return
 	createFormOpen.value = false
 	newExerciseName.value = ''
 	newExerciseGroup.value = 'other'

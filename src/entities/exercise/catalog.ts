@@ -20,6 +20,12 @@ export interface ExerciseCatalogItem {
 	source: ExerciseSource
 }
 
+interface UserExerciseCatalogEntry {
+	id: string
+	name: string
+	group_key: ExerciseGroup
+}
+
 export const STANDARD_EXERCISES: readonly ExerciseCatalogItem[] = [
 	{ id: 'bodyweight-squat', name: 'Присідання з власною вагою', group: 'legs_glutes', source: 'standard' },
 	{ id: 'goblet-squat', name: 'Присідання з гантеллю', group: 'legs_glutes', source: 'standard' },
@@ -54,6 +60,15 @@ export const STANDARD_EXERCISES: readonly ExerciseCatalogItem[] = [
 	{ id: 'kettlebell-swing', name: 'Махи гирею', group: 'full_body', source: 'standard' },
 	{ id: 'farmers-carry', name: 'Прогулянка фермера', group: 'full_body', source: 'standard' },
 ]
+
+export function mapUserExercisesToCatalogItems(exercises: readonly UserExerciseCatalogEntry[]): ExerciseCatalogItem[] {
+	return exercises.map((exercise) => ({
+		id: `custom-${exercise.id}`,
+		name: exercise.name,
+		group: exercise.group_key,
+		source: 'custom',
+	}))
+}
 
 export function normalizeExerciseName(name: string): string {
 	return name.trim().normalize('NFC').toLocaleLowerCase('uk-UA')

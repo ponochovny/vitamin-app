@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test'
 
+type DelayedPlanSaveWindow = Window & {
+	__planSaveStarted?: boolean
+	__releasePlanSave?: () => void
+}
+
+type DelayedExerciseSaveWindow = Window & {
+	__exerciseSaveStarted?: boolean
+	__releaseExerciseSave?: () => void
+}
+
 test('authenticated user opens the dashboard directly and can still access preview', async ({ page }) => {
 	await page.goto('/')
 	await expect(page.getByRole('heading', { name: 'Мета на сьогодні' })).toBeVisible()
@@ -139,6 +149,14 @@ test('yoga activity optionally records exercises with their own duration', async
 	await expect(
 		dialog.getByText('Заповніть назву та тривалість від 1 до 600 хвилин або видаліть порожній рядок.'),
 	).toBeVisible()
+	await dialog.getByRole('button', { name: 'Ходьба', exact: true }).click()
+	await dialog.getByRole('spinbutton', { name: 'Кількість кроків' }).fill('1000')
+	await expect(dialog.getByRole('button', { name: 'Записати: Ходьба' })).toBeEnabled()
+	await dialog.getByRole('button', { name: 'Йога', exact: true }).click()
+	await dialog.getByText('Додати вправи та час — за бажанням').click()
+	await expect(dialog.getByRole('textbox', { name: 'Назва вправи 1' })).toHaveValue('Привітання сонцю')
+	await expect(saveButton).toBeDisabled()
+
 	await dialog.getByRole('spinbutton', { name: 'Тривалість вправи 1, хвилини' }).fill('15')
 	await expect(saveButton).toBeEnabled()
 	await expect(
@@ -186,6 +204,51 @@ test('exercise catalog searches standard exercises and saves custom ones', async
 	await expect(page.getByRole('status').getByText('Вправу додано до вашого каталогу.')).toBeVisible()
 	await expect(page.getByText('Тяга гумової стрічки', { exact: true })).toBeVisible()
 	await expect(page.getByText('Моя', { exact: true })).toBeVisible()
+
+	await page.getByRole('button', { name: 'Додати свою вправу', exact: true }).click()
+	await page.getByRole('textbox', { name: 'Назва вправи' }).fill('Тестова вправа для перевірки')
+	await page.getByRole('button', { name: 'Зберегти вправу' }).click()
+
+	await page.getByRole('link', { name: 'Сьогодні' }).click()
+	await page.getByRole('link', { name: 'Вправи' }).click()
+	await expect(page.getByText('Тяга гумової стрічки', { exact: true })).toBeVisible()
+	await expect(page.getByText('Тестова вправа для перевірки', { exact: true })).toBeVisible()
+})
+
+test('exercise creation form cannot be closed while its save is pending', async ({ page }) => {
+	await page.goto('/exercises')
+	await expect(page.getByRole('heading', { name: 'Каталог вправ' })).toBeVisible()
+	await page.getByRole('button', { name: 'Додати свою вправу', exact: true }).click()
+	const name = page.getByRole('textbox', { name: 'Назва вправи' })
+	await name.fill('Вправа під час збереження')
+	await page.evaluate(() => {
+		const testWindow = window as DelayedExerciseSaveWindow
+		const originalFetch = window.fetch.bind(window)
+		window.fetch = async (input, init) => {
+			const requestUrl = input instanceof Request ? input.url : String(input)
+			const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+			if (requestUrl.includes('/rest/v1/user_exercises') && method === 'POST') {
+				const response = await originalFetch(input, init)
+				testWindow.__exerciseSaveStarted = true
+				await new Promise<void>((resolve) => {
+					testWindow.__releaseExerciseSave = resolve
+				})
+				return response
+			}
+			return originalFetch(input, init)
+		}
+	})
+	await page.getByRole('button', { name: 'Зберегти вправу' }).click()
+	await page.waitForFunction(() => (window as DelayedExerciseSaveWindow).__exerciseSaveStarted === true)
+
+	await page.getByRole('button', { name: 'Закрити форму', exact: true }).click()
+	await expect(name).toHaveValue('Вправа під час збереження')
+	await page.getByRole('button', { name: 'Закрити форму вправи' }).click()
+	await expect(name).toHaveValue('Вправа під час збереження')
+	await page.evaluate(() => (window as DelayedExerciseSaveWindow).__releaseExerciseSave?.())
+
+	await expect(page.getByRole('status').getByText('Вправу додано до вашого каталогу.')).toBeVisible()
+	await expect(name).not.toBeVisible()
 })
 
 test('workout plans preserve exercise order and optional targets', async ({ page }) => {
@@ -233,6 +296,64 @@ test('workout plans preserve exercise order and optional targets', async ({ page
 	await page.getByRole('button', { name: 'Зберегти зміни' }).click()
 	await expect(page.getByRole('status').getByText('План оновлено.')).toBeVisible()
 	await expect(page.getByRole('heading', { name: 'Тренування А оновлене' })).toBeVisible()
+
+	await page.getByRole('button', { name: 'Створити план' }).first().click()
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('Тренування Б')
+	const secondPlanSearch = page.getByRole('searchbox', { name: 'Пошук вправ для плану' })
+	await secondPlanSearch.fill('Планка')
+	await page.getByRole('button', { name: 'Додати Планка' }).click()
+	await page.getByRole('button', { name: 'Зберегти план' }).click()
+	await expect(page.getByRole('status').getByText('План тренування збережено.')).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Тренування Б' })).toBeVisible()
+
+	await page.getByRole('button', { name: 'Редагувати план Тренування А оновлене' }).click()
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('Тренування А перевірене')
+	await page.getByRole('button', { name: 'Зберегти зміни' }).click()
+	await expect(page.getByRole('status').getByText('План оновлено.')).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Тренування А перевірене' })).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Тренування Б' })).toBeVisible()
+})
+
+test('a stale workout-plan save does not show its error in a reopened editor', async ({ page }) => {
+	await page.goto('/workouts')
+	await page.getByRole('button', { name: 'Створити план' }).first().click()
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('План для перевірки')
+	await page.getByRole('searchbox', { name: 'Пошук вправ для плану' }).fill('Планка')
+	await page.getByRole('button', { name: 'Додати Планка' }).click()
+	await page.getByRole('button', { name: 'Зберегти план' }).click()
+	await expect(page.getByRole('status').getByText('План тренування збережено.')).toBeVisible()
+
+	await page.getByRole('button', { name: 'Редагувати план План для перевірки' }).click()
+	await page.getByRole('textbox', { name: 'Назва плану' }).fill('Змінений план')
+	await page.evaluate(() => {
+		const testWindow = window as DelayedPlanSaveWindow
+		const originalFetch = window.fetch.bind(window)
+		window.fetch = async (input, init) => {
+			const requestUrl = input instanceof Request ? input.url : String(input)
+			const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+			if (requestUrl.includes('/rest/v1/workout_templates') && method === 'PATCH') {
+				testWindow.__planSaveStarted = true
+				await new Promise<void>((resolve) => {
+					testWindow.__releasePlanSave = resolve
+				})
+				return new Response(JSON.stringify({ message: 'Mock plan save failure.' }), {
+					status: 500,
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			return originalFetch(input, init)
+		}
+	})
+	await page.getByRole('button', { name: 'Зберегти зміни' }).click()
+	await page.waitForFunction(() => (window as DelayedPlanSaveWindow).__planSaveStarted === true)
+
+	await page.getByRole('button', { name: 'Закрити редактор плану' }).click()
+	await page.getByRole('button', { name: 'Редагувати план План для перевірки' }).click()
+	await expect(page.getByRole('textbox', { name: 'Назва плану' })).toHaveValue('План для перевірки')
+	await page.evaluate(() => (window as DelayedPlanSaveWindow).__releasePlanSave?.())
+
+	await expect(page.getByRole('heading', { name: 'Редагування плану' })).toBeVisible()
+	await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 test('workout sessions resume through a dark runner and save each set before advancing', async ({ page }) => {
@@ -303,15 +424,31 @@ test('workout sessions resume through a dark runner and save each set before adv
 	await expect(formActions.nth(1)).toHaveCSS('background-color', 'rgb(38, 54, 44)')
 	await expect(formActions.nth(2)).toHaveCSS('background-color', 'rgb(201, 242, 122)')
 	await expect(reps).toHaveValue('8')
-	await expect(page.getByRole('combobox', { name: 'Інтенсивність вправи' })).toHaveValue('moderate')
+	const duration = page.getByRole('spinbutton', { name: 'Тривалість вправи, хвилини' })
+	const bodyWeight = page.getByRole('spinbutton', { name: 'Маса тіла, кг' })
+	const intensity = page.getByRole('combobox', { name: 'Інтенсивність вправи' })
+	await duration.fill('10')
+	await bodyWeight.fill('80')
+	await intensity.selectOption('light')
 	await reps.fill('10')
 	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
 	const savedSets = page.getByRole('region', { name: 'Збережені підходи' }).getByRole('listitem')
 	await expect(savedSets).toHaveCount(1)
-	const duration = page.getByRole('spinbutton', { name: 'Тривалість вправи, хвилини' })
-	await expect(page.getByRole('button', { name: 'Завершити вправу' })).toBeDisabled()
-	await duration.fill('10')
-	await expect(page.getByText('≈ 61 ккал', { exact: true })).toBeVisible()
+	await expect(duration).toHaveValue('10')
+	await expect(bodyWeight).toHaveValue('80')
+	await expect(intensity).toHaveValue('light')
+	await expect(page.getByRole('button', { name: 'Завершити вправу' })).toBeEnabled()
+	await expect(page.getByText('≈ 49 ккал', { exact: true })).toBeVisible()
+
+	await savedSets.getByRole('button', { name: 'Редагувати підхід 1' }).click()
+	await reps.fill('11')
+	await page.getByRole('button', { name: 'Зберегти зміни' }).click()
+	await expect(page.getByRole('button', { name: 'Зберегти підхід' })).toBeEnabled()
+	await reps.fill('12')
+	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
+	await expect(savedSets).toHaveCount(2)
+	await expect(savedSets.nth(1)).toContainText('Підхід 2')
+
 	await page.getByRole('button', { name: 'Завершити вправу' }).click()
 	await expect(page.getByRole('heading', { name: 'Віджимання', level: 1 })).toBeVisible()
 
@@ -336,6 +473,12 @@ test('workout sessions resume through a dark runner and save each set before adv
 	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('7')
 	await page.getByRole('button', { name: 'Зберегти зміни' }).click()
 	await expect(page.getByText('7 повт.')).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Редагувати підхід 1' })).toHaveText('Змінити')
+	await page.getByRole('button', { name: 'Додати підхід' }).click()
+	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('8')
+	await page.getByRole('button', { name: 'Зберегти підхід' }).click()
+	await expect(savedSets).toHaveCount(2)
+	await expect(savedSets.nth(1)).toContainText('Підхід 2')
 
 	await queue.getByRole('button', { name: 'Обрати Присідання зі штангою' }).click()
 	await page.getByRole('spinbutton', { name: 'Фактичні повторення' }).fill('8')
@@ -349,19 +492,19 @@ test('workout sessions resume through a dark runner and save each set before adv
 	await expect(page.getByRole('heading', { name: 'Гарна робота' })).toBeVisible()
 	await expect(page.getByText('Записано підходів')).toBeVisible()
 	await expect(page.getByText('Пропущено вправ')).toBeVisible()
-	await expect(page.getByText('≈ 183 ккал', { exact: true })).toBeVisible()
-	await expect(page.getByText('≈ 61 ккал', { exact: true })).toHaveCount(3)
+	await expect(page.getByText('≈ 147 ккал', { exact: true })).toBeVisible()
+	await expect(page.getByText('≈ 49 ккал', { exact: true })).toHaveCount(3)
 
 	await page.locator('header').getByRole('link', { name: 'До тренувань' }).click()
 	await page.getByRole('link', { name: 'Сьогодні' }).click()
 	const workoutTile = page.getByRole('article', { name: 'Витрати енергії під час тренувань' })
-	await expect(workoutTile).toContainText('≈ 183 ккал')
+	await expect(workoutTile).toContainText('≈ 147 ккал')
 
 	await page.getByRole('link', { name: 'Журнал' }).click()
 	await page.getByRole('button', { name: /Сьогодні/ }).click()
 	const historyWorkoutTile = page.getByRole('region', { name: 'Підсумок силових тренувань' })
 	await expect(historyWorkoutTile).toContainText('Сесія для перевірки')
-	await expect(historyWorkoutTile).toContainText('≈ 183 ккал')
+	await expect(historyWorkoutTile).toContainText('≈ 147 ккал')
 })
 
 test('unfinished workouts can be permanently deleted with their saved sets', async ({ page }) => {

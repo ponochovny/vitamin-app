@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import WorkoutPlanBuilder from '~/src/features/workouts/WorkoutPlanBuilder.vue'
-import { EXERCISE_GROUPS, STANDARD_EXERCISES, type ExerciseCatalogItem } from '~/src/entities/exercise/catalog'
+import {
+	EXERCISE_GROUPS,
+	STANDARD_EXERCISES,
+	mapUserExercisesToCatalogItems,
+	type ExerciseCatalogItem,
+} from '~/src/entities/exercise/catalog'
 import { listUserExercises, type UserExercise } from '~/src/entities/exercise/api/exerciseApi'
 import {
 	createWorkoutPlan,
@@ -27,14 +32,10 @@ const notice = shallowRef('')
 const editorVisible = shallowRef(false)
 const editingPlanId = shallowRef<string | null>(null)
 const newPlanKey = shallowRef(0)
+const editorGeneration = shallowRef(0)
 const catalog = computed<ExerciseCatalogItem[]>(() => [
 	...STANDARD_EXERCISES,
-	...userExercises.value.map((exercise) => ({
-		id: `custom-${exercise.id}`,
-		name: exercise.name,
-		group: exercise.group_key,
-		source: 'custom' as const,
-	})),
+	...mapUserExercisesToCatalogItems(userExercises.value),
 ])
 const editingPlan = computed(() => plans.value.find((plan) => plan.id === editingPlanId.value) ?? null)
 const editorKey = computed(() => editingPlanId.value ?? `new-${newPlanKey.value}`)
@@ -50,6 +51,7 @@ function exerciseCountLabel(count: number): string {
 watch(
 	userId,
 	(id) => {
+		editorGeneration.value += 1
 		plans.value = []
 		userExercises.value = []
 		loadError.value = ''
@@ -101,6 +103,7 @@ async function loadExercises(id: string) {
 			exercisesError.value = 'Не вдалося завантажити власні вправи; стандартний каталог доступний.'
 			return
 		}
+		exercisesError.value = ''
 		userExercises.value = result.data
 	} catch (cause) {
 		if (userId.value === id) {
@@ -113,6 +116,7 @@ async function loadExercises(id: string) {
 }
 
 function startNewPlan() {
+	editorGeneration.value += 1
 	editingPlanId.value = null
 	newPlanKey.value += 1
 	editorVisible.value = true
@@ -121,6 +125,7 @@ function startNewPlan() {
 }
 
 function editPlan(plan: WorkoutPlan) {
+	editorGeneration.value += 1
 	editingPlanId.value = plan.id
 	editorVisible.value = true
 	saveError.value = ''
@@ -128,6 +133,7 @@ function editPlan(plan: WorkoutPlan) {
 }
 
 function closeEditor() {
+	editorGeneration.value += 1
 	editorVisible.value = false
 	editingPlanId.value = null
 	saveError.value = ''
@@ -140,6 +146,7 @@ async function savePlan(draft: WorkoutPlanDraft) {
 	pending.value = true
 	saveError.value = ''
 	notice.value = ''
+	const saveEditorGeneration = editorGeneration.value
 	const planId = editingPlanId.value
 	try {
 		const result = planId
@@ -147,22 +154,25 @@ async function savePlan(draft: WorkoutPlanDraft) {
 			: await createWorkoutPlan(supabase, id, draft)
 		if (userId.value !== id) return
 		if (!result.ok) {
-			saveError.value =
-				result.reason === 'invalid-input'
-					? 'Перевірте назву плану та додані вправи.'
-					: result.reason === 'invalid-data'
-						? 'Не вдалося перевірити збережений план. Оновіть сторінку або зверніться до підтримки.'
-						: 'Не вдалося зберегти план. Перевірте з’єднання та спробуйте ще раз.'
+			if (editorGeneration.value === saveEditorGeneration) {
+				saveError.value =
+					result.reason === 'invalid-input'
+						? 'Перевірте назву плану та додані вправи.'
+						: result.reason === 'invalid-data'
+							? 'Не вдалося перевірити збережений план. Оновіть сторінку або зверніться до підтримки.'
+							: 'Не вдалося зберегти план. Перевірте з’єднання та спробуйте ще раз.'
+			}
 			return
 		}
 
 		plans.value = planId
 			? plans.value.map((plan) => (plan.id === planId ? result.data : plan))
 			: [result.data, ...plans.value]
+		if (editorGeneration.value !== saveEditorGeneration) return
 		notice.value = planId ? 'План оновлено.' : 'План тренування збережено.'
 		closeEditor()
 	} catch (cause) {
-		if (userId.value === id) {
+		if (userId.value === id && editorGeneration.value === saveEditorGeneration) {
 			console.error('Не вдалося зберегти план тренування.', cause)
 			saveError.value = 'Не вдалося зберегти план. Перевірте з’єднання та спробуйте ще раз.'
 		}

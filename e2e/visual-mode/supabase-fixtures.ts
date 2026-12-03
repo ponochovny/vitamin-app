@@ -107,9 +107,12 @@ function isVisualWorkoutSetPayload(value: unknown): value is VisualWorkoutSetPay
 }
 
 export function createVisualSupabaseFetch(): typeof fetch {
+	const userExercises: FixtureRow[] = []
 	const workoutPlans: FixtureRow[] = []
 	const workoutSessions: FixtureRow[] = []
 	const workoutSessionSets: FixtureRow[] = []
+	let exerciseSequence = 400
+	let planSequence = 300
 	let sessionSequence = 100
 	let setSequence = 200
 
@@ -134,13 +137,14 @@ export function createVisualSupabaseFetch(): typeof fetch {
 				})
 			}
 			const row = {
-				id: '00000000-0000-4000-8000-000000000099',
+				id: `00000000-0000-4000-8000-${String(exerciseSequence++).padStart(12, '0')}`,
 				user_id: body.user_id,
 				name: body.name,
 				group_key: body.group_key,
 				name_key: body.name.trim().toLocaleLowerCase('uk-UA'),
 				created_at: new Date().toISOString(),
 			}
+			userExercises.unshift(row)
 			return new Response(JSON.stringify(row), {
 				status: 201,
 				headers: { 'content-type': 'application/json' },
@@ -164,7 +168,7 @@ export function createVisualSupabaseFetch(): typeof fetch {
 					})
 				}
 				const row: FixtureRow = {
-					id: '00000000-0000-4000-8000-000000000099',
+					id: `00000000-0000-4000-8000-${String(planSequence++).padStart(12, '0')}`,
 					user_id: body.user_id,
 					name: body.name,
 					exercises: body.exercises,
@@ -315,6 +319,7 @@ export function createVisualSupabaseFetch(): typeof fetch {
 		}
 
 		let rows = table === 'workout_templates' ? workoutPlans : rowsForTable(table)
+		if (table === 'user_exercises') rows = userExercises
 		if (table === 'workout_sessions') rows = workoutSessions
 		if (table === 'workout_session_sets') rows = workoutSessionSets
 		for (const key of ['user_id', 'id', 'kind', 'date', 'entry_date', 'status', 'session_id', 'exercise_id']) {

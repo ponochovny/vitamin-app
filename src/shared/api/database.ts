@@ -499,7 +499,7 @@ export type Database = {
 					group_key?: string
 					id?: string
 					name: string
-					name_key?: string
+					name_key?: never
 					user_id: string
 				}
 				Update: {
@@ -507,7 +507,7 @@ export type Database = {
 					group_key?: string
 					id?: string
 					name?: string
-					name_key?: string
+					name_key?: never
 					user_id?: string
 				}
 				Relationships: []

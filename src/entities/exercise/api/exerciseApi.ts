@@ -8,6 +8,16 @@ export type ExerciseApiResult<T, Reason extends string> =
 	| { ok: true; data: T }
 	| { ok: false; reason: Reason }
 
+export function mergeUserExercises(
+	loaded: readonly UserExercise[],
+	current: readonly UserExercise[],
+): UserExercise[] {
+	const byId = new Map<string, UserExercise>()
+	for (const exercise of loaded) byId.set(exercise.id, exercise)
+	for (const exercise of current) byId.set(exercise.id, exercise)
+	return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+}
+
 function validateUserExercise(row: UserExerciseRow): UserExercise | null {
 	const group = EXERCISE_GROUPS.find((option) => option.id === row.group_key)
 	return group ? { ...row, group_key: group.id } : null

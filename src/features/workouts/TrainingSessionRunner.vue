@@ -134,6 +134,13 @@ watch(
 			lastSet?.weight_kg !== null && lastSet?.weight_kg !== undefined
 				? String(lastSet.weight_kg)
 				: String(currentExercise.value?.targetWeightKg ?? '')
+	},
+	{ immediate: true },
+)
+
+watch(
+	() => [currentExercise.value?.id, currentExercise.value?.status] as const,
+	() => {
 		durationMinutes.value = String(currentExercise.value?.calorieEstimate?.durationMinutes ?? '')
 		if (currentExercise.value?.calorieEstimate) {
 			bodyWeightKg.value = String(currentExercise.value.calorieEstimate.bodyWeightKg)
@@ -154,7 +161,10 @@ watch(
 				set.reps === Number(reps.value) &&
 				set.weight_kg === (String(weightKg.value).trim() ? Number(weightKg.value) : null),
 		)
-		if (savedSet) setDraftMode.value = null
+		if (savedSet) {
+			editingSetNumber.value = null
+			setDraftMode.value = currentExercise.value.status === 'pending' ? 'new' : null
+		}
 	},
 )
 

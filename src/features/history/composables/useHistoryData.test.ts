@@ -80,7 +80,19 @@ function createRecords(id: string): HistoryRecords {
 	return {
 		foodLogs: [createFoodLog(id)],
 		drinkLogs: [],
-		workoutSessions: [],
+		workoutSessions: [
+			{
+				id: `${id}-workout`,
+				user_id: 'user-1',
+				name: 'Силове тренування',
+				exercises: [],
+				status: 'completed',
+				started_at: '2026-11-28T11:00:00.000Z',
+				completed_at: '2026-11-28T12:00:00.000Z',
+				created_at: '2026-11-28T11:00:00.000Z',
+				updated_at: '2026-11-28T12:00:00.000Z',
+			},
+		],
 		moodEntries: [],
 		sleepEntries: [],
 		reactions: [],

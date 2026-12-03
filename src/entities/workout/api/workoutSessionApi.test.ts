@@ -48,6 +48,33 @@ const activeSession: WorkoutSession = {
 	updated_at: '2026-12-02T10:00:00.000Z',
 }
 
+function createReadySession(): WorkoutSession {
+	return {
+		...activeSession,
+		exercises: [
+			{
+				...exercise,
+				status: 'completed',
+				calorieEstimate: {
+					durationMinutes: 10,
+					bodyWeightKg: 70,
+					intensity: 'moderate',
+					calories: 61,
+				},
+			},
+		],
+	}
+}
+
+function createCompletedSession(id: string): WorkoutSession {
+	return {
+		...createReadySession(),
+		id,
+		status: 'completed',
+		completed_at: '2026-12-02T10:30:00.000Z',
+	}
+}
+
 const setDraft: WorkoutSessionSetDraft = {
 	exerciseId: 'item-1',
 	exerciseName: 'Присідання зі штангою',
@@ -96,23 +123,7 @@ describe('deleteActiveWorkoutSession', () => {
 
 describe('listCompletedWorkoutSessions', () => {
 	it('loads completed sessions for the requested owner ordered by completion time', async () => {
-		const completedSession = {
-			...activeSession,
-			status: 'completed',
-			completed_at: '2026-12-02T10:30:00.000Z',
-			exercises: [
-				{
-					...exercise,
-					status: 'completed',
-					calorieEstimate: {
-						durationMinutes: 10,
-						bodyWeightKg: 70,
-						intensity: 'moderate',
-						calories: 61,
-					},
-				},
-			],
-		}
+		const completedSession = createCompletedSession('session-1')
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse([completedSession]))
 
 		await expect(listCompletedWorkoutSessions(createSupabase(fetcher), 'user-1')).resolves.toMatchObject({
@@ -122,6 +133,42 @@ describe('listCompletedWorkoutSessions', () => {
 		expect(String(fetcher.mock.calls[0]?.[0])).toContain('user_id=eq.user-1')
 		expect(String(fetcher.mock.calls[0]?.[0])).toContain('status=eq.completed')
 		expect(String(fetcher.mock.calls[0]?.[0])).toContain('order=completed_at.desc')
+		const requestUrl = new URL(String(fetcher.mock.calls[0]?.[0]))
+		expect(requestUrl.searchParams.get('offset')).toBe('0')
+		expect(requestUrl.searchParams.get('limit')).toBe('1000')
+	})
+
+	it('loads all completed sessions across pages', async () => {
+		const firstPage = Array.from({ length: 1000 }, (_, index) => createCompletedSession(`session-${index}`))
+		const lastSession = createCompletedSession('session-last')
+		const fetcher = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse(firstPage))
+			.mockResolvedValueOnce(jsonResponse([lastSession]))
+
+		const result = await listCompletedWorkoutSessions(createSupabase(fetcher), 'user-1')
+		expect(result.ok).toBe(true)
+		if (result.ok) {
+			expect(result.data).toHaveLength(1001)
+			expect(result.data[1000]?.id).toBe('session-last')
+		}
+		const secondPageUrl = new URL(String(fetcher.mock.calls[1]?.[0]))
+		expect(fetcher).toHaveBeenCalledTimes(2)
+		expect(secondPageUrl.searchParams.get('offset')).toBe('1000')
+		expect(secondPageUrl.searchParams.get('limit')).toBe('1000')
+	})
+
+	it('preserves load errors from later pages', async () => {
+		const firstPage = Array.from({ length: 1000 }, (_, index) => createCompletedSession(`session-${index}`))
+		const fetcher = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse(firstPage))
+			.mockResolvedValueOnce(jsonResponse({ message: 'request failed' }, 500))
+
+		await expect(listCompletedWorkoutSessions(createSupabase(fetcher), 'user-1')).resolves.toEqual({
+			ok: false,
+			reason: 'load',
+		})
 	})
 })
 
@@ -182,12 +229,45 @@ describe('saveWorkoutSessionSet', () => {
 })
 
 describe('completeWorkoutSession', () => {
-	it('does not complete a session while any exercise is pending', async () => {
-		const fetcher = vi.fn<typeof fetch>()
+	it('rejects completion when the stored session still has a pending exercise', async () => {
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(activeSession))
+
+		await expect(
+			completeWorkoutSession(createSupabase(fetcher), 'user-1', createReadySession()),
+		).resolves.toEqual({ ok: false, reason: 'invalid-input' })
+		expect(fetcher).toHaveBeenCalledTimes(1)
+	})
+
+	it('completes a stored ready session even if the caller has stale exercise data', async () => {
+		const readySession = createReadySession()
+		const completedSession = createCompletedSession('session-1')
+		const fetcher = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse(readySession))
+			.mockResolvedValueOnce(jsonResponse(completedSession))
 
 		await expect(
 			completeWorkoutSession(createSupabase(fetcher), 'user-1', activeSession),
-		).resolves.toEqual({ ok: false, reason: 'invalid-input' })
-		expect(fetcher).not.toHaveBeenCalled()
+		).resolves.toEqual({ ok: true, data: completedSession })
+
+		const updateUrl = new URL(String(fetcher.mock.calls[1]?.[0]))
+		expect(fetcher).toHaveBeenCalledTimes(2)
+		expect(fetcher.mock.calls[1]?.[1]?.method).toBe('PATCH')
+		expect(updateUrl.searchParams.get('status')).toBe('eq.active')
+		expect(updateUrl.searchParams.get('updated_at')).toBe(`eq.${readySession.updated_at}`)
+	})
+
+	it('does not complete if the session changed after checking its exercises', async () => {
+		const readySession = createReadySession()
+		const fetcher = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(jsonResponse(readySession))
+			.mockResolvedValueOnce(jsonResponse({ code: 'PGRST116', message: 'No rows found' }, 406))
+
+		await expect(
+			completeWorkoutSession(createSupabase(fetcher), 'user-1', readySession),
+		).resolves.toEqual({ ok: false, reason: 'save' })
+		const updateUrl = new URL(String(fetcher.mock.calls[1]?.[0]))
+		expect(updateUrl.searchParams.get('updated_at')).toBe(`eq.${readySession.updated_at}`)
 	})
 })
